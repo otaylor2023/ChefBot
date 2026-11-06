@@ -166,6 +166,12 @@ def main() -> int:
     agent = agents.load(agents.DEFAULT)
     config = agent.loop_config()
     task = __import__("yaml").safe_load(args.task.read_text())
+    world = ("RoboCasa: the 3D simulator with physics" + (" · recording video" if args.video else " · add --video to record")
+             if args.env == "robocasa" else "SYMBOLIC kitchen: no 3D, no physics, no video (add --env robocasa for 3D)")
+    if args.env == "robocasa" and "robocasa" not in task:
+        raise SystemExit(f"{args.task} has no robocasa: section, so it can't run in 3D. Jobs that can: "
+                         + ", ".join(sorted(p.stem for p in args.task.parent.glob("*.yaml") if "robocasa:" in p.read_text())))
+    print(paint(f"\n  WORLD: {world}\n", "bold", "yellow" if args.env == "symbolic" else "green"))
     print(paint(f"ChefBot · {task.get('name', args.task.stem)} kitchen · {args.env}", "bold"))
     print(paint(f"(the job's own request was: \"{task.get('prompt')}\"; its success check: {task.get('goal')})", "dim"))
     request = args.prompt or input(paint("\nyou> ", *WHO["you"])).strip()

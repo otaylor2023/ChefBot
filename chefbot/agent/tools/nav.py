@@ -132,9 +132,19 @@ class NavTools:
         described = {e.id: _described(e, entries) for e in entries}
         self._learn(entries, described)
         data = {"detections": [described[e.id] for e in found]}
+        # Asked for by name, not seen, but the map has it close by: on a long counter the spot go_to(place) parks at
+        # may not show it. Say where to stand (the TASK STATE would otherwise read as "not on this counter").
+        hint = ""
+        if asked:
+            near = [m for m in in_range if m.kind == "object" and m.label in asked and m.name not in seen
+                    and m.label not in found_labels]  # even after misses from here: it may just be out of view
+            if near:
+                hint = " Not in view from here, but the map has " + "; ".join(
+                    f'{m.name} on {m.inside or "?"} {m.distance_to(pose):.1f} m away: go_to("{m.name}") to stand in front of it'
+                    for m in near) + "."  # fmt: skip
         if not found:
-            return ToolResult(True, None, f"Nothing found for: {', '.join(requested)}.", data)
-        return ToolResult(True, None, f"Found: {', '.join(e.id for e in found)}.", data)
+            return ToolResult(True, None, f"Nothing found for: {', '.join(requested)}.{hint}", data)
+        return ToolResult(True, None, f"Found: {', '.join(e.id for e in found)}.{hint}", data)
 
     def _build_entries(
         self, raw: list[Detection], in_range: list[MapEntry], pose: Pose2D
