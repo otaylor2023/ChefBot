@@ -173,3 +173,14 @@ def test_a_replan_the_planner_refuses_ends_the_run(tmp_path):
     result, _, _ = _run(tmp_path, [("submit_plan", {"goal": "g", "steps": EGG}), ("cannot_do", {"reason": "no egg"})],
                         Executor(calls))  # fmt: skip
     assert result["outcome"] == "aborted"
+
+
+def test_a_job_with_no_hand_written_plan_runs_only_on_the_planners(tmp_path):
+    steps = [{"id": "s1", "goal": "Fry the sausage", "done_when": "the sausage is cooked"}]
+    result, executor, run_dir = _run(tmp_path, [("submit_plan", {"goal": "A brunch plate", "steps": steps})], task="brunch_plate")
+    state = executor.requests[0][-1]["content"]
+    state = state if isinstance(state, str) else "".join(x.get("text", "") for x in state)
+    assert "GOAL: A brunch plate" in state and "Fry the sausage" in state
+    assert json.loads((run_dir / "start.json").read_text())["reference_plan"]["steps"][0]["goal"] == "Fry the sausage"
+    with pytest.raises(SystemExit, match="no hand-written plan"):
+        run_agent.run(REPO / "chefbot/jobs/brunch_plate.yaml", 0, tmp_path, llm=Executor(), judge=None, quiet=True, env="symbolic", noise="off")

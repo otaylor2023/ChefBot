@@ -85,7 +85,12 @@ def run(
         import dataclasses
 
         config = dataclasses.replace(config, **limits)
-    plan = Plan.from_dict(world.task)
+    if world.task.get("steps"):
+        plan = Plan.from_dict(world.task)
+    elif plan_from == "prompt":  # a job with no hand-written plan: the planner writes the only one
+        plan = Plan(world.task.get("goal") or "", [])
+    else:
+        raise SystemExit(f"{task_path} has no hand-written plan (no steps:): run it with --plan-from prompt")
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     run_dir = out / f"{stamp}_{world.name}_{env}_s{seed}"
     llm = llm or OpenRouterClient(config.model, temperature=config.temperature, provider=config.provider)

@@ -1,0 +1,25 @@
+# A creative brunch with NO hand-written plan (no steps:): it runs only with --plan-from prompt (or the chat), so the
+# planner has to work it all out from the request and the kitchen. Five foods, three ways of cooking (frying in two
+# pans, stir-frying with the spoon, toasting), things inside the fridge and the cabinets, and timing: the sausage burns,
+# the egg overcooks, the stir-fry needs stirring while it cooks, and the robot holds one thing at a time.
+name: brunch_plate
+goal: "A brunch plate on the table: a fried sausage, a fried egg, a tomato and mushroom stir-fry and toast, all on one plate; everything off and closed"
+prompt: "I'm having a lazy Sunday brunch. Build me one big savoury plate at the table: a fried sausage, a fried egg, a quick tomato and mushroom stir-fry, and a slice of toast. Leave the kitchen as you found it."
+user: "all of it on one plate, and the plate on the table"
+limits: {max_turns: 300, max_llm_cost_usd: 5.0, max_sim_time_s: 2700}
+symbolic:
+  objects:
+    - {name: sausage, in: fridge}
+    - {name: egg, in: fridge}
+    - {name: tomato, on: counter_2}
+    - {name: mushroom, on: counter_2}
+    - {name: bread, in: cabinet_1}
+    - {name: pan, on: counter_2}
+    - {name: pan_2, kind: pan, on: counter_1}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: plate, in: cabinet_2}
+  success:
+    require: ["sausage: on plate", "egg: on plate", "tomato: on plate", "mushroom: on plate", "bread: on plate", "plate: on table",
+              "sausage: cook state = cooked", "egg: cook state = set", "tomato: cook state = cooked", "mushroom: cook state = cooked",
+              "tomato: stir-fried", "mushroom: stir-fried", "bread: cook state = toasted"]
+    forbid: ["burner_\\w+: on", "toaster: on", "burnt", "overcooked", "fridge: open", "cabinet_\\d: open"]
