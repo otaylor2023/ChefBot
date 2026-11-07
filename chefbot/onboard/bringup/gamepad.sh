@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Drive the base by gamepad: ChefBot's copy of ZitiBot's gamepad_teleop.py (onboard/drivers/base, unchanged) through
-# onboard/drivers/base/teleop.py, in the robot's zitibot env, at a speed profile (default `teleop`: full stick is its
-# speed), which may not be over the robot's base cap (embodiments/tidybot_fr3/robot.yaml control.limits).
+# onboard/drivers/base/teleop.py, in the robot's zitibot env, at a speed profile (default `teleop_fine`: full stick is
+# its speed), which may not be over the robot's base cap (embodiments/tidybot_fr3/robot.yaml control.limits); hold a
+# trigger for the faster `teleop_boost` (over the cap, by hand only; --no-boost: none).
 #
 # The gamepad (Logitech F710, XInput): Start begins control, Back stops it; hold the left bumper to drive in the
 # base's frame, the right one in the world's; the left stick moves, the right stick turns; let go of the bumper and
@@ -19,7 +20,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="$(cd "$HERE/../drivers/base" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
 BASE_PYTHON="${BASE_PYTHON:-$HOME/miniforge3/envs/zitibot/bin/python}"  # phoenix6, ruckig, pygame
-PROFILE=teleop
+PROFILE=teleop_fine
 EXTRA=()
 ECHO=false
 while [[ $# -gt 0 ]]; do
@@ -27,6 +28,7 @@ while [[ $# -gt 0 ]]; do
 		--profile) PROFILE="$2"; shift 2 ;;
 		--one-axis) EXTRA+=(--one-axis); shift ;;
 		--echo) EXTRA+=(--echo); ECHO=true; shift ;;
+		--no-boost) EXTRA+=(--no-boost); shift ;;
 		-h | --help) sed -n '2,16p' "$0"; exit 0 ;;
 		*) echo "unknown option: $1" >&2; exit 1 ;;
 	esac

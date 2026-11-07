@@ -193,3 +193,35 @@ def test_the_wheels_steering_at_the_start_of_a_move_does_not_bias_it(tmp_path):
     out = B.heading_offset(rows, X, Y)
     assert out["offset_deg"] == pytest.approx(30.0, abs=0.5)  # end-to-end it would be ~2.3 deg off
     assert out["ok"] and out["steady_samples"] < 100
+
+
+def test_the_gamepad_goes_faster_while_a_trigger_is_held():
+    # Full stick is teleop_fine; a trigger pressed firmly (past half: SDL reads an untouched trigger 0) gives the boost,
+    # which only the gamepad can load (over the cap, under the base driver's own ceiling).
+    import sys
+    from pathlib import Path
+
+    from chefbot.interface import limits
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "onboard" / "drivers" / "base"))
+    import teleop
+
+    class Pad:
+        def __init__(self, axes):
+            self.axes = axes
+
+        def get_axis(self, i):
+            return self.axes.get(i, -1.0)
+
+        def get_numaxes(self):
+            return 6
+
+    fine, _ = limits.base_profile("teleop_fine")
+    boost, _ = limits.gamepad_boost()
+    assert all(b <= c for b, c in zip(boost, limits.DRIVER_CEILING))
+    with pytest.raises(ValueError, match="over tidybot_fr3's base cap"):
+        limits.base_profile("teleop_boost")
+    for trigger, want in ((-1.0, fine), (0.0, fine), (1.0, boost)):
+        pad = teleop.Speeds(Pad({teleop.FORWARD: -1.0, teleop.TURN: -1.0, 5: trigger}), fine, boost)
+        assert -pad.get_axis(teleop.FORWARD) * boost[0] == pytest.approx(want[0])  # full stick forward
+        assert -pad.get_axis(teleop.TURN) * boost[2] == pytest.approx(want[2])

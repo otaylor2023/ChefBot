@@ -195,7 +195,7 @@ gamepad_start() {  # the base to the gamepad (onboard/drivers/base/teleop.py at 
 	stop_base_driver
 	(cd "$BASE_DRIVER_DIR" && PYTHONPATH="$REPO_ROOT" exec "$BASE_PYTHON" "$BASE_DRIVER_DIR/teleop.py") 2>&1 | grep --line-buffered -v -i "pkg_resources\|import os\|^pygame \|hello from the pygame" &
 	GAMEPAD_PID=$!
-	echo "=== GAMEPAD has the base: Start on the gamepad begins, hold a bumper to drive (left: base frame, right: world),"
+	echo "=== GAMEPAD has the base: Start on the gamepad begins, hold a bumper to drive (left: base frame, right: world), a trigger for faster,"
 	echo "    left stick moves, right stick turns; b gives the base back to its driver. Laptop base targets wait meanwhile. ==="
 }
 

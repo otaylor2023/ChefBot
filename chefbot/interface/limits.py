@@ -26,6 +26,8 @@ EMBODIMENTS = Path(__file__).resolve().parent.parent / "embodiments"
 PROFILES = EMBODIMENTS / "speed_profiles.yaml"
 BASE_KEYS = ("base_max_vel",)
 ARM_KEYS = ("arm_lin", "arm_ang", "joint")
+DRIVER_CEILING = (0.5, 0.5, 1.0)  # the base driver refuses to run faster (onboard/drivers/base/driver.py)
+BOOST = "teleop_boost"  # the gamepad's boost, over the cap: gamepad_boost only
 MAX, ARM_MAX = "max", "fast"  # `max`: the base at its cap, the arm's flange at ARM_MAX's rates, its joints at the OTG's
 OPENSAI_CONFIG = Path(__file__).resolve().parent.parent / "onboard" / "bringup" / "chefbot_fr3.xml"
 
@@ -86,6 +88,17 @@ def base_profile(name: str, embodiment: str = "tidybot_fr3") -> tuple[tuple, tup
             if mine is not None and limit is not None and any(a > b + 1e-9 for a, b in zip(mine, limit))]  # fmt: skip
     if over:
         raise ValueError(f"speed profile {name!r} is over {embodiment}'s base cap ({'; '.join(over)}): pick a slower one")
+    return vel, accel
+
+
+def gamepad_boost() -> tuple[tuple, tuple | None]:
+    """The gamepad's boost (velocity, acceleration): over the robot's cap, for driving by hand only, and held to the
+    base driver's own ceiling (DRIVER_CEILING) instead. base_profile refuses it, so nothing else can ask for it."""
+    p = profile(BOOST)
+    vel = tuple(float(v) for v in p["base_max_vel"])
+    accel = tuple(float(v) for v in p["base_max_accel"]) if "base_max_accel" in p else None
+    if any(v > c + 1e-9 for v, c in zip(vel, DRIVER_CEILING)):
+        raise ValueError(f"speed profile {BOOST!r} {vel} is over the base driver's ceiling {DRIVER_CEILING}")
     return vel, accel
 
 
