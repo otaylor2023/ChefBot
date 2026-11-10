@@ -2,6 +2,8 @@
 
     python -m chefbot.scripts.chat [--task chefbot/jobs/fried_sausage.yaml] [--env symbolic|robocasa] [--video]
                                    [--state first|all|none] [--quiet-prompts]
+    python -m chefbot.scripts.chat --env real --agent real_kitchen --task chefbot/jobs/tomato_to_bowl.yaml
+                                   [--objects <explore run>/objects_memory.json] [--dry-run | --confirm] [--speed slow]
 
 You type the request (you>). Every message then prints as it happens, by who sends it:
 the system prompts and the user message the planner and the executor get, the planner's reply in words and the plan
@@ -20,7 +22,7 @@ import sys
 from pathlib import Path
 
 from chefbot import agents
-from chefbot.agent.check.checker import StateChecker
+from chefbot.agent.check.checker import StateChecker, UncheckedJudge
 from chefbot.agent.loop.llm import OpenRouterClient
 from chefbot.scripts import run_agent
 
@@ -144,6 +146,12 @@ class JudgeView:
         return r
 
 
+class UncheckedView(UncheckedJudge):
+    def check(self, condition, observation):
+        say("harness", f"\"{condition}\" is not checked on the real robot: taken as done")
+        return super().check(condition, observation)
+
+
 def ask(question: str) -> str:
     say("planner", f"ask_user: {question}")
     try:
@@ -156,22 +164,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Talk to the kitchen agent and watch it work.")
     parser.add_argument("--task", type=Path, default=Path("chefbot/jobs/fried_sausage.yaml"),
                         help="the kitchen and its success check (default: fried_sausage)")
-    parser.add_argument("--env", choices=["symbolic", "robocasa"], default="symbolic")
+    parser.add_argument("--env", choices=["symbolic", "robocasa", "real"], default="symbolic")
+    parser.add_argument("--agent", default=None, help="the agent (default kitchen_planner; real_kitchen on the robot)")
+    parser.add_argument("--objects", type=Path, help="real: the object map to start from (an explore run's objects_memory.json)")
+    parser.add_argument("--dry-run", action="store_true", help="real: send nothing to the arm, the gripper or the base")
+    parser.add_argument("--confirm", action="store_true", help="real: Enter before each move")
+    parser.add_argument("--speed", default="slow", help="real: speed profile for the arm and the base")
     parser.add_argument("--video", action="store_true", help="robocasa: record runs/<run>/video.mp4")
     parser.add_argument("--state", choices=["first", "all", "none"], default="first", help="which TASK STATEs to print in full")
     parser.add_argument("--quiet-prompts", action="store_true", help="don't print the system prompts")
     parser.add_argument("--prompt", help="the request (otherwise you type it)")
     args = parser.parse_args()
 
-    agent = agents.load(agents.DEFAULT)
+    agent_name = args.agent or ("real_kitchen" if args.env == "real" else agents.DEFAULT)
+    agent = agents.load(agent_name)
     config = agent.loop_config()
     task = __import__("yaml").safe_load(args.task.read_text())
-    world = ("RoboCasa: the 3D simulator with physics" + (" · recording video" if args.video else " · add --video to record")
-             if args.env == "robocasa" else "SYMBOLIC kitchen: no 3D, no physics, no video (add --env robocasa for 3D)")
+    world = {"robocasa": "RoboCasa: the 3D simulator with physics" + (" · recording video" if args.video else " · add --video to record"),
+             "symbolic": "SYMBOLIC kitchen: no 3D, no physics, no video (add --env robocasa for 3D)",
+             "real": "THE REAL ROBOT: it moves" + (" · dry run, nothing is sent" if args.dry_run else " · Enter before each move" if args.confirm else ""),
+             }[args.env]
     if args.env == "robocasa" and "robocasa" not in task:
         raise SystemExit(f"{args.task} has no robocasa: section, so it can't run in 3D. Jobs that can: "
                          + ", ".join(sorted(p.stem for p in args.task.parent.glob("*.yaml") if "robocasa:" in p.read_text())))
-    print(paint(f"\n  WORLD: {world}\n", "bold", "yellow" if args.env == "symbolic" else "green"))
+    print(paint(f"\n  WORLD: {world}\n", "bold", {"symbolic": "yellow", "robocasa": "green", "real": "red"}[args.env]))
     print(paint(f"ChefBot · {task.get('name', args.task.stem)} kitchen · {args.env}", "bold"))
     print(paint(f"(the job's own request was: \"{task.get('prompt')}\"; its success check: {task.get('goal')})", "dim"))
     request = args.prompt or input(paint("\nyou> ", *WHO["you"])).strip()
@@ -180,9 +196,14 @@ def main() -> int:
     show = not args.quiet_prompts
     planner = PlannerView(OpenRouterClient(config.model, temperature=config.temperature, provider=config.provider), show)
     executor = ExecutorView(OpenRouterClient(config.model, temperature=config.temperature, provider=config.provider), show, args.state)
-    judge = StateChecker(JudgeView(OpenRouterClient(config.judge_model, provider=config.provider)), config.judge_model, config.judge_temperature)
+    if args.env == "real":  # no ground truth on the robot: a completed step is taken as done, and the chat says so
+        judge = UncheckedView()
+    else:
+        judge = StateChecker(JudgeView(OpenRouterClient(config.judge_model, provider=config.provider)), config.judge_model, config.judge_temperature)
     r = run_agent.run(args.task, 0, Path("runs"), llm=executor, planner_llm=planner, judge=judge, user=ask, quiet=True,
-                      env=args.env, video=args.video, plan_from="prompt", prompt=request, narrate=True,
+                      env=args.env, video=args.video, plan_from="prompt", prompt=request, narrate=True, agent=agent_name,
+                      env_options={"dry_run": args.dry_run, "confirm": args.confirm, "speed": args.speed,
+                                   "objects": args.objects} if args.env == "real" else None,
                       operator=lambda reason: "abort")  # fmt: skip
     print()
     say("harness", f"run over: {r['outcome']} · {r['summary_text'].splitlines()[-1] if r.get('summary_text') else ''}")
