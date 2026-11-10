@@ -58,6 +58,14 @@ def _list(values) -> str:
     return json.dumps([float(v) for v in values])
 
 
+def base_scale(max_vel, base_max_vel) -> float:
+    """hb1::max_vel_scale for a base target's speed limit `max_vel` (x, y, yaw) on a driver run at `base_max_vel`
+    (xy, yaw): one scale for both, the tighter of the two (so a profile slower in yaw than the cap slows the base's
+    planar speed too), within the driver's 0.1 .. 1."""
+    scale = min(float(max_vel[0]) / base_max_vel[0], float(max_vel[2]) / base_max_vel[1], 1.0)
+    return max(scale, 0.1)
+
+
 class RedisRobot:
     """`redis` is a client with get / set / mget (redis.Redis, or a fake in tests)."""
 
@@ -175,8 +183,7 @@ class RedisRobot:
         target bumps hb1::cmd_seq; ChefBot's driver brakes once it stops changing."""
         if not self.driver_live:
             raise NotLocalized("the base driver is not running: base target refused")
-        scale = min(float(max_vel[0]) / self.base_max_vel[0], float(max_vel[2]) / self.base_max_vel[1], 1.0)
-        self._set_on_change(K.BASE_MAX_VEL_SCALE, f"{max(scale, 0.1):.3f}")
+        self._set_on_change(K.BASE_MAX_VEL_SCALE, f"{base_scale(max_vel, self.base_max_vel):.3f}")
         x, y, yaw = (float(v) for v in pose_odom)
         self.r.set(K.BASE_DESIRED_POSE, f"[{x}, {y}, {yaw}]")
         self.r.incr(K.BASE_CMD_SEQ)

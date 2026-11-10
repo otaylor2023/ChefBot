@@ -19,7 +19,7 @@ dependencies = [
 # The agent needs nothing beyond the base install; the extra exists so
 # `pip install chefbot[agent]` documents intent and stays sim-free.
 agent = []
-robot = ["mujoco>=3.2", "mink", "coal", "ompl"]
+robot = ["mujoco>=3.2", "mink", "coal", "ompl", "ruckig"]  # ruckig: the drivers' emulations a simulator runs (chefbot/host)
 # robosuite and robocasa are installed editable from source (see README).
 robocasa = ["chefbot[robot]"]
 # The robot computer: the onboard server only (no planning, IK or simulator).
