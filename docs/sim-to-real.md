@@ -1,7 +1,7 @@
 # Sim to real: what the sims should model and don't yet
 
-What the real FR3 showed that its simulations (the digital twin, `embodiments/twin`, and the kitchens it runs in,
-agentic-skills-exploration's `chefbot_labs/environments`) don't reproduce. Each cost a real run. Skills trained in a sim
+What the real FR3 showed that its simulations (the digital twin, agentic-skills-exploration's `robots/fr3` since
+2026-11-09, and the kitchens it runs in, its `chefbot_labs/environments`) don't reproduce. Each cost a real run. Skills trained in a sim
 that lacks them carry the gap to the robot; model them in the sim's cameras and hand, with these numbers, before the
 next labs.
 
@@ -28,7 +28,7 @@ image; frames as the skills get them, 640 x 480, depth aligned to colour):
   Model: at depth discontinuities, give pixels the far side's depth (or a mix) over a pixel or two.
 - **Holes**: no depth on dark, shiny or thin parts (the pole camera found 0 depth points on a chapstick's mask once).
 
-## The hand
+## The hand (modeled since 2026-11-09: agentic-skills-exploration `robots/fr3`, geometry `real`)
 
 - **The printed fingers' length**: on the real hand their ends are 0.148 m from the flange by touch
   (`onboard/calibration/tcp.py`, robot.yaml body hand_m; the pads' middle ~0.130 m), on the 27.25 mm camera holder the
@@ -36,6 +36,10 @@ image; frames as the skills get them, 640 x 480, depth aligned to colour):
   sit ~1.2 cm further out than the design plus the holder (0.118) would say.
 - **Mass**: the twin gives each printed finger the stock finger's 15 g; they are ~40 g (the end-effector load is
   0.86 kg in Desk with them, 0.75 before).
+- The twin's `real` geometry (agentic-skills-exploration `python -m robots.fr3.build`, from this repo's robot.yaml,
+  config and calibration) has the holder (solid, 27.25 mm), the printed fingers with their ends at hand_m and 40 g each,
+  the arm's plate at body.plate_height_m (0.44 m) and both cameras at their calibrated poses; `legacy` is the twin as it
+  was here up to 07ca733.
 
 ## The arm and the cameras' poses
 

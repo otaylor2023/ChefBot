@@ -32,7 +32,7 @@ run on the robot are released into `skills/` here. This repo, one folder per con
 
 | Folder | What it holds |
 |---|---|
-| `embodiments/` | What the robot physically is: one folder per robot (`robot.yaml`, cameras, brief), arms and grippers as config (printed fingers in `grippers/`), the whole-body controller, speed profiles, and its digital twin in MuJoCo (`twin/`) |
+| `embodiments/` | What the robot physically is: one folder per robot (`robot.yaml`, cameras, brief), arms and grippers as config, the whole-body controller, speed profiles. Its digital twin in MuJoCo (and the printed fingers' sim and print files) moved to agentic-skills-exploration on 2026-11-09 (`robots/fr3`, built from these facts) |
 | `environments/` | Worlds behind the `Env` interface: `real/` (the robot), `robocasa/` (kitchens for the agent), `symbolic/` |
 | `skills/` | Deployed skills: programs the robot runs, with manifests (released from the labs, or hand-written) |
 | `runtime/` | Runs a skill: the sandbox and protocol (`episode.py`), the real robot (`run_real.py`), metered models, the vision server |
@@ -188,9 +188,12 @@ actuator, contact sensing, camera mounts (TODO markers in the configs).
 
 The autoresearch labs that write skills for this robot (robocasa_pick, mujoco_tongs, kitchen_use and their Astra
 twins, tongs_gen) moved to agentic-skills-exploration on 2026-11-06 (`chefbot_labs/`; everything as it was here is
-tagged `archive/before-split`). They run the robot as this repo defines it: `embodiments/` (the FR3, its controller,
-its twin), `interface/skill_api.py` (chefbot-v1) and `runtime/episode.py` (the sandbox). A lab's skill runs on the
-robot straight from there (`run_real --skill /path/to/skill`), and is released into `skills/` to stay.
+tagged `archive/before-split`). They run the robot as this repo defines it: `embodiments/` (the FR3, its controller),
+`interface/skill_api.py` (chefbot-v1) and `runtime/episode.py` (the sandbox). A lab's skill runs on the
+robot straight from there (`run_real --skill /path/to/skill`), and is released into `skills/` to stay. The robot's
+digital twin is there too since 2026-11-09 (`robots/fr3`: `python -m robots.fr3.build` makes `robots/tidybot_fr3` and
+`robots/tidybot_fr3_printed` from this repo's `embodiments/tidybot_fr3/robot.yaml`, `config/robot_tidybot_fr3.yaml`,
+`environments/real/config.yaml` and the end-effector load); nothing here imports it.
 
 Skills may call Gemini (metered, with budgets) and the vision models (`chefbot/runtime/vision_server.py`, in its own
 env with torch + transformers; set `VISION_URL`). On macOS skills run under `sandbox-exec` plus an in-process guard
