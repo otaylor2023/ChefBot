@@ -96,14 +96,17 @@ class Robot:
     def observe(self, cameras: tuple[str, ...] | None = None) -> dict:
         """proprio plus, per camera (all of them by default): rgb (480x640x3 uint8), depth (480x640 float32,
         meters along the optical axis, 0 where nothing; None for a camera without depth), model ("pinhole"),
-        K (3x3 intrinsics), cam_to_odom (4x4, OpenCV axes: x right, y down, z forward). The wrist camera rides
-        on the hand, the pole camera on the base. The robot's camera names are in AGENTS.md."""
+        K (3x3 intrinsics), cam_to_odom (4x4, OpenCV axes: x right, y down, z forward), and, where the host gives it,
+        cam_to_root (4x4: the camera in the root frame, its mount and for the wrist the arm's joints; cam_to_odom is
+        the root's odom pose times it, at the image's time). The wrist camera rides on the hand, the pole camera on
+        the base. The robot's camera names are in AGENTS.md."""
         r = self._call("observe", cameras=list(cameras) if cameras else None)
         cams = {}
         for name, c in r["cameras"].items():
             cams[name] = {"rgb": self._get(c["rgb"]), "depth": self._get(c["depth"]) if c.get("depth") else None, "K": np.array(c["K"]),
                           "model": c.get("model", "pinhole"), "D": None if c.get("D") is None else np.array(c["D"]),
-                          "cam_to_odom": np.array(c["cam_to_odom"])}  # fmt: skip
+                          "cam_to_odom": np.array(c["cam_to_odom"]),
+                          **({"cam_to_root": np.array(c["cam_to_root"])} if c.get("cam_to_root") is not None else {})}  # fmt: skip
         return {"proprio": _with_root(r["proprio"]), "cameras": cams}
 
     # -- acting ----------------------------------------------------------------------

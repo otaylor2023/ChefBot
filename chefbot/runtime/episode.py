@@ -267,7 +267,8 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
                         else:
                             np.save(xchg / dn, c["depth"])
                         cams[name] = {"rgb": rn, "depth": dn, "K": c["K"].tolist(), "D": c.get("D"), "model": c.get("model", "pinhole"),
-                                      "cam_to_odom": c["cam_to_odom"].tolist()}  # fmt: skip
+                                      "cam_to_odom": c["cam_to_odom"].tolist(),
+                                      **({"cam_to_root": np.asarray(c["cam_to_root"]).tolist()} if c.get("cam_to_root") is not None else {})}  # fmt: skip
                     resp = {"proprio": host.proprio(), "cameras": cams}
                 elif op in ACT_OPS and op not in ("act_arm", "act_joints") and access.get("arm_only"):
                     resp = {"error": f"this skill is arm only: {op} is not available (use act_arm or act_joints; the base holds)"}
