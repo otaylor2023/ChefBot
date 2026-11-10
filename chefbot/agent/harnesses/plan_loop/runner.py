@@ -91,6 +91,8 @@ class AgentSession:
         agent_tools: tuple[str, ...] | None = None,
         robot_skills: list | None = None,
         skill_tools: list = (),
+        reload: Callable[[], None] | None = None,
+        narrate: bool = False,
     ) -> "AgentSession":
         config = config or LoopConfig.load()
         log = RunLog(run_dir, clock, observer, config.log_full_requests)
@@ -118,7 +120,11 @@ class AgentSession:
             agent_tools=agent_tools, robot_skills=robot_skills,
         )  # fmt: skip
         time_tools = TimeTools(robot, bus, clock, store)
-        plan_tools = PlanTools(store, check, bus, operator)
+        def open_doors() -> list[str]:
+            states = registry.tools.kitchen.states
+            return sorted(n for n, f in states.items() if f.value == "open" and f.source == "you")
+
+        plan_tools = PlanTools(store, check, bus, operator, reload, open_doors)
         registry.add_loop_tools(plan_tools, time_tools)
         for schema, handler in skill_tools:  # chefbot-v1 skills: (schema, handler running an episode)
             registry.add_tool(schema, handler)
@@ -129,7 +135,7 @@ class AgentSession:
         ))  # fmt: skip
         task_state = TaskState(store, bus, perception, registry.tools, robot, world_map, clock, time_tools,
                                offered={s["function"]["name"] for s in registry.schemas})  # fmt: skip
-        prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir)
+        prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir, narrate)
         context = ContextBuilder(prompt, config.window_n)
         session = cls(registry, store, bus, time_tools, plan_tools, perception, task_state, context, robot, clock, log, config)
         holder["session"] = session
@@ -164,7 +170,7 @@ class AgentRunner:
     def run(self) -> tuple[str, str]:
         """Turns until finish, abort or a limit. Returns (outcome, summary)."""
         s = self.s
-        outcome: tuple[str, str] | None = None
+        outcome: tuple[str, str] | None = s.plan_tools.outcome  # already set: the run ends before a turn (refused)
         try:
             while outcome is None:
                 limit = self._limit_reached()
@@ -278,6 +284,11 @@ class AgentRunner:
             # The step keeps a record of what was done for it (the window forgets).
             target = f'("{args["id"]}")' if "id" in args else f"({args['seconds']:g} s)" if "seconds" in args else "()"
             s.store.add_note(active.id, f"did: {call.name}{target} -> {result.message.split(': ', 1)[-1][:90]}")
+        elif not result.success and active is not None and call.name in _NOTED | {"align"}:
+            # Failed attempts too (BUMBLE's execution record): what was tried for the step, and why it failed.
+            target = f'("{args["id"]}")' if "id" in args else "()"
+            s.store.add_note(active.id, f"tried: {call.name}{target} -> {result.error}: {result.message.split(': ', 1)[-1][:80]}")
+        s.plan_tools.note_action(call.name, result.success)
         if self._after_action is not None:
             self._after_action(s, call.name, args, result, reply.text)
         if result.success:

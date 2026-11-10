@@ -250,3 +250,15 @@ def test_big_surfaces_are_worked_on_at_their_near_point():
     registry.dispatch("pick_up", {"id": "egg"})
     registry.dispatch("place", {"id": "counter_1"})
     assert tuple(robot.places[-1].position_world) == tuple(near)
+
+
+def test_detect_says_where_to_stand_for_a_mapped_object_it_cannot_see():
+    """On a long counter the spot go_to(place) parks at may not show an object the map has there: detect says to go_to it
+    by name (RoboCasa shakshuka: the egg was out of view from counter_1's spot and the agent searched the fridge)."""
+    robot = FakeRobot(Pose2D(3.0, 1.3, -math.pi / 2))
+    registry = ToolRegistry(robot, Scene(robot, [o for o in OBJECTS if o[0] != "egg"]), WorldMap.from_dict(MAP), CFG)
+    result = registry.dispatch("detect", {"classes": ["egg"]})
+    assert result.message.startswith("Nothing found for: egg.")
+    assert 'go_to("egg") to stand in front of it' in result.message and "egg on counter_1" in result.message
+    seen_now = make()[0].dispatch("detect", {"classes": ["egg"]})
+    assert "Not in view" not in seen_now.message  # seen: no hint

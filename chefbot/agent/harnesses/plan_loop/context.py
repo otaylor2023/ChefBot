@@ -28,12 +28,15 @@ PROMPTS_DIR = Path(__file__).resolve().parents[3] / "agents" / "kitchen_planner"
 PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md"}
 
 
-def system_prompt(tool_names: set[str], prompts_dir: Path | None = None) -> str:
-    """The system prompt for a run: the base (system.md) plus a section for each kind of tool offered."""
+def system_prompt(tool_names: set[str], prompts_dir: Path | None = None, narrate: bool = False) -> str:
+    """The system prompt for a run: the base (system.md) plus a section for each kind of tool offered, and with
+    `narrate` narrate.md (say what you are doing and why before each call: for someone watching the run)."""
     prompts_dir = Path(prompts_dir or PROMPTS_DIR)
     text = (prompts_dir / "system.md").read_text()
     for name in dict.fromkeys(f for tool, f in PROMPT_SECTIONS.items() if tool in tool_names):
         text += (prompts_dir / name).read_text()
+    if narrate:
+        text += (prompts_dir / "narrate.md").read_text()
     return text
 REPROMPT = "Respond with exactly one tool call."
 
@@ -79,9 +82,15 @@ class TaskState:
         self._fruitless: dict[str, list] = {}
         # go_to visits since the last progress (a pick_up, place, open/close, turn on/off or completed step).
         self._visits: dict[str, int] = {}
+        # What acting on things taught (MessyMem's interaction analyzer): per (tool, target), the failures and what
+        # made it work. Kept for the whole run, so it outlives the window.
+        self._learned: dict[tuple[str, str], dict] = {}
+        self._calls: list[str] = []
 
     def record(self, tool: str, args: dict, result: ToolResult) -> None:
-        """After every tool call: count calls that got nowhere, so loops show up in the task state."""
+        """After every tool call: count calls that got nowhere, so loops show up in the task state; and learn from
+        acting on things (what failed on what, and what made it work)."""
+        self._learn(tool, args, result)
         if result.success and tool in _PROGRESS:
             self._visits.clear()
         elif result.success and tool == "go_to":
@@ -98,6 +107,30 @@ class TaskState:
         entry = self._fruitless.setdefault(call, [0, 0.0, outcome])
         entry[0] += 1
         entry[1], entry[2] = self._clock.now(), outcome
+
+    def _learn(self, tool: str, args: dict, result: ToolResult) -> None:
+        target = args.get("id")
+        if tool in _LEARN_FROM and target:
+            entry = self._learned.get((tool, target))
+            if not result.success:
+                entry = self._learned.setdefault((tool, target), {"fails": [], "worked_after": None, "since": len(self._calls)})
+                entry["fails"].append(result.error)
+                entry["worked_after"], entry["since"] = None, len(self._calls)
+            elif entry is not None and entry["worked_after"] is None:
+                between = [c for c in self._calls[entry["since"] + 1:] if c != tool]
+                entry["worked_after"] = ", ".join(dict.fromkeys(between)) or "trying again"
+            if entry is not None:
+                entry["t"] = self._clock.now()
+        self._calls.append(tool)
+
+    def _learned_lines(self) -> list[str]:
+        rows = sorted(self._learned.items(), key=lambda kv: -kv[1]["t"])[:8]
+        lines = []
+        for (tool, target), e in rows:
+            counts = ", ".join(f"{err} {e['fails'].count(err)}x" for err in dict.fromkeys(e["fails"]))
+            then = f"; then it worked after {e['worked_after']}" if e["worked_after"] else "; not solved yet"
+            lines.append(f"  {tool} {target}: {counts}{then}")
+        return lines
 
     def render(self, events: list) -> str:
         plan = self._store.live
@@ -130,6 +163,9 @@ class TaskState:
             if circling:
                 lines.append("  went to " + ", ".join(f"{p} {n}x" for p, n in sorted(circling, key=lambda pn: -pn[1]))
                              + " since your last progress (pick_up, place, open/close, turn on/off, complete)")  # fmt: skip
+        learned = self._learned_lines()
+        if learned:
+            lines += ["", "LEARNED BY DOING (whole run: what failed on what, and what made it work)", *learned]
         if self._map.list():  # the KITCHEN map: nothing to show without one (its holding is in NOW)
             lines += ["", *self._kitchen_lines()]
         lines += ["", "EVENTS SINCE LAST TURN"]
@@ -157,6 +193,12 @@ class TaskState:
             done = [n.removeprefix("did: ") for n in step.notes if n.startswith("did:")]
             if done:
                 detail.append("done so far: " + "; ".join(done[-4:]) + (f" (+{len(done) - 4} earlier)" if len(done) > 4 else ""))
+            tried = [n.removeprefix("tried: ") for n in step.notes if n.startswith("tried:")]
+            if tried:
+                detail.append("failed so far: " + "; ".join(tried[-3:]) + (f" (+{len(tried) - 3} earlier)" if len(tried) > 3 else ""))
+            refusals = [n for n in step.notes if n.startswith("check failed:")]
+            if len(refusals) >= 2:
+                detail.append(f"the check refused complete {len(refusals)}x for this step")
         if step.hint and step.status in (PENDING, ACTIVE):
             detail.append(f"hint: {step.hint}")
         extras = []
@@ -183,6 +225,10 @@ class TaskState:
         return [head] + [" " * 16 + d for d in detail]
 
     # -- KITCHEN: the map as a list of places and what is on / in them ---------------
+
+    def kitchen_text(self) -> str:
+        """The KITCHEN block alone: what the robot knows about the kitchen (for the planner)."""
+        return "\n".join(self._kitchen_lines())
 
     def _kitchen_lines(self) -> list[str]:
         nav, belief, now = self._nav, self._nav.kitchen, self._clock.now()
@@ -334,6 +380,8 @@ def _row(indent: str, place: str, contents: str, width: int = 30) -> str:
     return f"{head:<{width}}  {contents}" if len(head) < width else f"{head}   {contents}"
 
 
+# Acting on a target: what it teaches is kept (LEARNED BY DOING).
+_LEARN_FROM = {"align", "pick_up", "place", "open", "close", "turn_on", "turn_off", "lower_into", "pour"}
 _PROGRESS = {"pick_up", "place", "open", "close", "turn_on", "turn_off", "complete"}
 _OPENABLE = {"fridge", "cabinet", "microwave", "oven", "drawer", "dishwasher"}
 _CONTAINERS = {"fridge", "cabinet", "microwave", "drawer", "oven", "toaster", "pan", "pot", "bowl", "mug", "sink", "egg cracker"}

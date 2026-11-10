@@ -1,0 +1,31 @@
+# Shakshuka, with NO hand-written plan (no steps:): only the planner plans it (--plan-from prompt, or the chat). In
+# both worlds: symbolic (the egg in the fridge) and RoboCasa 3D (everything on the counters; the egg is a 3D object
+# for the first time here). The check is written for shakshuka: tomato and egg on the plate, the egg set, the tomato
+# cooked and not burnt, the kitchen left off.
+name: shakshuka
+goal: "A breakfast shakshuka: a tomato and an egg cooked together in the pan, served on the plate; everything off"
+prompt: "Make a breakfast shakshuka"
+user: "served on the plate"
+limits: {max_turns: 200, max_llm_cost_usd: 4.0}
+symbolic:
+  objects:
+    - {name: tomato, on: counter_2}
+    - {name: egg, in: fridge}
+    - {name: pan, on: counter_2}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: tomato, model: tomato/tomato_0, surface: counter}
+    - {category: egg, model: aigen_objs/egg/egg_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]
