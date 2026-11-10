@@ -34,6 +34,7 @@ motion_timeout_s: 60
 reach_clearance: 0.20       # align: the gripper must also reach this far above / in front of the target (pregrasp, lift)
 top_down_max_height: 1.2    # align: targets up to this height are worked on from above, higher ones from the front
 snap_radius: 0.5            # go_to_pose: how far a goal in collision may be moved
+escape_collision_m: 0.3     # a drive starting in the map's obstacles leaves straight to a clear pose this near (spawn)
 standoff:                   # align_to_point: candidate rings around the target
   min: 0.5
   max: 1.1

@@ -262,6 +262,10 @@ class Robot(RobotAPI):
             cfg.standoff_rings,
             cfg.standoff_angles,
         )
+        # Only stances the drive will accept: clear for the footprint with the margin at their heading (the inflated
+        # grid select_standoff ranks them on can disagree at its edges, and the drive then refuses the goal).
+        clear = self._space.with_margin(cfg.safety_margin)
+        candidates = [c for c in candidates if clear.is_free(c.x, c.y, c.yaw)]
         goal = select_standoff(
             self._planner, start, target, candidates, self._reachability, preempt.is_set, cfg.standoff_closeness
         )
@@ -272,10 +276,10 @@ class Robot(RobotAPI):
                 break
             near = np.asarray(target, dtype=float).copy()
             near[:2] += shift * toward / np.linalg.norm(toward)
+            near_candidates = [c for c in standoff_candidates((float(near[0]), float(near[1])), cfg.standoff_min,
+                               cfg.standoff_max, cfg.standoff_rings, cfg.standoff_angles) if clear.is_free(c.x, c.y, c.yaw)]
             goal = select_standoff(
-                self._planner, start, near, standoff_candidates((float(near[0]), float(near[1])), cfg.standoff_min,
-                cfg.standoff_max, cfg.standoff_rings, cfg.standoff_angles), self._reachability, preempt.is_set,
-                cfg.standoff_closeness,
+                self._planner, start, near, near_candidates, self._reachability, preempt.is_set, cfg.standoff_closeness,
             )  # fmt: skip
             if goal is not None:
                 break
@@ -290,6 +294,18 @@ class Robot(RobotAPI):
             return self._result(MotionStatus.UNREACHABLE, message + blocking)
         return self._plan_and_drive(goal, preempt)
 
+    def _out_of_collision(self, pose: Pose2D) -> Pose2D | None:
+        """The nearest pose at this heading clear for the footprint, within the config's escape_collision_m (None
+        when that is 0, as on the real robot, or there is none)."""
+        if self._cfg.escape_collision_m <= 0:
+            return None
+        grid = self._space.at(pose.yaw)
+        cell = grid.nearest_free_cell(pose.x, pose.y, self._cfg.escape_collision_m)
+        if cell is None:
+            return None
+        x, y = grid.cell_to_world(cell)
+        return Pose2D(float(x), float(y), pose.yaw)
+
     def _free_start(self, pose: Pose2D) -> Pose2D | None:
         return snap_to_free(self._planner.grid, pose, self._cfg.snap_radius)
 
@@ -301,8 +317,12 @@ class Robot(RobotAPI):
             return self._result(MotionStatus.NOT_LOCALIZED, lost)
         pose = self.get_base_pose()
         body, plan = self._space, self._space.with_margin(self._cfg.safety_margin)
+        escaped_from = None
         if not body.is_free(pose.x, pose.y, pose.yaw):
-            return self._result(MotionStatus.NO_PATH, "base is in collision on the map")
+            out = self._out_of_collision(pose)
+            if out is None:
+                return self._result(MotionStatus.NO_PATH, "base is in collision on the map")
+            escaped_from, pose = pose, out
         pre = Pose2D(goal.x - approach_m * math.cos(goal.yaw), goal.y - approach_m * math.sin(goal.yaw), goal.yaw)
         if approach_m > 0 and not body.at(goal.yaw).segment_free((pre.x, pre.y), (goal.x, goal.y)):
             return self._result(MotionStatus.NO_PATH, "the straight approach to the goal is not clear")
@@ -329,6 +349,10 @@ class Robot(RobotAPI):
             if not tucked.ok:
                 return self._from_arm(tucked)
         path_m = sum(math.dist((a.x, a.y), (b.x, b.y)) for a, b in zip(path, path[1:]))
+        if escaped_from is not None:  # out of the map's obstacles first: the map can't guard this leg, contact does
+            out = self._drive([escaped_from, pose], preempt, escaping=True)
+            if out.status != MotionStatus.SUCCESS:
+                return out
         result = self._drive(path, preempt) if len(path) >= 2 else self._result(MotionStatus.SUCCESS, "already there")
         if result.status == MotionStatus.SUCCESS and approach_m > 0:
             result = self._drive([pre, goal], preempt, leg=1)
@@ -342,10 +366,14 @@ class Robot(RobotAPI):
                          arm_moved_rad=None if self._tuck_arm else _ARM_MOVED_RAD, centre_limit=self._centre_limit,
                          plan_space=self._space.with_margin(self._cfg.safety_margin))  # fmt: skip
 
-    def _drive(self, path: list[Pose2D], preempt: threading.Event, leg: int = 0) -> MotionResult:
+    def _drive(self, path: list[Pose2D], preempt: threading.Event, leg: int = 0, escaping: bool = False) -> MotionResult:
+        """escaping: the base starts inside the map's obstacles (_out_of_collision): the guard does not check the map
+        on this leg (contact and the localizer still stop it)."""
         env, cfg = self._env, self._cfg
         controller = BaseController(path, cfg)
         guard = self.guard()
+        if escaping:
+            guard.space = None
         dt = cfg.control_dt
         goal = path[-1]
         straight = len(path) == 2
