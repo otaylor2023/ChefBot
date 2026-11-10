@@ -247,3 +247,12 @@ def test_the_odometry_mode_is_capped_and_takes_no_map(robot, tmp_path):
         RobotLayer(NoMocap(), robot, robot.speed("slow"), base="odometry", base_map=tmp_path)
     assert RobotLayer(NoMocap(), robot, robot.speed("slow"), base=False).base_mode == "hold"
     assert RobotLayer(NoMocap(), robot, robot.speed("slow"), base=True).base_mode == "mocap"
+
+
+def test_the_sims_start_at_the_ready_position_clear_of_the_keep_out(robot):
+    from chefbot.host.guard import CommandGuard
+    from chefbot.interface.workspace import READY as Q_READY
+
+    assert tuple(robot.raw["start_q"]) == tuple(Q_READY)
+    g = CommandGuard(None, robot)
+    assert g.violation(robot.raw["start_q"]) is None and g.clearance(robot.raw["start_q"]) > 0.02
