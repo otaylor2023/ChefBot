@@ -35,6 +35,7 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 
+from chefbot.host.layer import RobotFault
 from chefbot.runtime import astra as A
 from chefbot.runtime import models as M
 
@@ -185,9 +186,10 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
     def trace_step(row, rec, held: bool) -> None:
         meas = host.measure()  # the task's privileged measurements (none on a real robot)
         history.append(meas)
-        trace.write(json.dumps({"step": host.step_count, "hold": held, "target": [round(v, 4) for v in row],
-                                "pos_err": round(rec["pos_error_m"], 4), "rot_err": round(rec["rot_error_rad"], 4),
-                                "base_err": round(rec["base_error_m"], 4), **_rounded(meas), **host.debug()}) + "\n")  # fmt: skip
+        errs = {"halted": True} if rec is None else {"pos_err": round(rec["pos_error_m"], 4), "rot_err": round(rec["rot_error_rad"], 4),
+                                                       "base_err": round(rec["base_error_m"], 4)}  # fmt: skip
+        trace.write(json.dumps({"step": host.step_count, "hold": held, "target": [round(v, 4) for v in row], **errs, **_rounded(meas),
+                                **host.debug()}) + "\n")  # fmt: skip
 
     def advance(seconds: float) -> None:
         """The world goes on while the skill thinks: step the sim `seconds`, holding the last command.
@@ -201,7 +203,11 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
         for _ in range(n):
             if host.step_count >= limits["control_steps"]:
                 break
-            trace_step(row, host.step(row, mode), True)
+            try:
+                rec = host.step(row, mode)
+            except RobotFault:  # halted (a SafetyStop, a base stop): the world goes on, the robot holding
+                rec = None
+            trace_step(row, rec, True)
 
     try:
         t_reply, first = time.time(), True
@@ -286,7 +292,11 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
                         for r in rows:
                             if host.step_count >= limits["control_steps"]:
                                 break
-                            rec = host.step(r.tolist(), mode)
+                            try:
+                                rec = host.step(r.tolist(), mode)
+                            except RobotFault:  # the act's error to the skill ("robot halted: ..."); the step is traced
+                                trace_step(r.tolist(), None, False)
+                                raise
                             hold["row"], hold["mode"] = r.tolist(), mode
                             trace_step(hold["row"], rec, False)
                             steps.append({k: rec[k] for k in ("pos_error_m", "rot_error_rad", "base_error_m", "ik_ok")})

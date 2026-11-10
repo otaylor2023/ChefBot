@@ -1,21 +1,15 @@
 """The real robot as an episode host: what runtime/episode.py drives in place of a simulator, so a lab skill
 (interface chefbot-v1) runs on the robot unchanged.
 
-The same contract as the simulated hosts (agentic-skills-exploration chefbot_labs/environments/mujoco_kitchen/host.py), with real time: a control thread
-runs the same whole-body controller as the sims (embodiments/wholebody.py: IK every tick, joint targets to the arm)
-on RealEnv (the onboard server), each step toward the latest target, so the robot keeps holding its last command
-while the skill thinks or waits on a model. Robot time counts from the skill's first request.
-
-Between the controller and the robot, every arm command is checked (SafetyStop, and the robot holds, if any fails):
-the joints inside their limits, no part of the arm in the keep-out of the robot's own parts (the embodiment's body:
-the pole, the camera on its clamp; interface/workspace.py) or within its plate clearance of the base's plate, or the
-flange below `flange_z_min` over the plate (within its outline; beyond it a table may be at the plate's height or
-lower), nothing near the floor (arm base frame). The controller steers clear of the same body (embodiments/motion.py),
-a few cm further out: this guard is the backstop. The base moves only if the host
-is made with base=True (an arm-only skill never needs it). dry_run: nothing is sent to the arm or the gripper; the
-arm's joints are taken to be where the controller commanded them (the skill sees its moves made), the cameras are
-the real ones (seeing the robot where it really is). confirm: Enter before each move (episode.py, the skill's
-`confirm_moves`).
+The robot software is the robot layer's (chefbot/host/layer.py RobotLayer), the same in every simulator: the
+whole-body controller (IK every tick, joint targets to the arm), the speed profile, the command guard (SafetyStop:
+joint limits, the keep-out of the robot's own parts, plate clearance, the flange's floor over the plate, the floor;
+chefbot/host/guard.py), the base's stops, the hold on a fault. This host adds what only the real robot has: real time
+(a control thread runs the layer's control step after step toward the latest target, so the robot keeps holding its
+last command while the skill thinks or waits on a model; robot time counts from the skill's first request), the link's
+stalls (a late state is waited out, a lost one faults), the ready move, Enter before each move (confirm), and dry_run
+(nothing sent to the arm or the gripper; the arm's joints taken to be where they were commanded, the cameras real).
+The base moves only if the host is made with base=True (an arm-only skill never needs it).
 
 Nothing measures the task on the real robot: measure() is empty and runs are unscored.
 
@@ -24,7 +18,6 @@ Nothing measures the task on the real robot: measure() is empty and runs are uns
 
 from __future__ import annotations
 
-import dataclasses
 import math
 import threading
 import time
@@ -33,148 +26,17 @@ from pathlib import Path
 import numpy as np
 
 from chefbot.embodiments import Robot, Speed
-from chefbot.embodiments.wholebody import WholeBodyController, quat_wxyz
+from chefbot.host.guard import FLANGE_Z_MIN, FLOOR_CLEAR_Z, OPEN_WIDTH, CommandGuard, SafetyStop  # noqa: F401  (their old home)
+from chefbot.host.layer import ARM_FROZEN_S, RobotFault, RobotLayer  # noqa: F401
 from chefbot.interface.types import Pose2D
 
-from chefbot.interface.workspace import DEEPER_SLACK_M, READY  # noqa: E402  (the ready position: one copy, the robot computer's too)
+from chefbot.interface.workspace import READY  # noqa: E402  (the ready position: one copy, the robot computer's too)
 READY_SPEED = 0.3  # rad/s, the fastest joint, going home
-# Over the base's plate (within its outline: the embodiment's body), every arm point at least its plate clearance
-# above it, the flange above FLANGE_Z_MIN. Beyond the base, a table may be at the plate's height or lower: there only
-# the floor (0.44 m below the plate on the real base) bounds it.
-FLANGE_Z_MIN = 0.12  # m above the plate, over it
-FLOOR_CLEAR_Z = -0.30  # m: every arm point above this anywhere (the floor is at -0.44 on the real base: plate 44 cm up)
-OPEN_WIDTH = 0.08  # m: the Franka Hand fully open
-ARM_FROZEN_S = 0.5  # the arm's joints unchanged this long (the onboard server's arm_frozen_s): its driver is gone
 # The robot's state can lag while a camera frame (~2 MB) crosses the link ahead of it: the control loop holds (sends
 # nothing new; the arm holds its last target) while it is STATE_LATE_S..STATE_LOST_S old, and stops only past that.
 STATE_LATE_S, STATE_LOST_S = 0.4, 3.0
 
-
-class SafetyStop(RuntimeError):
-    """An arm command the host won't send."""
-
-
-class GuardedEnv:
-    """RealEnv with every arm command checked, the base locked unless allowed, and (dry_run) no actuation at all."""
-
-    def __init__(self, env, robot: Robot, base: bool = False, dry_run: bool = False, flange_z_min: float = FLANGE_Z_MIN):
-        from chefbot.interface.workspace import LIMITS, MARGIN
-
-        from chefbot.interface.workspace import BODY
-
-        self.env, self.kin, self.base, self.dry_run, self.flange_z_min = env, robot.kin, base, dry_run, flange_z_min
-        self.body = robot.body or BODY
-        from chefbot.embodiments.constraints import for_robot
-
-        self.constraints = robot.kin.constraints or for_robot(self.body)
-        self.lo, self.hi = LIMITS[:, 0] + MARGIN / 2, LIMITS[:, 1] - MARGIN / 2
-        self._q = None  # dry run: the arm where it was commanded
-        self._last_q = None  # the last joints sent (a step out of a keep-out the arm is in passes the guard)
-        self._width = None
-
-    def __getattr__(self, name):  # everything not overridden (cameras, halt, close, raw_state, ...) passes through
-        return getattr(self.env, name)
-
-    def get_state(self):
-        s = self.env.get_state()
-        if not self.dry_run:
-            return s
-        if self._q is None:
-            self._q = np.asarray(s.arm_q, dtype=float).copy()
-        return dataclasses.replace(s, arm_q=self._q.copy(), arm_qd=np.zeros_like(self._q),
-                                   gripper_width=s.gripper_width if self._width is None else self._width)  # fmt: skip
-
-    def check(self, q) -> None:
-        from chefbot.interface.workspace import arm_points
-
-        q = np.asarray(q, dtype=float)
-        if np.any(q < self.lo) or np.any(q > self.hi):
-            raise SafetyStop(f"joints outside their limits: {np.degrees(q).round(1).tolist()}")
-        body = self.body
-        why = self.violation(q)
-        if why:
-            c = self.clearance(q)
-            ref = self._last_q if self._last_q is not None else np.asarray(self.get_state().arm_q, dtype=float)
-            if c < self.clearance(ref) - 1e-5:  # in, and deeper: stop (moving out is let be)
-                raise SafetyStop(f"the arm would go into {why}")
-        pts = arm_points(q, body.hand_m)[2:]
-        if pts[:, 2].min() < FLOOR_CLEAR_Z:
-            raise SafetyStop(f"the arm would go down to {pts[:, 2].min():.2f} m, near the floor")
-        F = self.kin.flange_pose(q)
-        if body.over_plate(F[:3, 3])[0] and F[2, 3] < self.flange_z_min:
-            raise SafetyStop(f"the flange would go to {F[2, 3]:.3f} m over the base, below its floor of {self.flange_z_min} m (arm base frame)")
-
-    def violation(self, q) -> str | None:
-        """The first of the arm's constraints (embodiments/constraints.py, the same the solvers avoid) joints q
-        violate, said, or None."""
-        from chefbot.embodiments.constraints import KeepOut
-        from chefbot.interface.workspace import arm_points
-
-        pts = arm_points(np.asarray(q, dtype=float), self.body.hand_m)
-        for c in self.constraints:
-            d, _ = c.clearance(pts)
-            if (d < 0).any():
-                what = f"the keep-out of the {c.nearest_part(pts)}" if isinstance(c, KeepOut) else c.name
-                return f"{what} ({-d.min() * 100:.1f} cm in)"
-        return None
-
-    def clearance(self, q) -> float:
-        """The arm's least clearance (m; negative: in) from its constraints at joints q."""
-        from chefbot.embodiments.constraints import nearest
-        from chefbot.interface.workspace import arm_points
-
-        return float(nearest(self.constraints, arm_points(np.asarray(q, dtype=float), self.body.hand_m))[0].min())
-
-    def path_clear(self, q0, q1, step: float = 0.02) -> bool:
-        """The joint-space line q0 -> q1 clear of the constraints all the way (from a start inside one: never further
-        in, as the solvers move)."""
-        q0, q1 = np.asarray(q0, float), np.asarray(q1, float)
-        k = max(1, int(np.ceil(np.abs(q1 - q0).max() / step)))
-        floor = min(0.0, self.clearance(q0))
-        for t in np.linspace(0, 1, k + 1)[1:]:
-            c = self.clearance(q0 + (q1 - q0) * t)
-            if c < (floor - DEEPER_SLACK_M if floor < 0 else 0.0):  # the slack only for an arm already inside
-                return False
-            floor = max(floor, min(0.0, c))
-        return True
-
-    def set_arm_joint_targets(self, q) -> None:
-        self.check(q)
-        self._last_q = np.asarray(q, dtype=float).copy()
-        if self.dry_run:
-            self._q = np.asarray(q, dtype=float).copy()
-            return
-        self.env.set_arm_joint_targets(q)
-
-    def set_arm_pose_target(self, flange_pose) -> bool:
-        raise SafetyStop("the host commands the arm by joints only (each one checked)")
-
-    def set_base_target(self, pose, max_vel) -> bool:
-        if self.base and not self.dry_run:
-            return self.env.set_base_target(pose, max_vel)
-        return True  # held (the base doesn't move): the controller needn't drive it either
-
-    def set_base_velocity(self, vx, vy, vyaw, frame: str = "world") -> None:
-        if self.base and not self.dry_run:
-            self.env.set_base_velocity(vx, vy, vyaw, frame)
-
-    def set_gripper(self, closed) -> None:
-        if self.dry_run:
-            self._width = 0.0 if float(closed) >= 0.5 else OPEN_WIDTH
-            return
-        self.env.set_gripper(closed)
-
-    def gripper_move(self, width: float, speed: float) -> None:
-        if self.dry_run:
-            self._width = float(width)
-            return
-        self.env.gripper_move(width, speed)
-
-    def gripper_grasp(self, speed: float, force: float) -> None:
-        if self.dry_run:
-            self._width = 0.0
-            return
-        self.env.gripper_grasp(speed, force)
+GuardedEnv = CommandGuard  # its old name (chefbot/host/guard.py)
 
 
 class RealHost:
@@ -203,12 +65,12 @@ class RealHost:
         keep = getattr(env, "keep_cameras_open", None)
         if keep is not None:
             keep(list(env.camera_mounts) if cameras is None else list(cameras))
-        self.env = GuardedEnv(self.raw_env, robot, base=base, dry_run=dry_run, flange_z_min=flange_z_min)
         guard = None
         if base and not dry_run:  # (a dry run never moves the base)
             guard = robot.base_guard(base_map)
-        self.ctl = WholeBodyController(self.env, robot, speed, guard=guard)
-        self.hz = self.ctl.hz
+        self.layer = RobotLayer(self.raw_env, robot, speed, base=base, base_guard=guard, flange_z_min=flange_z_min,
+                                dry_run=dry_run, log=lambda m: log(m.replace("[robot]", "[real]")))  # fmt: skip
+        self.env, self.ctl, self.hz = self.layer.env, self.layer.ctl, self.layer.hz
         self.cond = threading.Condition()
         self.step_count, self.frames, self.fault = 0, [], None
         self._thread, self._stop, self._clock_on, self._row, self._rec = None, False, False, None, None
@@ -268,7 +130,7 @@ class RealHost:
         if self._thread is not None and self._thread.is_alive():  # an agent's next skill: one control thread, not two
             self._stop = True
             self._thread.join(timeout=2.0)
-        self.ctl.reset()
+        self.layer.reset()
         self.step_count, self.frames, self.fault, self._stop, self._clock_on, self._row = 0, [], None, False, False, None
         self._hold = self.hold_row()
         self.out.mkdir(parents=True, exist_ok=True)
@@ -278,10 +140,7 @@ class RealHost:
 
     def check_live(self) -> None:
         """SafetyStop if the arm driver isn't publishing (its last joints stay in Redis, frozen: commands go nowhere)."""
-        raw = getattr(self.raw_env, "raw_state", None)
-        frozen = (raw() or {}).get("arm_frozen_s") if raw is not None else None
-        if frozen is not None and frozen > ARM_FROZEN_S:
-            raise SafetyStop(f"the arm driver isn't publishing (the joints frozen {frozen:.1f} s): is it running, the arm unlocked?")
+        self.layer.check_live()
 
     def _ready_path(self, q0, q1):
         """Joint waypoints home clear of the arm's constraints (embodiments/arm_solvers/route.py's joint_path, the
@@ -313,7 +172,7 @@ class RealHost:
         return True
 
     def _control(self) -> None:
-        """The controller, step after step toward the latest target (holding where it started until there is one)."""
+        """The layer's control step, after step toward the latest target (holding where it started until there is one)."""
         late = getattr(self.raw_env, "state_age", None)
         while not self._stop:
             try:
@@ -322,13 +181,14 @@ class RealHost:
                         raise RuntimeError(f"no state from the robot for {late():.1f} s: lost the onboard server?")
                     time.sleep(0.02)  # a frame on the link: hold, then go on
                     continue
-                self.check_live()
                 row, mode = self._row or (self._hold, "whole")
-                rec = self.ctl.step(row, mode)
-            except Exception as e:  # noqa: BLE001  (a SafetyStop, the link down, the server's halt)
-                self.fault = e
-                self.log(f"[real] stopped: {type(e).__name__}: {e}; holding")
-                self._hold_now()
+                rec = self.layer.control_step(row, mode)
+            except Exception as e:  # noqa: BLE001  (a fault: the layer held the robot; or the link lost)
+                if self.layer.fault is None:
+                    self.layer.fault = e
+                    self.log(f"[real] stopped: {type(e).__name__}: {e}; holding")
+                    self.layer.hold()
+                self.fault = self.layer.fault
                 with self.cond:
                     self.cond.notify_all()
                 return
@@ -340,7 +200,7 @@ class RealHost:
     def step(self, row, mode: str = "whole") -> dict:
         """Make `row` the target and return after the next control step."""
         if self.fault is not None:
-            raise RuntimeError(f"robot halted: {self.fault}")
+            raise RobotFault(f"robot halted: {self.fault}")
         self._clock_on = True
         with self.cond:
             self._row = ([float(v) for v in row], mode)
@@ -348,7 +208,7 @@ class RealHost:
             if not self.cond.wait_for(lambda: self.step_count > n or self.fault is not None, timeout=3.0):
                 raise RuntimeError("control loop stalled")
         if self.fault is not None:
-            raise RuntimeError(f"robot halted: {self.fault}")
+            raise RobotFault(f"robot halted: {self.fault}")
         return self._rec
 
     def confirm_move(self, rows, mode: str = "whole") -> None:
@@ -380,12 +240,7 @@ class RealHost:
             self._clock_on = clock
 
     def _hold_now(self) -> None:
-        try:
-            q = self.raw_env.get_state().arm_q
-            if not self.dry_run and q is not None:
-                self.raw_env.set_arm_joint_targets(np.asarray(q, dtype=float))
-        except Exception as e:  # noqa: BLE001
-            self.log(f"[real] hold: {type(e).__name__}: {e}")
+        self.layer.hold()
 
     def halt(self) -> None:
         self._stop = True
@@ -400,33 +255,25 @@ class RealHost:
     # -- what the skill sees -------------------------------------------------------------
 
     def gripper_move(self, width: float, speed: float) -> None:
-        self.env.gripper_move(width, speed)
+        self.layer.gripper_move(width, speed)
 
     def gripper_grasp(self, speed: float, force: float) -> None:
-        self.env.gripper_grasp(speed, force)
+        self.layer.gripper_grasp(speed, force)
 
     def proprio(self) -> dict:
         self._clock_on = True  # the skill's first request starts robot time
         return self._proprio()
 
     def _proprio(self) -> dict:
-        s = self.env.get_state()
-        F = self.ctl.flange_in_odom(s.arm_q)
-        q_cmd = self.ctl.q_cmd
-        return {"step": self.step_count, "sim_time_s": self.step_count / self.hz, "flange_pose_odom": F.tolist(),
-                "base_pose_odom": list(self.ctl.base_in_odom()), "gripper_closed_cmd": bool(s.gripper_closed_cmd),
-                "gripper_closure": float(np.clip(1.0 - s.gripper_width / OPEN_WIDTH, 0.0, 1.0)), "gripper_width_m": float(s.gripper_width),
-                "arm_q": [float(v) for v in s.arm_q], "arm_q_cmd": None if q_cmd is None else [float(v) for v in q_cmd],
-                "base_in_contact": False}  # fmt: skip
+        return self.layer.proprio(self.step_count)
 
     def hold_row(self) -> list[float]:
-        p = self._proprio()
-        F = np.array(p["flange_pose_odom"])
-        return [*F[:3, 3].tolist(), *quat_wxyz(F[:3, :3]), 1.0 if p["gripper_closed_cmd"] else 0.0, *p["base_pose_odom"]]
+        return self.layer.hold_row()
 
     def rgbd(self, names=None) -> dict[str, dict]:
-        """The cameras' frames (`names`, or all), each one's pose in odom from its calibration (the pole's tracked,
-        the wrist's through the arm's measured joints: where the camera really was, also in a dry run)."""
+        """The cameras' frames (`names`, or all), each one's pose in odom and in the root frame from its calibration
+        (the pole's tracked, the wrist's through the arm's measured joints: where the camera really was, also in a dry
+        run)."""
         self._clock_on = True
         inv = np.linalg.inv(self.ctl.odom)
         out = {}
@@ -434,8 +281,9 @@ class RealHost:
             if names is not None and name not in names:
                 continue
             r = self.raw_env.get_camera_rgbd(name)
+            base = self.raw_env.get_state().base_pose  # the pose RealEnv placed the camera by
             out[name] = {"rgb": r.rgb, "depth": r.depth, "K": np.asarray(r.intrinsics), "D": None, "model": "pinhole",
-                         "cam_to_odom": inv @ r.cam_to_world}  # fmt: skip
+                         "cam_to_odom": inv @ r.cam_to_world, "cam_to_root": self.layer.cam_to_root(r.cam_to_world, base)}  # fmt: skip
         return out
 
     # -- what only the harness sees ------------------------------------------------
