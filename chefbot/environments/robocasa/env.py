@@ -272,6 +272,22 @@ class RoboCasaEnv(Env):
             raise RuntimeError("RoboCasaEnv was created with render=False; pass render=True for cameras")
         return self._render_thread.submit(self._render_rgbd, cam).result()
 
+    def get_camera_segmentation(self, cam: str) -> np.ndarray:
+        """The geom seen at each pixel of `cam`'s RGB-D frame (H, W; -1 where none): the simulator's segmentation, as
+        an exact detector's masks (environments/robocasa/object_map.py). Do not call with `lock` held."""
+        if not self._render:
+            raise RuntimeError("RoboCasaEnv was created with render=False; pass render=True for cameras")
+
+        def seg() -> np.ndarray:
+            cfg = self.config
+            with self.lock:
+                ids = self.suite.sim.render(camera_name=cam, width=cfg.camera_width, height=cfg.camera_height,
+                                            segmentation=True)  # fmt: skip
+            ids = np.ascontiguousarray(ids[::-1])  # (objtype, objid) per pixel, bottom-up like the RGB
+            return np.where(ids[..., 0] == int(mujoco.mjtObj.mjOBJ_GEOM), ids[..., 1], -1)
+
+        return self._render_thread.submit(seg).result()
+
     def render(self, cam: str, width: int, height: int) -> np.ndarray:
         """An RGB image (H, W, 3) from `cam` at any size (videos). Do not call with `lock` held."""
         if not self._render:

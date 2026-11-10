@@ -174,6 +174,7 @@ def main() -> int:
     parser.add_argument("--state", choices=["first", "all", "none"], default="first", help="which TASK STATEs to print in full")
     parser.add_argument("--quiet-prompts", action="store_true", help="don't print the system prompts")
     parser.add_argument("--prompt", help="the request (otherwise you type it)")
+    parser.add_argument("--memory", type=Path, help="the kitchen to start from (explore_sim's kitchen.yaml); saved back at the end")
     args = parser.parse_args()
 
     agent_name = args.agent or ("real_kitchen" if args.env == "real" else agents.DEFAULT)
@@ -202,6 +203,7 @@ def main() -> int:
         judge = StateChecker(JudgeView(OpenRouterClient(config.judge_model, provider=config.provider)), config.judge_model, config.judge_temperature)
     r = run_agent.run(args.task, 0, Path("runs"), llm=executor, planner_llm=planner, judge=judge, user=ask, quiet=True,
                       env=args.env, video=args.video, plan_from="prompt", prompt=request, narrate=True, agent=agent_name,
+                      memory=args.memory,
                       env_options={"dry_run": args.dry_run, "confirm": args.confirm, "speed": args.speed,
                                    "objects": args.objects} if args.env == "real" else None,
                       operator=lambda reason: "abort")  # fmt: skip
