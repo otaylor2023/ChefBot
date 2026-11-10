@@ -72,3 +72,15 @@ class Localizer:
         if r.age_s > self.max_age_s:
             return f"the localization (mocap) pose is {r.age_s:.2f} s old: the base does not drive on a stale one"
         return None
+
+
+class OdometryOnly(Localizer):
+    """No external localizer: the base drives on its wheel odometry alone (a house without motion capture). Readings
+    are ignored, odometry is the world, and nothing is ever "lost" (so nothing stops the base for want of mocap)."""
+
+    def update(self, state: EnvState) -> bool:
+        self.has_localizer = False
+        return False
+
+    def why_not_live(self, state: EnvState) -> str | None:
+        return None

@@ -43,13 +43,14 @@ class RealHost:
     realtime = True
 
     def __init__(self, robot: Robot, speed: Speed, out_dir: Path, record: bool = False, dry_run: bool = False,
-                 confirm: bool = True, base: bool = False, url: str | None = None, flange_z_min: float = FLANGE_Z_MIN,
+                 confirm: bool = True, base="hold", url: str | None = None, flange_z_min: float = FLANGE_Z_MIN,
                  log=print, env=None, cameras=None, base_map=None):  # fmt: skip
         """env: the robot's Env (default: RealEnv from environments/real/config.yaml; tests give a fake).
         cameras: the skill's (its manifest's), held open on the robot for the run; None: all of them.
-        base_map: with base=True, a map folder (maps/README.md) the base must keep its plate out of. With base=True
-        the base is guarded by the robot layer's base stops (the embodiment's base_guard): never without live
-        mocap, and with a map, never into it and no faster than it can stop."""
+        base: the robot layer's base mode (chefbot/host/layer.py BASE_MODES; True: mocap, False: hold). "mocap": the
+        base is guarded by the robot layer's base stops (the embodiment's base_guard): never without live mocap, and
+        with base_map (a map folder, maps/README.md), never into it and no faster than it can stop. "odometry": on
+        wheel odometry alone (no mocap; no map), its speed held to interface/limits.py ODOMETRY_BASE_PROFILE."""
         self.robot, self.out, self.record, self.log, self.setup = robot, Path(out_dir), record, log, None
         self.confirm, self.dry_run, self.n_moves = confirm, dry_run, 0
         kin = robot.kin
@@ -65,10 +66,7 @@ class RealHost:
         keep = getattr(env, "keep_cameras_open", None)
         if keep is not None:
             keep(list(env.camera_mounts) if cameras is None else list(cameras))
-        guard = None
-        if base and not dry_run:  # (a dry run never moves the base)
-            guard = robot.base_guard(base_map)
-        self.layer = RobotLayer(self.raw_env, robot, speed, base=base, base_guard=guard, flange_z_min=flange_z_min,
+        self.layer = RobotLayer(self.raw_env, robot, speed, base=base, base_map=base_map, flange_z_min=flange_z_min,
                                 dry_run=dry_run, log=lambda m: log(m.replace("[robot]", "[real]")))  # fmt: skip
         self.env, self.ctl, self.hz = self.layer.env, self.layer.ctl, self.layer.hz
         self.cond = threading.Condition()
@@ -76,8 +74,10 @@ class RealHost:
         self._thread, self._stop, self._clock_on, self._row, self._rec = None, False, False, None, None
         if dry_run:
             log("[real] dry run: nothing is sent to the arm or the gripper; the cameras are real")
-        if not base:
+        if self.layer.base_mode == "hold":
             log("[real] the base holds (arm only)")
+        elif self.layer.base_mode == "odometry":
+            log(f"[real] the base drives on wheel odometry alone (no mocap, no map), at most {speed.base_max_vel}")
 
     # -- episode -------------------------------------------------------------------
 

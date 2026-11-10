@@ -108,11 +108,28 @@ stepped backend's speed buys nothing), the researcher's robot connection must be
 as the robot going offline), and only this way does every line of ChefBot that runs on the robot also run against it.
 The trainsim (MuJoCo) keeps the backend under the layer: stepped, faster than real time, reproducible per seed.
 
-One thing the realsim will hit: the real host's base guard never drives without live mocap (RealEnv always reports a
-mocap reading, None when lost), and a house has no mocap. In MuJoCo a world with no mocap (base pose `odometry`)
-reports no localizer and drives on odometry; the real host has no way to say "this robot has no mocap" yet. Decide
-before the realsim's update phase: an odometry-only base mode on the real host (a ChefBot safety decision), or mocap in
-the realsim house.
+## Base modes: mocap or odometry (2026-11-10, the user's decision)
+
+The base moves in one of two modes (chefbot/host/layer.py BASE_MODES; `run_real --base mocap|odometry`; in the sims the
+options' base mode, sim/options.py `real_mocap` / `real_odometry`), or holds (`hold`, the default on the robot).
+
+| | `mocap` (our kitchen) | `odometry` (houses: the realsim's, real ones later) |
+|---|---|---|
+| Base pose the controller drives by | the hb1 driver's wheel odometry | the same |
+| Stops the base when mocap is lost or stale | yes (BaseGuard; RealEnv always reports a reading, None when lost) | no: mocap is not used at all (OdometryOnly localizer) |
+| A map: never into it, no faster than it can stop in the free space ahead | with `base_map` | refused (odometry drifts off any map) |
+| Speed | the profile, refused over the cap (0.25 m/s, 0.8 rad/s) | also refused over `normal`'s (0.2 m/s, 0.375 rad/s asked; 0.117 m/s with the driver's one scale): interface/limits.py ODOMETRY_BASE_PROFILE |
+| The driver's own stops | 0.3 s command timeout, hb1::stop's brake at 0.25 m/s^2, its ceiling | the same |
+| The rest of the floor | the arm's guard (SafetyStop), the hold on a fault, the onboard watchdog (0.3 s), episode limits | the same |
+
+What the odometry mode does not give: nothing knows where the base is in the room (odometry drifts a few mm to cm per m),
+nothing keeps it off furniture or walls (no map, no contact sensing: base_in_contact is not sensed), and nothing stops it
+for a lost position. A collision is stopped only by the speed (slow, braking at 0.25 m/s^2 within ~3 cm from 0.117 m/s),
+the driver's timeout when commands stop, and the operator's stop. Change the cap in limits.py if a house warrants it.
+
+The simulators take both identically: FR3Env reports mocap as EnvState.localization where its world has motion capture
+(base pose source true or mocap) and a lost reading (None) where it hasn't (odometry), so `mocap` mode in a world
+without mocap stops the base as the real robot does, and `odometry` mode drives there.
 
 ## What still differs (and why)
 

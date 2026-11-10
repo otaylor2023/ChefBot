@@ -202,3 +202,48 @@ def test_the_base_driver_is_the_same_at_any_caller_rate():
         x, peak, reached = _to_02(hz)
         assert x == pytest.approx(0.2, abs=0.003) and peak < 0.205
         assert reached == pytest.approx(ref[2], abs=0.05)
+
+
+# -- base modes -------------------------------------------------------------------------------------------------------
+
+
+class NoMocap(Hardware):
+    """A robot whose mocap reports no pose (a house: RealEnv's reading when mocap isn't live)."""
+
+    def get_state(self):
+        from dataclasses import replace
+
+        from chefbot.interface.types import LocalizationReading
+
+        return replace(super().get_state(), localization=LocalizationReading(None, float("inf")))
+
+
+def _base_row(layer, dx):
+    row = layer.hold_row()
+    row[8] += dx
+    return row
+
+
+def test_without_mocap_the_mocap_mode_stops_and_the_odometry_mode_drives(robot):
+    from chefbot.robot.safety import BaseStopped
+
+    layer = RobotLayer(NoMocap(), robot, robot.speed("normal"), base="mocap", log=lambda *a: None)
+    layer.reset()
+    with pytest.raises(RobotFault, match="no localization"):
+        layer.control_step(_base_row(layer, 0.1))
+    assert isinstance(layer.fault, BaseStopped)
+    hw = NoMocap()
+    layer = RobotLayer(hw, robot, robot.speed("normal"), base="odometry")
+    layer.reset()
+    for _ in range(5):
+        layer.control_step(_base_row(layer, 0.1))
+    assert any(s[0] == "base_target" for s in hw.sent) and layer.fault is None
+
+
+def test_the_odometry_mode_is_capped_and_takes_no_map(robot, tmp_path):
+    with pytest.raises(ValueError, match="odometry-only mode's cap"):
+        RobotLayer(NoMocap(), robot, robot.speed("normal", base="teleop"), base="odometry")
+    with pytest.raises(ValueError, match="takes no map"):
+        RobotLayer(NoMocap(), robot, robot.speed("slow"), base="odometry", base_map=tmp_path)
+    assert RobotLayer(NoMocap(), robot, robot.speed("slow"), base=False).base_mode == "hold"
+    assert RobotLayer(NoMocap(), robot, robot.speed("slow"), base=True).base_mode == "mocap"

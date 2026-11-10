@@ -48,7 +48,9 @@ def main() -> None:
     ap.add_argument("--base-speed", help="the base's speed profile (default --speed; only with --base, and refused over the robot's base cap)")
     ap.add_argument("--dry-run", action="store_true", help="send nothing to the arm or the gripper")
     ap.add_argument("--confirm", action="store_true", help="wait for Enter before each move")
-    ap.add_argument("--base", action="store_true", help="let the base move (default: it holds)")
+    ap.add_argument("--base", nargs="?", const="mocap", default="hold", choices=["mocap", "odometry"],
+                    help="let the base move (default: it holds): --base (or --base mocap) stopped whenever mocap is lost; "
+                         "--base odometry on wheel odometry alone, no faster than the normal profile (a house: no mocap)")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
@@ -73,13 +75,17 @@ def main() -> None:
             raise SystemExit(str(e))
         print(f"[run_real] note: {skill.path} was built for robot {skill.robot}; running it on {robot.name} (the real robot)")
     access = {**skill.access(), "confirm_moves": a.confirm}
-    if not a.base and not access.get("arm_only"):
+    if a.base == "hold" and not access.get("arm_only"):
         print("[run_real] note: the skill isn't arm only, but the base holds (--base lets it move)")
         access["arm_only"] = True
     out = RUNS / f"{skill.path.replace('/', '-')}__{time.strftime('%m%d-%H%M%S')}{'_dry' if a.dry_run else ''}"
     cams = access.get("cameras")
     try:  # arm only (no --base): the base's speed is 0 and its profile isn't checked
-        speed = robot.speed(a.speed, arm=a.arm_speed, base=a.base_speed, use_base=a.base)
+        speed = robot.speed(a.speed, arm=a.arm_speed, base=a.base_speed, use_base=a.base != "hold")
+        if a.base == "odometry":
+            from chefbot.interface.limits import odometry_base_check
+
+            odometry_base_check(speed.base_max_vel)
     except ValueError as e:
         raise SystemExit(f"[run_real] {e}")
     host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=a.base, url=a.url,

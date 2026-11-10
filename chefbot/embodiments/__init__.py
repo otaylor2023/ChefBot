@@ -157,16 +157,26 @@ class Robot:
               "tuck_arm": arm_q is None} | robot_kwargs  # fmt: skip
         return RobotLayer(env, grid, cfg, **kw)
 
-    def base_guard(self, map_dir=None):
-        """A BaseGuard (robot/safety.py) for the whole-body controller driving the base (the real host with --base): it
-        never drives without the env's localization (mocap); with a map folder (maps/README.md), also not into it
-        (the plate at its heading: the arm moves with the skill and is the host's own guard's) and no faster than it
-        can stop in the free space ahead (stop_model)."""
+    def base_guard(self, map_dir=None, localization: str = "mocap"):
+        """A BaseGuard (robot/safety.py) for the whole-body controller driving the base (the real host with --base).
+        localization "mocap": it never drives without the env's localization (mocap); with a map folder
+        (maps/README.md), also not into it (the plate at its heading: the arm moves with the skill and is the host's
+        own guard's) and no faster than it can stop in the free space ahead (stop_model). "odometry": on wheel
+        odometry alone (a house: no mocap), no map (odometry drifts off any map), so only the driver's own stops."""
         from pathlib import Path
 
         from chefbot.robot.nav.footprint import FootprintSpace
         from chefbot.robot.nav.grid import OccupancyGrid
         from chefbot.robot.safety import BaseGuard
+
+        if localization == "odometry":
+            if map_dir is not None:
+                raise ValueError("the odometry-only base mode takes no map: odometry drifts off it (use mocap)")
+            from chefbot.robot.localization import OdometryOnly
+
+            return BaseGuard(None, localizer=OdometryOnly(), stop_model=self.stop_model(), accel=self.base_accel, arm_moved_rad=None)
+        if localization != "mocap":
+            raise ValueError(f"base localization {localization!r}: mocap or odometry")
 
         space = None
         if map_dir is not None:

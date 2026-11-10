@@ -102,6 +102,20 @@ def gamepad_boost() -> tuple[tuple, tuple | None]:
     return vel, accel
 
 
+# The base on wheel odometry alone (no mocap: run_real --base odometry, the houses' sims): no faster than this profile's
+# base speed (normal: 0.2 m/s, 0.375 rad/s asked; the driver's one scale of the cap makes that 0.117 m/s, 0.375 rad/s).
+# Conservative: nothing outside the driver's own stops can halt the base there (docs/robot_layer.md). Change it here.
+ODOMETRY_BASE_PROFILE = "normal"
+
+
+def odometry_base_check(vel) -> None:
+    """Refuse (ValueError) a base speed over ODOMETRY_BASE_PROFILE's: the odometry-only base mode's cap."""
+    cap = tuple(float(v) for v in profile(ODOMETRY_BASE_PROFILE)["base_max_vel"])
+    if any(float(v) > c + 1e-9 for v, c in zip(vel, cap)):
+        raise ValueError(f"base speed {tuple(vel)} is over the odometry-only mode's cap {cap} (profile {ODOMETRY_BASE_PROFILE!r}): "
+                         "pick a slower base profile")
+
+
 def arm_profile(name: str) -> tuple[float, float, float]:
     """A profile's arm rates (arm_lin m/s, arm_ang rad/s, joint rad/s), refused if it has none."""
     p = profile(ARM_MAX if name == MAX else name)

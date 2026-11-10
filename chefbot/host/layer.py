@@ -30,6 +30,10 @@ from chefbot.embodiments import Robot, Speed
 from chefbot.embodiments.wholebody import WholeBodyController, quat_wxyz
 from chefbot.host.guard import FLANGE_Z_MIN, OPEN_WIDTH, CommandGuard, SafetyStop  # noqa: F401  (re-exported)
 
+# How the base may move: "hold" (it doesn't: an arm-only run), "mocap" (the controller drives it, stopped whenever mocap is
+# lost; with a map, kept off it: our kitchen), "odometry" (on wheel odometry alone, no map, the base's speed held to
+# limits.ODOMETRY_BASE_PROFILE: a house). docs/robot_layer.md says what each guards.
+BASE_MODES = ("hold", "mocap", "odometry")
 TICK_S = 0.05  # the controller's tick (IK and commands): the real robot's and every simulator's
 ARM_FROZEN_S = 0.5  # the arm's joints unchanged this long (the onboard server's arm_frozen_s): its driver is gone
 
@@ -39,14 +43,25 @@ class RobotFault(RuntimeError):
 
 
 class RobotLayer:
-    def __init__(self, hardware, robot: Robot, speed: Speed, *, base: bool = False, base_guard=None,
+    def __init__(self, hardware, robot: Robot, speed: Speed, *, base="hold", base_map=None, base_guard=None,
                  flange_z_min: float = FLANGE_Z_MIN, dry_run: bool = False, on_tick=None, tick_s: float = TICK_S,
                  log=print):  # fmt: skip
-        """hardware: the Env underneath. base: the base may move (else its targets are swallowed: it holds).
-        base_guard: the base's stops (Robot.base_guard; None: unguarded). dry_run: nothing reaches the arm or the
+        """hardware: the Env underneath. base: a BASE_MODES entry (True: mocap, False: hold); held, its targets are
+        swallowed. base_map: a map folder the mocap mode keeps the base off. base_guard: the base's stops (default the
+        embodiment's for the mode; none while holding or in a dry run). dry_run: nothing reaches the arm or the
         gripper (the real robot's dry run)."""
+        base = {True: "mocap", False: "hold", None: "hold"}.get(base, base)
+        if base not in BASE_MODES:
+            raise ValueError(f"base mode {base!r}: one of {', '.join(BASE_MODES)}")
+        if base == "odometry":
+            from chefbot.interface.limits import odometry_base_check
+
+            odometry_base_check(speed.base_max_vel)
+        if base_guard is None and base != "hold" and not dry_run:
+            base_guard = robot.base_guard(base_map, localization=base)
+        self.base_mode = base
         self.hw, self.robot, self.speed, self.log, self.dry_run = hardware, robot, speed, log, dry_run
-        self.env = CommandGuard(hardware, robot, base=base, dry_run=dry_run, flange_z_min=flange_z_min)
+        self.env = CommandGuard(hardware, robot, base=base != "hold", dry_run=dry_run, flange_z_min=flange_z_min)
         self.ctl = WholeBodyController(self.env, robot, speed, tick_s=tick_s, on_tick=on_tick, guard=base_guard)
         self.hz = self.ctl.hz
         self.fault: BaseException | None = None
