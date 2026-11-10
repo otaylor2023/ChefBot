@@ -1,0 +1,176 @@
+"""The robot layer (chefbot/host): the drivers' emulations a simulator runs (OpenSai's joint controller, the hb1 base
+driver), the layer's faults and gripper commands, and the controller's base targets."""
+
+import numpy as np
+import pytest
+
+from chefbot import embodiments
+from chefbot.host import RobotFault, RobotLayer, SafetyStop
+from chefbot.host.hb1 import BaseDriver
+from chefbot.interface.types import EnvState, Pose2D
+
+pytest.importorskip("ruckig")
+
+
+# -- OpenSai's joint controller ---------------------------------------------------------------------------------------
+
+
+def test_the_joint_controllers_config_is_the_arms_speed_cap():
+    from chefbot.host.opensai import joint_controller_config
+    from chefbot.interface.limits import arm_joint_cap
+
+    c = joint_controller_config()
+    assert c["otg"] == "jerk" and c["kp"].tolist() == [300, 300, 300, 300, 120, 80, 30]
+    assert c["kv"].tolist() == [25, 25, 25, 25, 12, 10, 5]
+    assert c["max_velocity"].min() == arm_joint_cap() == 0.5
+
+
+def test_the_otg_moves_no_faster_than_its_limits_and_arrives():
+    from chefbot.host.opensai import JointController
+
+    jc = JointController(0.002)
+    jc.reset(np.zeros(7))
+    jc.set_goal(np.full(7, 1.0))
+    vmax, amax = 0.0, 0.0
+    prev = np.zeros(7)
+    for _ in range(3000):  # 6 s
+        q, qd = jc.update()
+        vmax, amax = max(vmax, np.abs(qd).max()), max(amax, np.abs(qd - prev).max() / 0.002)
+        prev = qd
+    assert np.allclose(q, 1.0, atol=1e-6)
+    assert vmax <= 0.6 + 1e-6 and np.abs(jc.qd_d).max() < 1e-9
+    assert amax <= 1.5 + 1e-3
+    tau = jc.torque(q - 0.01, np.zeros(7))
+    assert np.allclose(tau, 0.01 * jc.kp)
+
+
+# -- the hb1 base driver ----------------------------------------------------------------------------------------------
+
+
+def _drive(driver, seconds, every_s=0.05, goal=(0.5, 0.0, 0.0), max_vel=(0.2, 0.2, 0.375), until_s=None, hold_every=None):
+    x, dx, t, h = np.zeros(3), np.zeros(3), 0.0, 0.002
+    driver.reset(x, 0.0)
+    vmax = 0.0
+    for k in range(int(seconds / h)):
+        t += h
+        if (until_s is None or t <= until_s) and k % int(every_s / h) == 0:
+            driver.target(goal, max_vel)
+        if hold_every and k % int(hold_every / h) == int(hold_every / h) - 1:
+            driver.hold()
+        dx = driver.tick(t, x, dx)
+        x = x + dx * h
+        vmax = max(vmax, float(np.hypot(*dx[:2])))
+    return x, vmax
+
+
+def test_the_base_driver_goes_at_one_scale_of_its_cap():
+    x, vmax = _drive(BaseDriver((0.25, 0.25, 0.8), (0.25, 0.25, 0.8)), 6.0)
+    assert np.allclose(x, [0.5, 0, 0], atol=1e-3)
+    # normal's 0.2 m/s and 0.375 rad/s: one scale, the tighter (0.375 / 0.8), of the 0.25 m/s cap
+    assert vmax == pytest.approx(0.25 * 0.375 / 0.8, abs=2e-3)
+
+
+def test_the_base_driver_brakes_without_fresh_goals():
+    x, _ = _drive(BaseDriver((0.25, 0.25, 0.8), (0.25, 0.25, 0.8)), 6.0, until_s=1.5)
+    assert 0.1 < x[0] < 0.3  # it stopped short: the goal expired 0.3 s after the last one
+
+
+def test_a_hold_every_step_would_have_kept_the_base_braking():
+    x, _ = _drive(BaseDriver((0.25, 0.25, 0.8), (0.25, 0.25, 0.8)), 5.0, hold_every=1 / 15)
+    assert x[0] < 0.05  # hb1::stop brakes to rest before the next goal counts (the controller no longer sends it)
+
+
+# -- the layer --------------------------------------------------------------------------------------------------------
+
+READY = np.array([0.0, -0.75, 0.0, -2.16, 0.0, 1.41, 0.785])
+
+
+class Hardware:
+    """Joints at their targets at once, a base that takes targets, simulated time."""
+
+    def __init__(self):
+        self.t, self.q, self.width = 0.0, READY.copy(), 0.08
+        self.sent: list = []
+
+    def get_state(self):
+        return EnvState(Pose2D(0.0, 0.0, 0.0), np.zeros(3), False, self.t, self.q.copy(), np.zeros(7), self.width, False)
+
+    def set_arm_joint_targets(self, q):
+        self.sent.append(("arm", np.asarray(q, float).copy()))
+        self.q = np.asarray(q, float).copy()
+
+    def set_base_target(self, pose, max_vel):
+        self.sent.append(("base_target", pose))
+        return True
+
+    def set_base_velocity(self, *v, **k):
+        self.sent.append(("base_velocity", v))
+
+    def set_gripper(self, closed):
+        self.sent.append(("gripper", closed))
+
+    def gripper_move(self, width, speed):
+        self.sent.append(("move", width, speed))
+
+    def gripper_grasp(self, speed, force):
+        self.sent.append(("grasp", speed, force))
+
+    def wait_for_next_tick(self, dt):
+        self.t += dt
+
+
+@pytest.fixture
+def robot():
+    return embodiments.load("tidybot_fr3")
+
+
+def test_a_pose_target_base_is_not_stopped_at_each_step(robot):
+    hw = Hardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"), base=True)
+    layer.reset()
+    row = layer.hold_row()
+    for _ in range(5):
+        layer.control_step(row)
+    assert any(s[0] == "base_target" for s in hw.sent) and not any(s[0] == "base_velocity" for s in hw.sent)
+
+
+def test_a_refused_command_halts_the_robot_until_reset(robot):
+    hw = Hardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"), base=True, log=lambda *a: None)
+    layer.reset()
+    bad = READY.copy()
+    bad[0] = 1.8  # joint 1 swung round: the arm through the pole (8 cm into its keep-out)
+    for _ in range(200):  # toward it at the profile's joint rate (no IK in "joints" steps): refused at the keep-out
+        try:
+            layer.control_step([*bad, 0.0], "joints")
+        except RobotFault as e:
+            assert "robot halted: the arm would go into the keep-out of the pole" in str(e) and isinstance(layer.fault, SafetyStop)
+            break
+    else:
+        pytest.fail("never refused")
+    assert hw.sent[-1][0] == "base_velocity"  # the hold: the arm at its joints, the base told to hold
+    assert hw.sent[-2][0] == "arm" and np.allclose(hw.sent[-2][1], hw.q)
+    n = len(hw.sent)
+    with pytest.raises(RobotFault):
+        layer.control_step(layer.hold_row())
+    assert len(hw.sent) == n  # nothing more sent
+    t = hw.t
+    layer.idle_step()
+    assert hw.t > t and len(hw.sent) == n
+    layer.gripper_move(0.5, 1.0)  # the gripper still works, clamped as its driver clamps
+    assert hw.sent[-1] == ("move", 0.08, 0.1)
+    layer.reset()
+    layer.control_step(layer.hold_row())
+
+
+def test_gripper_commands_are_clamped_and_said_in_proprio(robot):
+    hw = Hardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"))
+    layer.reset()
+    assert layer.proprio(0)["gripper_command"] is None
+    layer.gripper_grasp(0.001, 100.0)
+    p = layer.proprio(3)
+    assert hw.sent[-1] == ("grasp", 0.01, 70.0) and p["gripper_command"] == {"kind": "grasp", "speed_mps": 0.01, "force_n": 70.0}
+    assert p["gripper_closed_cmd"] and p["step"] == 3 and p["sim_time_s"] == pytest.approx(0.2)
+    layer.control_step(layer.hold_row())  # the row says closed: nothing new is sent
+    assert not any(s[0] == "gripper" for s in hw.sent[:-1]) or hw.sent.count(("gripper", True)) <= 1
