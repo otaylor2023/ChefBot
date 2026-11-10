@@ -14,7 +14,7 @@ thinks, waits on a model or on another program, the robot holds its last command
 
 Every host the same way: a stepped simulator (SimHost: the MuJoCo trainsim) is stepped by this thread at 15 Hz against
 the wall clock (if it can't keep up, it runs behind, never skipping a step: `lag_s`); a real-time host (RealHost: the
-real robot, or a realsim behind the onboard server) runs its own control thread, and this thread follows it, one step
+real robot, behind its onboard server) runs its own control thread, and this thread follows it, one step
 per control step it takes. The safety floor is the host's robot layer (chefbot/host): a fault there (SafetyStop, a base
 stop) halts the robot, and this world keeps going with the robot holding.
 
@@ -25,6 +25,7 @@ an OpenGL context belongs to its thread, and macOS wants the main one), with the
 from __future__ import annotations
 
 import collections
+import contextlib
 import queue
 import threading
 import time
@@ -48,7 +49,9 @@ class World:
     def __init__(self, host, on_step=None, record: bool = False, render_on_main: bool | None = None, log=print):
         self.host, self.on_step, self.log = host, on_step, log
         self.realtime = bool(getattr(host, "realtime", False))
-        self.lock = threading.RLock()  # every use of the host goes through here
+        self.lock = threading.RLock()  # every use of the host goes through here (held())
+        self._count = threading.Lock()
+        self._waiting = 0  # requests waiting for the lock: the world thread lets them in between steps
         self.history: list[dict] = []
         self.hold, self.hold_mode = host.hold_row(), "whole"
         self._queue: collections.deque = collections.deque()  # (row, mode, _Item)
@@ -101,6 +104,9 @@ class World:
                 if self.record and self.steps % 3 == 0:
                     self.snapshots.append(self.host.env.data.qpos.copy())
             self.last_step_ms = 1000 * (time.monotonic() - t_begin)
+            t_yield = time.monotonic() + 0.1
+            while self._waiting > 0 and time.monotonic() < t_yield:  # a lagging world never sleeps: let requests in
+                time.sleep(0.0005)
             if fault is not None:
                 self._faulted(fault)
                 if self.realtime:  # a halted real host refuses at once: let a control period pass
@@ -129,7 +135,7 @@ class World:
     def _offline_step(self) -> None:
         """The robot is offline: time goes on (one control period), and the world looks for it to come back."""
         self._stop.wait(1.0 / HZ)
-        with self.lock:
+        with self.held():
             back = hosts.link_back(self.host)
             if back:
                 try:
@@ -155,7 +161,7 @@ class World:
         self.link, self.link_reason = status, f"robot {status}: {hosts.fault_text(e)}"
         if offline:
             self.t_offline = time.monotonic()
-        with self.lock:
+        with self.held():
             self.actions.cancel_all(self.time_s, status, status="failed")
             self.actions.disengage()
         self._drop_queue()
@@ -163,6 +169,21 @@ class World:
             self.on_link(status, self.link_reason)
 
     # -- what programs use -----------------------------------------------------------
+
+    @contextlib.contextmanager
+    def held(self):
+        """The host to oneself for a moment (the world thread waits between steps: it never starves a request)."""
+        with self._count:
+            self._waiting += 1
+        try:
+            self.lock.acquire()
+        finally:
+            with self._count:
+                self._waiting -= 1
+        try:
+            yield
+        finally:
+            self.lock.release()
 
     @property
     def time_s(self) -> float:
@@ -175,7 +196,7 @@ class World:
         if self.link != "online":
             return [], self.link_reason
         item = _Item(len(rows))
-        with self.lock:
+        with self.held():
             if self.actions.engaged:  # a blocking act takes over from any running actions
                 self.actions.cancel_all(self.time_s, "a blocking act took over")
                 self.actions.disengage()
@@ -209,7 +230,7 @@ class World:
         """Hold the robot where it is now: no queued rows, no actions, the arm at its measured joints, the base at its
         pose now (the base driver brakes to it), the hand as it was last told."""
         self._drop_queue()
-        with self.lock:
+        with self.held():
             self.actions.cancel_all(self.time_s, "held")
             self.actions.disengage()
             try:
@@ -220,11 +241,11 @@ class World:
             self.actions._hold_base_at(p["base_pose_odom"])
 
     def proprio(self) -> dict:
-        with self.lock:
+        with self.held():
             return self.host.proprio()
 
     def gripper(self, op: str, *args) -> None:
-        with self.lock:
+        with self.held():
             getattr(self.host, op)(*args)
 
     def wait_step(self, after: int, timeout_s: float = 1.0) -> int:
@@ -237,7 +258,7 @@ class World:
         """The cameras now (or just `names`; at `size` (width, height): a smaller, cheaper look, K to match)."""
 
         def grab():
-            with self.lock if not self.realtime else _nolock():
+            with self.held() if not self.realtime else _nolock():
                 r = hosts.rgbd(self.host, names, size)
             return r
 

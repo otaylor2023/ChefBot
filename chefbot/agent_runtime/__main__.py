@@ -7,8 +7,8 @@
 
 <runtime> is this package's name where it is: chefbot.agent_runtime in ChefBot, agent_runtime in a bundle (run from
 the bundle's folder). --host: sim:WORLD_DIR (a world folder: world.xml + annotations.yaml, on the MuJoCo trainsim,
-which needs agentic-skills-exploration's sim/ on the PYTHONPATH) or real[:URL] (the robot's onboard server, or a
-realsim's: RealHost, the robot layer, real time; unattended: no confirmations). The robot never needs the simulator.
+which needs agentic-skills-exploration's sim/ on the PYTHONPATH) or real[:URL] (the robot's onboard server:
+RealHost, the robot layer, real time; unattended: no confirmations). The robot never needs the simulator.
 """
 
 from __future__ import annotations
@@ -77,13 +77,18 @@ def cmd_run(a) -> int:
 
         odometry_base_check(speed.base_max_vel)
     host, task = hosts.make(a.host, robot, speed, out, sim=_sim(a.sim), robot_dir=a.robot_dir, record=a.video, base=a.base, ready=a.ready)
-    llm = a.model_usd > 0 and M.gemini_key_present()
-    ledger = M.Ledger(Path(a.ledger or out / "model_ledger.jsonl"), a.model_usd) if llm else None
+    from . import models as MM
+
+    gemini = MM.from_env()  # a lab's model proxy, if it gave one; else the key here, if any
+    llm = a.model_usd > 0 and (gemini is not None or M.gemini_key_present())
+    ledger = M.Ledger(Path(a.ledger or out / "model_ledger.jsonl"), a.model_usd) if llm and gemini is None else None
+    if not llm:
+        gemini = None
     vision = M.Vision(a.vision_url) if a.vision_url else None
     limits = {**LIMITS, "wall_s": a.wall_s, "model_usd": a.model_usd}
     try:
         r = run_agent(host, task, ref, out, root=root, args=args, ledger=ledger, vision=vision, limits=limits,
-                      allow={"astra": a.astra}, record=a.video, seed=a.seed, tag=f"{Path(ref).name}_s{a.seed}",
+                      allow={"astra": a.astra, "llm": llm}, gemini=gemini, record=a.video, seed=a.seed, tag=f"{Path(ref).name}_s{a.seed}",
                       item=a.host.partition(":")[2] or a.host)  # fmt: skip
     finally:
         host.close()

@@ -19,7 +19,7 @@ program's own (its manifest's `budget`) inside its caller's. A program past its 
 
 The robot's link. When the robot layer halts the robot (a SafetyStop, a base stop), the world goes on holding, acts
 are refused ("robot halted: ..."), and the root and the program holding the robot get {"type": "robot_halted"}. When
-the robot drops off (a real host's link, a realsim restarting), the same with "robot_offline", and the runtime waits
+the robot drops off (a real host's link, its drivers restarting), the same with "robot_offline", and the runtime waits
 for it: when it answers again, control resumes where it is (odom unchanged) and they get {"type": "robot_online"}. The
 episode goes on either way; the root decides.
 
@@ -202,15 +202,21 @@ class Proc:
 
 class AgentEpisode:
     def __init__(self, world: World, out: Path, root: Path, ledger=None, vision=None, limits: dict | None = None,
-                 allow: dict | None = None, tag: str = "", runlog: RunLog | None = None, deny: list[str] | None = None):  # fmt: skip
+                 allow: dict | None = None, tag: str = "", runlog: RunLog | None = None, deny: list[str] | None = None,
+                 gemini=None):  # fmt: skip
         """allow: what the episode lets programs use at most ({"llm", "vision" (bool or names), "astra"}); a program
         gets what its manifest lists within it. ledger / vision: chefbot.runtime.models' Ledger and Vision (None: no
-        Gemini / no vision server)."""
+        Gemini / no vision server). gemini: how Gemini is called (models.py: a proxy's, instead of the ledger's)."""
         self.world, self.out, self.root, self.ledger, self.vision, self.tag = world, Path(out), Path(root).resolve(), ledger, vision, tag
         self.limits = {**LIMITS, **(limits or {})}
-        self.allow = {"llm": ledger is not None, "vision": vision is not None, "astra": False, **(allow or {})}
-        if ledger is None:
+        self.allow = {"llm": ledger is not None or gemini is not None, "vision": vision is not None, "astra": False, **(allow or {})}
+        from . import models as MM
+
+        self.gemini = gemini or (MM.local(ledger) if ledger is not None else None)
+        if self.gemini is None:
             self.allow["llm"] = False
+        elif allow is None or "llm" not in allow:
+            self.allow["llm"] = True
         if vision is None:
             self.allow["vision"] = False
         self.deny = list(deny or [])
@@ -370,8 +376,6 @@ class AgentEpisode:
             return {"step": step, "t": round(step / HZ, 4), "missed": max(0, step - after - 1) if after >= 0 else 0, "proprio": proprio,
                     "actions": mine, "events": events, "link": world.link}  # fmt: skip
         if op in ("llm_start", "llm_poll"):
-            from chefbot.runtime import models as M
-
             if op == "llm_start":
                 if not p.acc["llm"]:
                     return {"error": "this program may not call Gemini (its manifest lists no api model, or the run allows none)"}
@@ -379,9 +383,9 @@ class AgentEpisode:
                 self.clock["n_llm"] += 1
                 n = next(self.llm_ids)
                 args = (req["model"], str(req.get("prompt", "")), imgs, int(req.get("max_output_tokens") or 1024), req.get("thinking_budget"),
-                        req.get("response_schema"), req.get("temperature"), self.ledger, p.usd_left(), self.tag)  # fmt: skip
+                        req.get("response_schema"), req.get("temperature"), p.usd_left(), self.tag)  # fmt: skip
                 box: dict = {}
-                th = threading.Thread(target=lambda: box.update(r=_call_or_error(M.gemini, *args)), daemon=True)
+                th = threading.Thread(target=lambda: box.update(r=_call_or_error(self.gemini, *args)), daemon=True)
                 th.start()
                 self.llm_tickets[n] = {"thread": th, "box": box, "proc": p.id, "charged": False}
                 return {"ticket": n}
@@ -404,14 +408,14 @@ class AgentEpisode:
             res = str(req.get("resource"))
             if p.acc["arm_only"] and res == "base":
                 return {"error": "this program is arm only: no base actions"}
-            with world.lock:
+            with world.held():
                 a = acts.start(res, req.get("target"), world.time_s, req.get("frame"), req.get("timeout_s"), owner=p)
             p.tick_actions.add(a.id)
             return {"action": a.info()}
         a = acts.all.get(int(req.get("id") or 0))
         if a is None or a.owner is not p:
             return {"error": "unknown action"}
-        with world.lock:
+        with world.held():
             if op == "action_replace":
                 err = self._holder_error(p)
                 if err:
@@ -529,10 +533,10 @@ class AgentEpisode:
             imgs = [np.load(p.xchg / Path(n).name) for n in req.get("images") or []]
             self.clock["n_llm"] += 1
             try:
-                r = M.gemini(req["model"], str(req.get("prompt", "")), imgs, int(req.get("max_output_tokens") or 1024), req.get("thinking_budget"),
-                             req.get("response_schema"), req.get("temperature"), self.ledger, p.usd_left(), self.tag)  # fmt: skip
-            except M.BudgetExceeded as e:
-                return {"error": str(e)}
+                r = self.gemini(req["model"], str(req.get("prompt", "")), imgs, int(req.get("max_output_tokens") or 1024), req.get("thinking_budget"),
+                                req.get("response_schema"), req.get("temperature"), p.usd_left(), self.tag)  # fmt: skip
+            except Exception as e:  # noqa: BLE001  (over budget, the API's refusal)
+                return {"error": f"{type(e).__name__}: {e}"[:500]}
             p.charge(r["cost_usd"])
             return r
         if op in ("detect", "segment"):
@@ -652,7 +656,7 @@ class AgentEpisode:
 
 def run_agent(host, task, root_ref: str, out: Path, root: Path | None = None, args: dict | None = None, ledger=None, vision=None,
               limits: dict | None = None, allow: dict | None = None, record: bool = False, tag: str = "", item: str = "",
-              seed: int = 0, started: bool = False, robot_log: bool = True, log=print) -> dict:  # fmt: skip
+              seed: int = 0, started: bool = False, robot_log: bool = True, log=print, gemini=None) -> dict:  # fmt: skip
     """Run `root_ref` (a program folder: an agent or a skill, relative to `root`) on the host, to its end.
 
     host: an FR3 episode host (hosts.make: a SimHost on a world, or a RealHost). task: the world's task (a simulator:
@@ -693,7 +697,7 @@ def run_agent(host, task, root_ref: str, out: Path, root: Path | None = None, ar
                                     **{k: v for k, v in meas.items()}}, default=_jsonable) + "\n")  # fmt: skip
 
     world = World(host, on_step=on_step, record=record, log=log)
-    ep = late["ep"] = AgentEpisode(world, out, root, ledger, vision, limits, allow, tag, runlog)
+    ep = late["ep"] = AgentEpisode(world, out, root, ledger, vision, limits, allow, tag, runlog, gemini=gemini)
     t0 = time.time()
     error = None
     try:
@@ -707,6 +711,7 @@ def run_agent(host, task, root_ref: str, out: Path, root: Path | None = None, ar
     except P.ProgramError as e:
         error = str(e)
     finally:
+        t_world = world.time_s  # the episode's end (the world steps on while the programs shut down)
         ep.close()
         world.stop()
         if trace:
@@ -719,7 +724,7 @@ def run_agent(host, task, root_ref: str, out: Path, root: Path | None = None, ar
     from chefbot.runtime.episode import sandbox_kind
 
     result = {"item": item, "task": getattr(task, "name", None), "seed": seed, "program": root_ref, **score, "end": r.get("end") or ("error" if error else None),
-              "program_error": r.get("error") or error, "returned": r.get("returned"), "robot_time_s": round(world.time_s, 2),
+              "program_error": r.get("error") or error, "returned": r.get("returned"), "robot_time_s": round(t_world, 2),
               "wall_s": round(time.time() - t0, 2), "max_lag_s": round(world.max_lag_s, 3), "model_usd": round(ep.clock["model_usd"], 5),
               "n_llm": ep.clock["n_llm"], "n_vision": ep.clock["n_vision"], "n_astra": ep.clock["n_astra"], "astra_s": round(ep.clock["astra_s"], 2),
               "programs": len(ep.procs), "links": ep.links, "sandbox": sandbox_kind(), "host": type(host).__name__,

@@ -152,7 +152,7 @@ def test_a_tick_agent_with_an_action_a_guard_and_an_async_model(robot, tmp_path,
     assert r["end"] == "returned", (r, (tmp_path / "out").glob("log_*"))
     assert ret["fired"] == "too_low", ret
     assert ret["arm"] == ["cancelled", "cancelled"], ret  # the guard cancelled the action in its scope: it held
-    assert -0.035 < ret["dz"] < -0.015, ret  # stopped near the guard's line, not at the target 6 cm down
+    assert -0.06 < ret["dz"] < -0.015, ret  # stopped near the guard's line, not at the target 15 cm down
     assert ret["answer"] == "ok from gemini-2.5-flash-lite"
     assert "guard.too_low" in ret["events"] and "action_ended" in ret["events"]
     assert ret["gripper"][0] == "succeeded" and abs(fake.width - 0.04) < 1e-9

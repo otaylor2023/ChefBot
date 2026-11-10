@@ -6,8 +6,8 @@
                                                                                 agentic-skills-exploration's sim/ (on
                                                                                 the PYTHONPATH; imported only here)
     host, task = make("real:ws://127.0.0.1:8765", robot, speed, out, base="odometry")
-                                                                                the real robot, or a realsim behind
-                                                                                its onboard server: RealHost (task None)
+                                                                                the real robot (or whatever stands
+                                                                                behind its onboard server): RealHost (task None)
     host, task = make("real", ...)                                              the real robot at its config's URL
 
 Both run ChefBot's robot layer underneath (chefbot/host RobotLayer): the controller, caps, keep-out, SafetyStop, hold.
@@ -15,8 +15,8 @@ Both run ChefBot's robot layer underneath (chefbot/host RobotLayer): the control
 The link. A real host reports a dropped link as a fault of its robot layer (no state from the onboard server, the
 control loop stalled, the arm driver not publishing): link_lost says which faults are that, rather than a refused
 command (SafetyStop, a base stop: the robot halted until reset). link_back asks the host whether it answers again, and
-resume() restarts control where the robot is, odom unchanged. A realsim restart looks the same: the robot dropping out
-and coming back.
+resume() restarts control where the robot is, odom unchanged. A restart of the robot's software looks the same: the
+robot dropping out and coming back.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """The FR3's agent runtime: agents (not just single skills) on ChefBot's robot layer, on every FR3 host the same way
-(the MuJoCo trainsim, the real robot, a realsim behind the onboard server). Starter code: a researcher copies this
+(the MuJoCo trainsim, the real robot behind its onboard server). Starter code: a researcher copies this
 folder, owns the copy and may change anything in it; it runs from the copy (relative imports only; what it needs of
 ChefBot is the robot connection: chefbot.host's robot layer under the hosts, chefbot.interface's chefbot-v1 skill API,
 chefbot.runtime's model meters). README.md says how it works; the entry point is

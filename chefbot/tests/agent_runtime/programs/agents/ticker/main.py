@@ -19,7 +19,7 @@ def run(robot, guard_dz=-0.02):
     ticket = robot.llm_start("gemini-2.5-flash-lite", "Say ok.")
     answer, fired, ticks = None, None, 0
     target = F.copy()
-    target[2, 3] -= 0.06  # past the guard's line: the guard must stop it
+    target[2, 3] -= 0.15  # far past the guard's line: the guard must stop it
     with robot.scope("lowering"):
         h = robot.arm.go_to(target, frame="root")
         try:
