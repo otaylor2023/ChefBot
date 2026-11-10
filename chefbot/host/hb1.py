@@ -145,19 +145,37 @@ class BaseDriver:
     # -- time --------------------------------------------------------------------------------------------------
 
     def tick(self, t: float, x, dx) -> np.ndarray:
-        """Advance to time t with the base measured at x, dx (odometry frame): the commanded base velocity."""
+        """Advance to time t (any rate: the driver's loop and the Vehicle's run every period that has elapsed since
+        the last call, in time order), the base measured at x, dx (odometry frame) at the last call. Returns the
+        commanded base velocity averaged over the interval (each Vehicle command held until the next), so a caller
+        that integrates it over its own step moves the base as the real one would."""
         import contextlib
         import io
 
-        self.t = float(t)
-        if self.t - self._t_driver >= DRIVER_PERIOD_S - 1e-9:
-            self._t_driver = self.t
-            with contextlib.redirect_stdout(io.StringIO()):  # its "no fresh command: braking" line
-                self.loop.step()
-        if self.t - self._t_vehicle >= VEHICLE_PERIOD_S - 1e-9:
-            self._t_vehicle = self.t
-            self.vehicle.step(x, dx)
-        return self.vehicle.v_cmd
+        t = float(t)
+        t_prev = self.t
+        if t <= t_prev:
+            return self.vehicle.v_cmd.copy()
+        x, dx = np.asarray(x, float), np.asarray(dx, float)
+        disp, cursor = np.zeros(3), t_prev
+        while True:
+            t_d, t_v = self._t_driver + DRIVER_PERIOD_S, self._t_vehicle + VEHICLE_PERIOD_S
+            nxt = min(t_d, t_v)
+            if nxt > t + 1e-9:
+                break
+            disp += self.vehicle.v_cmd * (nxt - cursor)
+            cursor = self.t = nxt
+            if t_d <= t_v:
+                self._t_driver = t_d
+                with contextlib.redirect_stdout(io.StringIO()):  # its "no fresh command: braking" line
+                    self.loop.step()
+            else:
+                self._t_vehicle = t_v
+                # where the base is by now, from its measured pose and the velocity commanded since it was measured
+                self.vehicle.step(x + self.vehicle.v_cmd * (nxt - t_prev), dx)
+        disp += self.vehicle.v_cmd * (t - cursor)
+        self.t = t
+        return disp / (t - t_prev)
 
     @property
     def mode(self) -> str:

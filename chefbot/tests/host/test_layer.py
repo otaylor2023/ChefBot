@@ -174,3 +174,31 @@ def test_gripper_commands_are_clamped_and_said_in_proprio(robot):
     assert p["gripper_closed_cmd"] and p["step"] == 3 and p["sim_time_s"] == pytest.approx(0.2)
     layer.control_step(layer.hold_row())  # the row says closed: nothing new is sent
     assert not any(s[0] == "gripper" for s in hw.sent[:-1]) or hw.sent.count(("gripper", True)) <= 1
+
+
+def _to_02(hz):
+    driver = BaseDriver((0.25, 0.25, 0.8), (0.25, 0.25, 0.8))
+    x, dx, h = np.zeros(3), np.zeros(3), 1.0 / hz
+    driver.reset(x, 0.0)
+    reached, peak = None, 0.0
+    for k in range(int(6.0 / h)):
+        t = (k + 1) * h
+        if k % max(1, int(round(0.05 / h))) == 0:
+            driver.target((0.2, 0.0, 0.0), (0.25, 0.25, 0.8))
+        dx = driver.tick(t, x, dx)
+        x = x + dx * h
+        peak = max(peak, x[0])
+        if reached is None and x[0] > 0.195:
+            reached = t
+    return x[0], peak, reached
+
+
+def test_the_base_driver_is_the_same_at_any_caller_rate():
+    """The driver's and the Vehicle's loops run by elapsed time: a 120 Hz caller (the realsim's physics) drives the
+    base as fast and stops it as close as a 500 Hz one (stepping the Vehicle once per call ran it at half speed and
+    overshot 0.2 m by 7 cm)."""
+    ref = _to_02(500)
+    for hz in (250, 120, 60):
+        x, peak, reached = _to_02(hz)
+        assert x == pytest.approx(0.2, abs=0.003) and peak < 0.205
+        assert reached == pytest.approx(ref[2], abs=0.05)
