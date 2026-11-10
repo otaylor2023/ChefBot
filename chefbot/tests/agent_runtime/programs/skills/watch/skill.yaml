@@ -1,0 +1,4 @@
+name: watch
+kind: monitor
+interface: agent-v1
+models: {}
