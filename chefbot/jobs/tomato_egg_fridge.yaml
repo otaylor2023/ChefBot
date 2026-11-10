@@ -1,0 +1,33 @@
+# A tomato and egg dish, the tomato from the fridge, cooked on the stove, with NO hand-written plan (no steps:): only
+# the planner plans it (--plan-from prompt, or the chat). The first job with an ingredient inside the fridge in RoboCasa
+# 3D: the robot opens the fridge, takes the tomato off its shelf, closes it, cooks it with the egg in the pan on a burner
+# and serves them on the plate. Only one spot in layout 2's fridge is in reach (scripted check 2026-11-10: the tomato
+# came off the first spot, nothing off the second), so the egg starts on a counter. The check: both on the plate, the
+# egg set, the tomato cooked and not burnt, every burner off, the fridge closed.
+name: tomato_egg_fridge
+goal: "The tomato from the fridge and the egg, cooked together in the pan, served on the plate; burners off, fridge closed"
+prompt: "Cook the tomato from the fridge and the egg together in the pan and serve them on the plate"
+user: "both on the plate"
+limits: {max_turns: 250, max_llm_cost_usd: 5.0}
+symbolic:
+  objects:
+    - {name: tomato, in: fridge}
+    - {name: egg, on: counter_2}
+    - {name: pan, on: counter_2}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: tomato, model: tomato/tomato_0, inside: fridge}   # the fridge's best shelf spot (a second one is out of reach)
+    - {category: egg, model: egg/egg_9, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]

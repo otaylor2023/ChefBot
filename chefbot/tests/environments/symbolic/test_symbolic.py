@@ -195,8 +195,11 @@ def test_the_missing_egg_is_still_on_the_map(tmp_path):
 @pytest.mark.parametrize("task", sorted(p.stem for p in TASKS.glob("*.yaml")))
 def test_every_task_file_loads(task):
     sc = Scenario.load(TASKS / f"{task}.yaml")
-    plan = Plan.from_dict(sc.task)
-    assert plan.steps and sc.map["fixtures"]
+    if "steps" in sc.task:
+        assert Plan.from_dict(sc.task).steps
+    else:  # no hand-written plan: only the planner plans it, from the job's request
+        assert sc.task.get("prompt")
+    assert sc.map["fixtures"]
     assert json.dumps(sc.map)
 
 
