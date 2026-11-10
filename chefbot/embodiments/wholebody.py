@@ -63,6 +63,7 @@ class WholeBodyController:
         self._q_cmd = None
         self._t_next = 0.0
         self._base_hold = (0.0, 0.0, 0.0)  # the last base target (root in odom): what "arm" steps hold
+        self._vel_driven = False  # the base was driven by velocity this step (an env without base targets)
 
     # -- frames ----------------------------------------------------------------------
 
@@ -107,12 +108,21 @@ class WholeBodyController:
         ik_ok = True
         while self.env.get_state().time < self._t_next - 1e-6:
             ik_ok &= self._tick(T_flange_world, base_world[:2], yaw_world)
-        self.env.set_base_velocity(0.0, 0.0, 0.0)
+        self._end_step()
         F = self.flange_in_odom()
         nbx, nby, nbyaw = self.base_in_odom()
         return {"target": target.tolist(), "ik_ok": bool(ik_ok), "pos_error_m": float(np.linalg.norm(target[:3] - F[:3, 3])),
                 "rot_error_rad": float(np.linalg.norm(Rotation.from_matrix(R_of(target[3:7]) @ F[:3, :3].T).as_rotvec())),
                 "base_error_m": float(math.hypot(bx - nbx, by - nby)), "base_yaw_error_rad": float(abs(wrap(byaw - nbyaw)))}  # fmt: skip
+
+    def _end_step(self) -> None:
+        """A base driven by velocity this step is stopped at its end (a velocity command persists). A base that takes
+        pose targets is left driving to its last one: its driver holds there by itself, and brakes when targets stop
+        coming (the hb1 driver's command timeout). (Before 2026-11-10 every step ended with a zero velocity, which on
+        the real robot is hb1::stop: the base braked to rest at the end of each 15 Hz step and crawled.)"""
+        if self._vel_driven:
+            self.env.set_base_velocity(0.0, 0.0, 0.0)
+        self._vel_driven = False
 
     def _step_partial(self, target: np.ndarray, mode: str) -> dict:
         q_joints = None
@@ -139,7 +149,7 @@ class WholeBodyController:
         ik_ok = True
         while self.env.get_state().time < self._t_next - 1e-6:
             ik_ok &= self._tick(None, base_world[:2], yaw_world, arm_root=arm_root, arm_hold=mode == "base", q_joints=q_joints)
-        self.env.set_base_velocity(0.0, 0.0, 0.0)
+        self._end_step()
         nbx, nby, nbyaw = self.base_in_odom()
         rec = {"target": target.tolist(), "ik_ok": bool(ik_ok), "pos_error_m": 0.0, "rot_error_rad": 0.0,
                "base_error_m": float(math.hypot(bx - nbx, by - nby)), "base_yaw_error_rad": float(abs(wrap(byaw - nbyaw)))}  # fmt: skip
@@ -173,6 +183,7 @@ class WholeBodyController:
             # The root's velocity, as the base center's: the arm mount is off center, so turning moves the root too.
             mx, my = root[:2, 3] - np.array(self._base_xy())
             env.set_base_velocity(float(v[0] + w * my), float(v[1] - w * mx), w)
+            self._vel_driven = True
         if q_joints is not None:  # "joints" steps: toward the joints, at the profile's joint rate, no IK
             q = self._q_cmd if self._q_cmd is not None else np.asarray(s.arm_q, dtype=float)
             jc = sp.joint * self.tick_s
