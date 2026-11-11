@@ -1,0 +1,567 @@
+"""Open an unseen refrigerator using RGB edge pairs, RGB-D geometry, and measured-motion arc following.
+
+Runtime inputs are exclusively the public robot API. No scene IDs, simulator state,
+run artifacts, or stored fridge geometry are used. Opening is estimated from wrist depth planes when available, with a hand-motion fallback;
+no simulator angle is read. This no-LLM variant uses the
+stated initial approach distance and away-from-hinge side as geometric priors.
+"""
+import json
+import cv2
+import numpy as np
+from scipy.spatial.transform import Rotation, Slerp
+
+LAST_CAMERAS={}
+
+
+def quat(R):
+    q = Rotation.from_matrix(R).as_quat()
+    return q[[3, 0, 1, 2]]
+
+
+def observe(robot,names):
+    """A bad camera frame need not discard the other camera's observation."""
+    cameras={}
+    for name in names:
+        for retry in range(3):
+            try:
+                ob=robot.observe([name])
+                for key,cam in ob['cameras'].items():
+                    cam['_step']=ob['proprio']['step']
+                    cameras[key]=cam
+                    LAST_CAMERAS[key]=cam
+                break
+            except RuntimeError as exc:
+                robot.log('camera_retry',name,retry,str(exc))
+                if 'FatalError' in str(exc):continue
+                p=robot.proprio();F=np.array(p['flange_pose_odom'])
+                pos=F[:3,3]+np.array([-.012,0,.006])
+                move(robot,pos,F[:3,:3],np.array(p['base_pose_odom']),.4,
+                     1 if p['gripper_closed_cmd'] else 0)
+        if name not in cameras and name in LAST_CAMERAS:
+            cameras[name]=LAST_CAMERAS[name]
+            robot.log('cached_camera',name,'capture_step',cameras[name]['_step'])
+    return {'proprio':robot.proprio(),'cameras':cameras}
+
+
+def move(robot, pos, R, base, seconds, grip=0):
+    p = robot.proprio()
+    F = np.array(p['flange_pose_odom'])
+    b0 = np.array(p['base_pose_odom'])
+    turn = Slerp([0, 1], Rotation.from_matrix([F[:3, :3], R]))
+    rows = []
+    for t in np.linspace(0, 1, max(1, int(seconds*15))+1)[1:]:
+        rows.append([*(F[:3, 3]*(1-t)+pos*t), *quat(turn(t).as_matrix()), grip,
+                     *(b0*(1-t)+base*t)])
+    out = robot.act(rows)
+    robot.log('move', pos.tolist(), 'base', np.asarray(base).tolist(), 'last', out['steps'][-1])
+    return out['proprio']
+
+
+def cloud(cam):
+    d = cam['depth']
+    v,u = np.indices(d.shape)
+    K=cam['K']; T=cam['cam_to_odom']
+    pc=np.stack([(u-K[0,2])*d/K[0,0],(v-K[1,2])*d/K[1,1],d],-1)
+    return pc @ T[:3,:3].T + T[:3,3]
+
+
+def geometric_bar_boxes(robot,cam):
+    """Pair vertical RGB edges and screen them with public metric depth samples."""
+    gray=cv2.cvtColor(cam['rgb'],cv2.COLOR_RGB2GRAY)
+    edges=cv2.Canny(gray,35,100)
+    raw=cv2.HoughLinesP(edges,1,np.pi/360,35,minLineLength=50,maxLineGap=15)
+    if raw is None:return []
+    lines=[]
+    xyz=cloud(cam);depth=cam["depth"]
+    raw_vertical=0
+    for x0,y0,x1,y1 in np.asarray(raw).reshape(-1,4):
+        if y0>y1:x0,y0,x1,y1=x1,y1,x0,y0
+        if y1-y0<55 or abs(x1-x0)>.25*(y1-y0):continue
+        slope=(x1-x0)/(y1-y0)
+        raw_vertical+=1
+        yy=np.linspace(y0,y1,12).astype(int)
+        xx=np.clip(np.round(x0+slope*(yy-y0)),0,639).astype(int)
+        # Search a narrow band beside the edge because edge depth may be invalid.
+        reachable=np.zeros(len(yy),bool)
+        for shift in [-3,0,3]:
+            uu=np.clip(xx+shift,0,639);pts=xyz[yy,uu]
+            reachable|=(depth[yy,uu]>0)&(pts[:,0]>.4)&(pts[:,0]<1.1)&(abs(pts[:,1])<.45)&(pts[:,2]>.25)&(pts[:,2]<1.05)
+        if np.sum(reachable)<3:continue
+        lines.append((int(y0),int(y1),float(slope),float(x0-slope*y0)))
+    robot.log("reachable_edge_lines",raw_vertical,len(lines))
+    lines=sorted(lines,key=lambda l:-(l[1]-l[0]))[:120]
+    xyz=cloud(cam);depth=cam['depth'];possible=[];sideface_rejections=0
+    proposal_pairs=[]
+    for i,a in enumerate(lines):
+        proposal_pairs.extend((a,b,False) for b in lines[i+1:])
+        # A bar may show one strong RGB boundary and a weak opposite boundary.
+        # Test generic 20/40 mm cross-sections beside that observed edge.
+        yy=np.linspace(a[0],a[1],12).astype(int)
+        xx=np.clip(np.round(a[2]*yy+a[3]),0,639).astype(int)
+        ds=[]
+        for shift in [-3,0,3]:
+            uu=np.clip(xx+shift,0,639);pp=xyz[yy,uu]
+            good=(depth[yy,uu]>0)&(pp[:,0]>.4)&(pp[:,0]<1.1)&(abs(pp[:,1])<.45)&(pp[:,2]>.25)&(pp[:,2]<1.05)
+            ds.extend(depth[yy,uu][good].tolist())
+        if len(ds)<3:continue
+        d=float(np.median(ds))
+        for width_m in [.020,.040]:
+            separation=width_m*cam['K'][0,0]/d
+            for sign in [-1,1]:
+                b=(a[0],a[1],a[2],a[3]+sign*separation)
+                proposal_pairs.append((a,b,True))
+    single_boxes=set();single_accepted=0
+    for a,b,single_edge in proposal_pairs:
+
+        ya=max(a[0],b[0]);yb=min(a[1],b[1])
+        if yb-ya<55 or abs(a[2]-b[2])>.30:continue
+        ym=(ya+yb)/2;xa=a[2]*ym+a[3];xb=b[2]*ym+b[3]
+        if xa>xb:xa,xb=xb,xa
+        if not 5<xb-xa<65:continue
+        yy=np.linspace(ya+5,yb-5,16).astype(int)
+        aa=a[2]*yy+a[3];bb=b[2]*yy+b[3]
+        cc=np.clip(np.round((aa+bb)/2),0,639).astype(int)
+        ll=np.clip(np.round(np.minimum(aa,bb)-10),0,639).astype(int)
+        rr=np.clip(np.round(np.maximum(aa,bb)+10),0,639).astype(int)
+        pts=xyz[yy,cc]
+        good=(depth[yy,cc]>0)&(pts[:,0]>.4)&(pts[:,0]<1.1)&(abs(pts[:,1])<.45)&(pts[:,2]>.25)&(pts[:,2]<1.05)
+        if np.sum(good)<5:continue
+        pp=pts[good]
+        if np.ptp(pp[:,2])<.05:continue
+        near=good&(abs(pts[:,2]-.65)<.13)
+        if np.sum(near)<3:near=good
+        left=np.where(depth[yy,ll]>0,xyz[yy,ll,0],np.nan)
+        right=np.where(depth[yy,rr]>0,xyz[yy,rr,0],np.nan)
+        both=near&(depth[yy,ll]>0)&(depth[yy,rr]>0)
+        if np.sum(both)>=3:
+            across_x=float(np.median(abs(xyz[yy,ll,0][both]-xyz[yy,rr,0][both])))
+            across_y=float(np.median(abs(xyz[yy,ll,1][both]-xyz[yy,rr,1][both])))
+            # A front-facing panel changes mainly laterally across its bar.
+            # Tolerate substantial yaw and 15 mm of depth mixing/noise.
+            if across_x>2*across_y+.015:
+                sideface_rejections+=1
+                continue
+        background=np.fmax(left,right)
+        valid=near&np.isfinite(background)
+        if np.sum(valid)<3:continue
+        protrusion=float(np.median(background[valid]-pts[valid,0]))
+        if protrusion<.015:continue
+        h=pp[np.argmin(abs(pp[:,2]-.65))]
+        quality=8*np.clip(protrusion,0,.10)-1.5*abs(np.linalg.norm(h[:2])-.65)-.2*abs(h[2]-.65)+.1*min((yb-ya)/200,1)
+        xs=[a[2]*ya+a[3],a[2]*yb+a[3],b[2]*ya+b[3],b[2]*yb+b[3]]
+        box=[max(0,int(min(xs))-3),ya,min(639,int(max(xs))+3),yb]
+        possible.append((float(quality),box,protrusion))
+        if single_edge:
+            single_boxes.add(tuple(box));single_accepted+=1
+    kept=[]
+    for quality,box,protrusion in sorted(possible,reverse=True):
+        x0,y0,x1,y1=box;area=(x1-x0)*(y1-y0)
+        duplicate=False
+        for d in kept:
+            a,b,c,e=d['box'];inter=max(0,min(x1,c)-max(x0,a))*max(0,min(y1,e)-max(y0,b))
+            if inter/max(1,area+(c-a)*(e-b)-inter)>.55:duplicate=True;break
+        if duplicate:continue
+        kept.append({'box':box,'score':.30,'label':'geometric vertical handle','proposal_quality':quality,'proposal_protrusion':protrusion,'has_single_edge_support':tuple(box) in single_boxes})
+        if len(kept)>=40:break
+    image=cam['rgb'].copy()
+    for j,d in enumerate(kept[:12]):
+        x0,y0,x1,y1=d['box'];cv2.rectangle(image,(x0,y0),(x1,y1),(0,230,255),1)
+        cv2.putText(image,str(j),(x0,max(14,y0)),cv2.FONT_HERSHEY_SIMPLEX,.4,(255,255,255),1)
+    robot.save_image('geometric_bar_proposals',image)
+    robot.log('geometric_proposal_count',len(lines),len(possible),len(kept))
+    robot.log('proposal_sideface_rejections',sideface_rejections)
+    robot.log('single_edge_proposals',sum(p[2] for p in proposal_pairs),single_accepted,sum(d['has_single_edge_support'] for d in kept))
+    return kept
+
+
+def locate(robot, cam):
+    """Detect vertical bars, reject robot depth, and use the stated approach-side prior."""
+    views=cam if isinstance(cam,list) else [cam]
+    candidates=[]
+    for vi,cam in enumerate(views):
+        xyz=cloud(cam)
+        for model in ['geometry']:
+            dets=geometric_bar_boxes(robot,cam)
+            for det in dets:
+                if 'handle' not in det['label']:continue
+                box=np.array(det['box'],float)
+                x0,y0,x1,y1=np.clip(np.round(box),[0,0,0,0],[639,479,639,479]).astype(int)
+                w=x1-x0;ht=y1-y0
+                if w<5 or w>90 or ht<55 or ht<1.5*w:continue
+                mid=(x0+x1)//2;half=max(2,int(w*.2))
+                mask=np.zeros(cam['depth'].shape,bool)
+                mask[y0+5:y1-4,max(x0,mid-half):min(x1+1,mid+half+1)]=True
+                mask &= (cam['depth']>0)&(xyz[:,:,0]>.4)&(xyz[:,:,0]<1.1)&(abs(xyz[:,:,1])<.45)&(xyz[:,:,2]>.25)&(xyz[:,:,2]<1.05)
+                pts=xyz[mask]
+                if len(pts)<20:continue
+                lo,hi=np.percentile(pts[:,2],[5,95])
+                if hi-lo<.05:continue
+                z=float(np.clip(.65,lo+.015,hi-.015))
+                near=mask&(abs(xyz[:,:,2]-z)<.025)
+                pts=xyz[near]
+                if len(pts)<8:continue
+                h=np.median(pts,axis=0);h[0]=np.percentile(pts[:,0],30)
+                depth=float(np.median(cam['depth'][near]))
+                width_m=w*depth/cam['K'][0,0]
+                if width_m>.090:continue
+                border=(cam['depth']>0)&(abs(xyz[:,:,2]-h[2])<.08)&(abs(xyz[:,:,1]-h[1])<.12)&(abs(xyz[:,:,0]-h[0])<.15)
+                border[max(0,y0):y1+1,max(0,x0-5):min(640,x1+6)]=False
+                protrusion=float(np.median(xyz[:,:,0][border])-h[0]) if np.sum(border)>30 else 0.
+                score=float(det['score'])*1+5*np.clip(protrusion,0,.07)-1.0*abs(h[2]-.65)-1.5*abs(np.linalg.norm(h[:2])-.65)
+                record={'view':vi,'model':model,'box':[int(x0),int(y0),int(x1),int(y1)],'h':h.tolist(),'score':float(score),'width_m':float(width_m),'protrusion':protrusion,'zrange':[float(lo),float(hi)],'has_single_edge_support':bool(det.get('has_single_edge_support',False))}
+                robot.log('bar_candidate',record)
+                candidates.append(record)
+    if not candidates:raise ValueError('No reachable vertical bar from detectors')
+    # Merge repeated detections of the same physical bar across models and views.
+    groups=[]
+    for c in sorted(candidates,key=lambda c:-c['score']):
+        h=np.array(c['h'])
+        matched=next((g for g in groups if np.linalg.norm(h[:2]-np.array(g['h'])[:2])<.025),None)
+        if matched is None:groups.append(dict(c,support_views=[c['view']]))
+        elif c['view'] not in matched['support_views']:
+            matched['score']+=.015
+            matched['support_views'].append(c['view'])
+    # Two neighboring bars at the same front depth support a door-handle pair.
+    # A dispenser border or isolated cabinet edge lacks this evidence.
+    for c in groups:
+        partners=[d for d in groups if d is not c and abs(d['h'][0]-c['h'][0])<.03
+                  and .04<abs(d['h'][1]-c['h'][1])<.25 and abs(d['h'][2]-c['h'][2])<.25]
+        if partners:
+            c['score']+=.10
+            robot.log('coplanar_bar_pair_support',c['h'],len(partners))
+    selected=max(groups,key=lambda c:c['score'])
+    h=np.array(selected['h'])
+    # The brief places the base away from the scored door's hinge. For neighboring
+    # paired bars, its handle is the outer bar farther from the initial base line.
+    paired=[c for c in groups if abs(c['h'][0]-h[0])<.08 and .025<abs(c['h'][1]-h[1])<.25
+            and abs(c['h'][2]-h[2])<.25 and c['score']>.45*selected['score']]
+    if paired:
+        selected=max([selected]+paired,key=lambda c:abs(c['h'][1]))
+        h=np.array(selected['h'])
+        robot.log('paired_bar_approach_prior',selected)
+    cam=views[selected['view']];xyz=cloud(cam)
+    x0,y0,x1,y1=selected['box']
+    mask=(cam['depth']>0)&(abs(xyz[:,:,2]-h[2])<.22)&(abs(xyz[:,:,1]-h[1])<.35)&(abs(xyz[:,:,0]-h[0])<.16)
+    mask[max(0,y0-5):y1+6,max(0,x0-8):x1+9]=False
+    pts=xyz[mask][::4]
+    n=np.array([1.,0.,0.])
+    if len(pts)>40:
+        best=None
+        for a in np.linspace(-.25,.25,101):
+            nn=np.array([np.cos(a),np.sin(a),0.])
+            dd=pts@nn;err=np.median(abs(dd-np.median(dd)))
+            if best is None or err<best[0]:best=(err,nn)
+        n=best[1]
+    lateral=np.array([-n[1],n[0],0.])
+    side=1 if np.dot(h,lateral)>0 else -1
+    radius=.50
+    robot.log('selected_bar',selected)
+    robot.log('geometry',{'handle':h.tolist(),'normal':n.tolist(),'hinge_side':side,'radius':radius,'source':'detectors_and_stated_approach_prior'})
+    return h,n,lateral,side,radius
+
+
+def refine(robot,cam,h,n):
+    """Find a protruding vertical bar in a metric neighborhood of the coarse grasp."""
+    xyz=cloud(cam);lat=np.array([-n[1],n[0],0.])
+    delta=xyz-h;front=delta@n;side=delta@lat
+    region=(cam['depth']>0)&(abs(front)<.18)&(abs(side)<.10)&(abs(delta[:,:,2])<.09)
+    values=front[region]
+    if len(values)<100:return h
+    # The broad door surface is the dominant depth mode; a handle is in front of it.
+    hist,edges=np.histogram(values,bins=np.arange(-.18,.185,.005))
+    door=float((edges[np.argmax(hist)]+edges[np.argmax(hist)+1])/2)
+    def components_at(panel):
+        mask=(region&(front<panel-.025)).astype(np.uint8)
+        mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+        count,labels,stats,centers=cv2.connectedComponentsWithStats(mask)
+        candidates=[]
+        for label in range(1,count):
+            good=(labels==label)&region&(front<panel-.02)
+            pts=delta[good]
+            if len(pts)<35:continue
+            span=np.percentile(pts[:,2],90)-np.percentile(pts[:,2],10)
+            if span<.035:continue
+            yy=float(np.median(side[good]));xx=float(np.percentile(front[good],30))
+            width=float(np.percentile(side[good],90)-np.percentile(side[good],10))
+            if width>.065:continue
+            score=abs(yy)+.15*abs(xx)+.02*max(0,.08-span)
+            candidates.append((score,xx,yy,label))
+        return candidates,mask
+    candidates,mask=components_at(door)
+    if not candidates:
+        peaks=[i for i in range(1,len(hist)-1) if hist[i]>=max(25,.10*np.max(hist))
+               and hist[i]>=hist[i-1] and hist[i]>=hist[i+1]
+               and (edges[i]+edges[i+1])/2>door+.030]
+        tested=[door]
+        for i in sorted(peaks,key=lambda i:-hist[i]):
+            alternate=float((edges[i]+edges[i+1])/2)
+            if min(abs(alternate-d) for d in tested)<.020:continue
+            tested.append(alternate)
+            candidates,mask=components_at(alternate)
+            robot.log('alternate_depth_layer',alternate,'support',int(hist[i]),'components',len(candidates))
+            if candidates:
+                door=alternate
+                break
+            if len(tested)>=4:break
+    robot.save_image('bar_depth_mask',np.repeat((mask*255)[:,:,None],3,axis=2))
+    if not candidates:
+        robot.log('geometric_refine_no_bar','door_offset',door)
+        return h
+    _,xx,yy,label=min(candidates)
+    hh=h+xx*n+yy*lat
+    robot.log('geometric_refine',hh.tolist(),'delta',(hh-h).tolist(),'door_offset',door,'components',len(candidates))
+    return hh
+
+
+def seat(robot,h,n,lateral,R,base):
+    target=h-(.129-.012)*n
+    # Correct lateral alignment while clear of the handle, then insert.
+    move(robot,target-.10*n,R,base,1.5)
+    p=move(robot,target,R,base,2.5)
+    candidates=[0.,-.015,.015,-.030,.030]
+    best=(float('inf'),target.copy())
+    for j,shift in enumerate(candidates):
+        candidate=target+shift*lateral
+        if j:
+            F=np.array(p['flange_pose_odom'])
+            move(robot,F[:3,3]-.05*n,R,base,.7)
+            move(robot,candidate-.07*n,R,base,.7)
+            p=move(robot,candidate,R,base,1.4)
+        p=move(robot,candidate,R,base,.6)
+        F=np.array(p['flange_pose_odom'])
+        error=float(np.dot(candidate-F[:3,3],n))
+        robot.log('seat_candidate',shift,'normal_error',error)
+        if error<best[0]:best=(error,candidate.copy())
+        if error<.012:break
+    target=best[1]
+    p=move(robot,target,R,base,.7)
+    robot.gripper_move(0,.1)
+    p=move(robot,target,R,base,1,0)
+    if p['gripper_width_m']<.006:
+        robot.gripper_move(.08,.1)
+        move(robot,target,R,base,.8,0)
+        target=target+.015*n
+        move(robot,target,R,base,1,0)
+        robot.gripper_move(0,.1)
+        p=move(robot,target,R,base,1,0)
+    return p
+
+
+def recover(robot,h,n,R):
+    """Reacquire a slipped bar from a fresh local observation, while retaining the hinge estimate."""
+    p=robot.proprio();base=np.array(p['base_pose_odom'])
+    F=np.array(p['flange_pose_odom'])
+    robot.gripper_move(.08,.1)
+    p=move(robot,F[:3,3]-.065*n,R,base,1.2,0)
+    obs=observe(robot,['wrist'])
+    cam=obs['cameras'].get('wrist')
+    if cam is None or cam.get('_step',-1)<p['step']:
+        robot.log('recovery_without_fresh_camera','deeper_from_last_contact',.025)
+        h=h+.025*n
+    else:
+        robot.save_image('recovery_wrist',cam['rgb'])
+        h=refine(robot,cam,h,n)
+    lat=np.array([-n[1],n[0],0.])
+    p=seat(robot,h,n,lat,R,base)
+    robot.log('recovery_grasp',p)
+    return p if p['gripper_width_m']>.008 else None
+
+
+def wrist_door_plane(cam,h,hint,hinge_side=None):
+    """Fit a nearby vertical panel, excluding the bar and immediate hand region."""
+    hint=np.array(hint,float);hint[2]=0
+    if np.linalg.norm(hint)<.2:return None
+    hint/=np.linalg.norm(hint);lat=np.array([-hint[1],hint[0],0.])
+    xyz=cloud(cam);delta=xyz-h
+    mask=(cam['depth']>.08)&(cam['depth']<.8)&(abs(delta[:,:,2])<.15)&(np.linalg.norm(delta[:,:,:2],axis=2)<.35)
+    mask &= (abs(delta@hint)<.20)&(abs(delta@lat)>.045)
+    if hinge_side is not None:
+        mask &= ((delta@hint)>.015)&((delta@hint)<.12)&(hinge_side*(delta@lat)>.045)
+    pts=xyz[mask]
+    if len(pts)<200:return None
+    pts=pts[::max(1,len(pts)//2000)]
+    a0=np.arctan2(hint[1],hint[0]);best=None
+    for angle in np.linspace(a0-.45,a0+.45,49):
+        n=np.array([np.cos(angle),np.sin(angle)])
+        d=pts[:,:2]@n;center=np.median(d);err=np.median(abs(d-center))
+        if best is None or err<best[0]:best=(err,n,center)
+    err,n,center=best;inliers=abs(pts[:,:2]@n-center)<.012
+    if err>(.004 if hinge_side is not None else .010) or np.sum(inliers)<150 or np.mean(inliers)<(.70 if hinge_side is not None else .45):return None
+    xy=pts[inliers,:2];cov=np.cov(xy.T);values,vectors=np.linalg.eigh(cov)
+    nn=vectors[:,0]
+    if np.dot(nn,hint[:2])<0:nn=-nn
+    tangent=np.array([-nn[1],nn[0]]);dist=xy@tangent
+    span=float(np.percentile(dist,90)-np.percentile(dist,10))
+    if span<(.045 if hinge_side is not None else .10) or np.dot(nn,hint[:2])<np.cos(.65):return None
+    residual=float(np.median(abs(xy@nn-np.median(xy@nn))))
+    if hinge_side is not None and residual>.003:return None
+    return np.array([nn[0],nn[1],0.]),{'residual':residual,'span':span,'fraction':float(np.mean(inliers)),'points':len(xy)}
+
+
+def run(robot):
+    # Clear the initial occluding hand and orient it before visual selection.
+    LAST_CAMERAS.clear()
+    first=observe(robot,['pole'])
+    # Allow the ordinary preparation to recover an unavailable initial camera.
+    initial=robot.proprio()
+    ready_R=Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
+    move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),7)
+    obs=observe(robot,['pole'])
+    views=[]
+    for observation in [first,obs]:
+        cam=observation['cameras'].get('pole')
+        if cam is not None and not any(cam is v for v in views):views.append(cam)
+    if not views:return {'ok':False,'reason':'pole camera unavailable before and after preparation'}
+    for i,cam in enumerate(views):robot.save_image('initial_pole_'+str(i),cam['rgb'])
+    h,n,lateral,side,radius=locate(robot,views)
+    # Closing direction is horizontal, across a vertical bar.
+    R=Rotation.from_euler('z',np.arctan2(n[1],n[0])).as_matrix() @ Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
+    base=np.array(obs['proprio']['base_pose_odom'])
+    base[:2]=(h-.48*n)[:2]
+    p=move(robot,h-(.129+.12)*n,R,base,6)
+    obs=observe(robot,['wrist'])
+    for name,cam in obs['cameras'].items():robot.save_image('pregrasp_'+name,cam['rgb'])
+    robot.log('pregrasp',p)
+    closed_plane=None
+    if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
+        plane=wrist_door_plane(obs['cameras']['wrist'],h,n)
+        if plane is not None and plane[1]['residual']<=.003:
+            closed_plane=plane[0]
+            robot.log('closed_wrist_plane',closed_plane.tolist(),plane[1])
+    if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
+        h=refine(robot,obs['cameras']['wrist'],h,n)
+    p=seat(robot,h,n,lateral,R,base)
+    robot.log('grasp',p)
+    initial_recoveries=0
+    if p['gripper_width_m']<.006 and p['sim_time_s']<60:
+        initial_recoveries=1
+        robot.log('retry_empty_initial_grasp')
+        recovered=recover(robot,h,n,R)
+        if recovered is not None:p=recovered
+    if p['gripper_width_m']<.006:return {'ok':False,'reason':'empty grasp after seating retry'}
+    # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
+    F=np.array(p['flange_pose_odom'])
+    start=F[:3,3]+.129*F[:3,2]
+    points=[]
+    radius0=radius
+    held_width=float(p['gripper_width_m'])
+    offset=side*radius*lateral
+    prior=offset.copy()
+    angle=0.
+    lead=.035
+    previous=start.copy()
+    stalled=0
+    attempts=initial_recoveries
+    last_good=start.copy()
+    side_evidence=0
+    side_corrected=False
+    plane_count=0
+    visual_open=False
+    visual_angle=None
+    for k in range(90):
+        if p['sim_time_s']>=84:break
+        F=np.array(p['flange_pose_odom'])
+        actual=F[:3,3]+.129*F[:3,2]
+        if p['gripper_width_m']>.008:last_good=actual.copy()
+        motion=float(np.linalg.norm(actual[:2]-previous[:2]))
+        previous=actual.copy()
+        if k>1:
+            if motion<.004:
+                stalled+=1;lead=min(.10,lead+.008)
+            else:
+                stalled=0;lead=max(.035,lead*.92)
+        if not points or np.linalg.norm(actual[:2]-points[-1][:2])>.008:
+            points.append(actual.copy())
+        displacement=actual-start
+        contradicts=(np.dot(displacement,n)<-.10 and side*np.dot(displacement,lateral)<-.035
+                     and p['gripper_width_m']>.010 and angle<60)
+        side_evidence=side_evidence+1 if contradicts else 0
+        if side_evidence>=2 and not side_corrected:
+            old_side=side;side=-side;side_corrected=True
+            offset=side*radius*lateral;prior=offset.copy()
+            stalled=0;lead=.035
+            robot.log('hinge_side_corrected_from_motion',old_side,side,'displacement',displacement.tolist())
+            # Let tangent-guided orientation and ordinary short targets absorb the correction.
+        if len(points)>8 and np.linalg.norm(actual[:2]-start[:2])>.18:
+            delta=np.array(points)-start
+            A=2*delta[:,:2]
+            B=np.sum(delta[:,:2]**2,axis=1)
+            weight=.0001
+            fitted=np.linalg.solve(A.T@A+weight*np.eye(2),A.T@B+weight*prior[:2])
+            if .18<np.linalg.norm(fitted)<1.1 and np.dot(fitted,side*lateral[:2])>.15:
+                offset[:2]=.85*offset[:2]+.15*fitted
+                radius=np.linalg.norm(offset[:2])
+        pivot=start+offset
+        rv=actual-pivot
+        r0=start-pivot
+        theta=-side*np.arctan2(r0[0]*rv[1]-r0[1]*rv[0],np.dot(r0[:2],rv[:2]))
+        angle=float(np.rad2deg(theta))
+        current_visual=None
+        if closed_plane is not None and angle>75 and plane_count<8 and p['gripper_width_m']>.008:
+            plane_count+=1
+            try:
+                plane_obs=robot.observe(['wrist'])
+                plane=wrist_door_plane(plane_obs['cameras']['wrist'],actual,F[:3,2],side)
+                if plane is not None:
+                    nn=plane[0]
+                    visual_angle=float(-side*np.rad2deg(np.arctan2(closed_plane[0]*nn[1]-closed_plane[1]*nn[0],np.dot(closed_plane[:2],nn[:2]))))
+                    robot.log('visual_opening_angle',visual_angle,'hand_angle',angle,'capture_step',plane_obs['proprio']['step'],'quality',plane[1])
+                    current_visual=visual_angle
+                    if visual_angle>=88:
+                        fresh=robot.proprio();FF=np.array(fresh['flange_pose_odom'])
+                        p=move(robot,FF[:3,3],FF[:3,:3],np.array(fresh['base_pose_odom']),1.0,0)
+                        visual_open=True
+                        robot.log('visual_open_hold',visual_angle,'width',p['gripper_width_m'])
+                        break
+                else:robot.log('visual_plane_unavailable',angle)
+            except RuntimeError as exc:robot.log('visual_camera_error',str(exc))
+        if angle>88 and held_width>.008 and p['gripper_width_m']>max(1.4*held_width,held_width+.010):
+            robot.log('open_grip_widening',angle,'initial_width',held_width,'width',p['gripper_width_m'])
+            break
+        if angle>=103:break
+        if angle>88 and stalled>=5:
+            robot.log('open_stop',angle,'stalled',stalled)
+            break
+        if p['gripper_width_m']<.006:
+            robot.log('lost_grasp',k,angle)
+            if attempts<2 and p['sim_time_s']<64 and angle<80:
+                attempts+=1
+                rgood=last_good-pivot
+                nr=side*np.array([-rgood[1],rgood[0],0.]);nr/=np.linalg.norm(nr)
+                yaw_r=np.arctan2(nr[1],nr[0])-np.arctan2(n[1],n[0])
+                Rr=Rotation.from_euler('z',yaw_r).as_matrix()@R
+                newp=recover(robot,last_good,nr,Rr)
+                if newp is not None:
+                    p=newp;points=[start.copy()];stalled=0;lead=.035;held_width=float(p['gripper_width_m'])
+                    F=np.array(p['flange_pose_odom']);previous=F[:3,3]+.129*F[:3,2]
+                    last_good=previous.copy()
+                    continue
+            break
+        da=float(np.clip(lead/max(np.linalg.norm(rv[:2]),.20),.04,.25))
+        if current_visual is not None and current_visual>82:
+            da=min(da,max(np.deg2rad(.4),np.deg2rad(88.5-current_visual)))
+            robot.log('visual_final_approach',current_visual,'increment_deg',float(np.rad2deg(da)))
+        rot_step=Rotation.from_euler('z',-side*da).as_matrix()
+        hp=pivot+rot_step@rv
+        rvnext=hp-pivot
+        nn=side*np.array([-rvnext[1],rvnext[0],0.]);nn/=np.linalg.norm(nn)
+        tool_nn=nn.copy()
+        if len(points)>=5:
+            velocity=points[-1]-points[-5];velocity[2]=0
+            distance=np.linalg.norm(velocity)
+            if .025<distance<.20:
+                tangent=-velocity/distance
+                tangent=Rotation.from_euler('z',-side*.04).as_matrix()@tangent
+                if np.dot(tangent,nn)>.6:
+                    tool_nn=.4*nn+.6*tangent;tool_nn/=np.linalg.norm(tool_nn)
+        yaw=np.arctan2(tool_nn[1],tool_nn[0])-np.arctan2(n[1],n[0])
+        turn=Rotation.from_euler('z',yaw).as_matrix()
+        RR=turn@R
+        bp=np.array([*(hp-.48*n-side*.10*np.clip((theta+da)/(np.pi/2),0,1)*lateral)[:2],-side*.5*(theta+da)])
+        if side>0:
+            bp=np.array([*(hp-.48*nn)[:2],np.arctan2(nn[1],nn[0])])
+        p=move(robot,hp-.129*tool_nn,RR,bp,.45,0)
+        robot.log('adaptive_pull',k,'angle',angle,'radius',radius,'width',p['gripper_width_m'])
+    robot.log('pull_final_state',p)
+    return {'ok':bool(visual_open or angle>=85),'estimated_angle_deg':round(angle,1),'visual_angle_deg':visual_angle,'recoveries':attempts,
+            'reason':'RGB-D plane or proprioceptive hinge estimate; no simulator angle used'}

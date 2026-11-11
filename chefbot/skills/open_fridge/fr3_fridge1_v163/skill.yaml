@@ -1,0 +1,25 @@
+name: open_fridge
+version: fr3_fridge1_v163
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- mujoco_kitchen
+- real
+sandboxed: true
+robot: tidybot_fr3
+speed: normal
+models: {}
+assumes: the start rule of its lab's task
+privileged: false
+provenance:
+  lab: fr3_fridge
+  run: fr3_fridge-1109-204000
+  suite: fr3_fridge
+  test: not tested
+  report: REPORT.md
+imported_from:
+  repo: agentic-skills-exploration
+  commit: 8df2f99
+  skill: open_fridge/fr3_fridge1_v163
+  digest: ed6a072349bc
+  date: '2026-11-10'
