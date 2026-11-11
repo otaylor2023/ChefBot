@@ -14,7 +14,10 @@ Cartesian controller is never used).
 The base moves only with base=True (an arm-only run's base holds: its targets are swallowed, and the controller is told
 the base got them). Gripper commands are clamped as the robot's gripper driver clamps them (onboard/robot_io.py:
 width 0 .. 0.08 m, speed 0.01 .. 0.1 m/s, force 0.1 .. 70 N), and the last one sent is kept (`gripper_command`), with
-set_gripper's open/closed sent only when it changes (as RealEnv and robot_io do).
+set_gripper's open/closed sent only when it changes (as RealEnv and robot_io do). A run starts from the gripper's actual
+state: reset_gripper takes the last command from the hardware (`gripper_last_command()`, the driver's keys on the robot),
+so nothing is re-sent between runs unless the new run commands it (2026-11-10: a new run's first row re-sent "open" and
+dropped what the hand held).
 
 dry_run (the real robot only): nothing reaches the arm or the gripper; the arm's joints are taken to be where they
 were commanded.
@@ -76,10 +79,22 @@ class CommandGuard:
         return getattr(self.env, name)
 
     def reset_gripper(self) -> None:
-        """Forget the gripper's last command (an episode's start: the next open/closed is sent whatever it is)."""
-        self._closed: bool | None = None
+        """A run's start: the gripper's last command is the one the hardware reports (`gripper_last_command()`: on the
+        robot the driver's keys, whoever sent it; a grasp counts as closed, a move as open), so the run's rows send
+        nothing until their column disagrees with it. A hardware that doesn't say: unknown, and the next open/closed is
+        sent whatever it is."""
         self._row_closed: bool | None = None  # the last control row's gripper column (open / closed)
-        self.gripper_command: dict | None = None  # the last gripper command sent, as chefbot-v1's proprio says it
+        cmd = None
+        last = getattr(self.env, "gripper_last_command", None)
+        if last is not None:
+            try:
+                cmd = last()
+            except Exception:  # noqa: BLE001  (the link: unknown, as before)
+                cmd = None
+        if not isinstance(cmd, dict) or cmd.get("kind") not in ("move", "grasp"):
+            cmd = None
+        self._closed: bool | None = None if cmd is None else cmd["kind"] == "grasp"
+        self.gripper_command: dict | None = None if cmd is None else dict(cmd)  # the last gripper command, as chefbot-v1's proprio says it
 
     def get_state(self):
         s = self.env.get_state()

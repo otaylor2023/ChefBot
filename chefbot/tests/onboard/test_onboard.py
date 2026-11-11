@@ -673,3 +673,27 @@ def test_the_first_state_after_the_server_starts_has_the_live_drivers():
     finally:
         publisher.stop()
         server.shutdown()
+
+
+def test_the_grippers_last_command_comes_from_the_drivers_keys_across_a_server_restart():
+    """The driver's keys outlive the server: a new server (a new run's) reports the grasp they hold and doesn't re-send
+    it; an open is sent (it disagrees)."""
+    redis = FakeRedis(driver_values())
+    first = build(CONFIG, redis).robot
+    first.gripper_grasp(0.05, 40.0)
+    second = build(CONFIG, redis).robot  # the server restarted
+    s = live_state(second, redis)
+    assert s["gripper_command"] == {"kind": "grasp", "speed_mps": 0.05, "force_n": 40.0} and s["gripper_closed_cmd"]
+    n = len(redis.writes)
+    second.gripper(True)
+    assert len(redis.writes) == n  # held: nothing re-sent
+    second.gripper(False)
+    assert redis.values[K.GRIPPER_MODE] == K.GRIPPER_MOVE and float(redis.values[K.GRIPPER_DESIRED_WIDTH]) == 0.08
+
+
+def test_a_new_real_env_starts_from_the_grippers_state(served):
+    server, env, redis = served
+    env.gripper_move(0.03, 0.05)
+    wait_until(lambda: redis.values.get(K.GRIPPER_MODE) == K.GRIPPER_MOVE)
+    wait_until(lambda: (env.gripper_last_command() or {}).get("width_m") == 0.03)
+    assert env.gripper_last_command() == {"kind": "move", "width_m": 0.03, "speed_mps": 0.05}

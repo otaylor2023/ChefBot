@@ -11,6 +11,9 @@ driver's odometry, and mocap is its own reading (EnvState.localization): the rob
 two (robot/localization.py), sends base targets in odometry, and refuses to drive without mocap.
 Camera poses come from their mounts here (`cameras`), in odometry like the base, as the server
 sends images only. localization() is the scripts' read-only view of mocap's status.
+
+gripper_last_command() is the gripper's last command as the driver's keys hold it (a run starts from it: the robot
+layer's CommandGuard.reset_gripper).
 """
 
 from __future__ import annotations
@@ -160,6 +163,12 @@ class RealEnv(Env):
         if not self._first_state.wait(timeout_s):
             raise TimeoutError("no state from the onboard server")
         return self._state
+
+    def gripper_last_command(self) -> dict | None:
+        """The gripper's last command as the driver's keys hold it (whoever sent it), as chefbot-v1 says one; None from
+        an older server or when the keys don't say."""
+        cmd = self.raw_state().get("gripper_command")
+        return dict(cmd) if isinstance(cmd, dict) else None
 
     def state_age(self) -> float:
         """Seconds since the last state message arrived (a camera frame on the link delays them)."""

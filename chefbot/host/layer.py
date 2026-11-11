@@ -69,8 +69,8 @@ class RobotLayer:
     # -- the episode -----------------------------------------------------------------------------------------------
 
     def reset(self) -> None:
-        """Odom is where the robot root is now, the step clock starts now, no fault, the gripper's last command
-        forgotten."""
+        """Odom is where the robot root is now, the step clock starts now, no fault, the gripper's last command the one
+        the hardware reports (CommandGuard.reset_gripper: nothing re-sent unless the run commands it)."""
         self.ctl.reset()
         self.env.reset_gripper()
         self.fault = None

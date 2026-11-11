@@ -20,6 +20,7 @@ _STATE_KEYS = (
     K.JOINT_POSITIONS, K.JOINT_VELOCITIES, K.GRIPPER_CURRENT_WIDTH, K.GRIPPER_GRASP_SUCCESS, K.GRIPPER_READY,
     K.GRIPPER_MAX_WIDTH, K.BASE_POSE, K.BASE_VELOCITY, K.MOCAP_POSITION, K.MOCAP_ORIENTATION, K.MOCAP_VALID,
     K.ACTIVE_CONTROLLER, K.CARTESIAN_CURRENT_POSITION, K.CARTESIAN_CURRENT_ORIENTATION, K.BASE_HEARTBEAT,
+    K.GRIPPER_MODE, K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE,
 )  # fmt: skip
 
 
@@ -58,6 +59,19 @@ def _list(values) -> str:
     return json.dumps([float(v) for v in values])
 
 
+def gripper_command(mode, width, speed, force) -> dict | None:
+    """The gripper driver's last command as its keys hold it (they persist in Redis, whoever wrote them: a run, an
+    earlier server, launch.sh's keys), as chefbot-v1's proprio says one: a grasp {kind, speed_mps, force_n} or a move
+    {kind, width_m, speed_mps}; None if the keys don't say."""
+    mode = (_text(mode) or "").strip()
+    speed = _number(speed)
+    if mode == K.GRIPPER_GRASP:
+        return {"kind": "grasp", "speed_mps": speed if speed is not None else 0.05, "force_n": _number(force) or 20.0}
+    if mode == K.GRIPPER_MOVE and _number(width) is not None:
+        return {"kind": "move", "width_m": _number(width), "speed_mps": speed if speed is not None else 0.05}
+    return None
+
+
 def base_scale(max_vel, base_max_vel) -> float:
     """hb1::max_vel_scale for a base target's speed limit `max_vel` (x, y, yaw) on a driver run at `base_max_vel`
     (xy, yaw): one scale for both, the tighter of the two (so a profile slower in yaw than the cap slows the base's
@@ -84,7 +98,10 @@ class RedisRobot:
         # values stay in Redis). When they last changed:
         self._arm_raw, self._arm_changed = None, time.monotonic()
         self._written: dict[str, str] = {}  # last value of each write-on-change key
-        self.gripper_closed: bool | None = None
+        self.gripper_closed: bool | None = None  # this server's last gripper command (the driver's keys say it too)
+        # The last arm and base commands passed on (the evidence recorder's arm_q_cmd and base_cmd)
+        self.arm_q_cmd: list[float] | None = None
+        self.base_cmd: dict | None = None
 
     # -- state ------------------------------------------------------------------
 
@@ -124,7 +141,10 @@ class RedisRobot:
             "gripper_width": _number(v[K.GRIPPER_CURRENT_WIDTH]),
             "gripper_max_width": _number(v[K.GRIPPER_MAX_WIDTH]),
             "gripper_ready": _text(v[K.GRIPPER_READY]),
-            "gripper_closed_cmd": bool(self.gripper_closed),
+            # The gripper's last command as the driver's keys hold it (a new run starts from it: chefbot/host/guard.py)
+            "gripper_command": (cmd := gripper_command(v[K.GRIPPER_MODE], v[K.GRIPPER_DESIRED_WIDTH], v[K.GRIPPER_DESIRED_SPEED],
+                                                       v[K.GRIPPER_DESIRED_FORCE])),  # fmt: skip
+            "gripper_closed_cmd": bool(self.gripper_closed) if cmd is None else cmd["kind"] == "grasp",
             "grasp_success": _text(v[K.GRIPPER_GRASP_SUCCESS]),
             "controller": _text(v[K.ACTIVE_CONTROLLER]),
             # The arm controller's own pose of the point it moves (arm base frame), for checking frames.
@@ -138,6 +158,7 @@ class RedisRobot:
         """Joint targets to the joint controller (goal first, then the switch, as ZitiBot does)."""
         q = np.asarray(q, dtype=float).reshape(-1)
         self.r.set(K.JOINT_GOAL_POSITION, _list(q))
+        self.arm_q_cmd = [float(v) for v in q]
         if self._written.get(K.ACTIVE_CONTROLLER) != K.JOINT_CONTROLLER:
             zeros = _list(np.zeros_like(q))
             self.r.set(K.JOINT_GOAL_VELOCITY, zeros)
@@ -151,8 +172,12 @@ class RedisRobot:
         self._set_on_change(K.ACTIVE_CONTROLLER, K.CARTESIAN_CONTROLLER)
 
     def gripper(self, closed: bool) -> None:
-        """Closed: a grasp; open: a move to full width; at the configured speed and force, when it changes."""
-        if closed == self.gripper_closed:
+        """Closed: a grasp; open: a move to full width; at the configured speed and force, when it changes from the
+        driver's last command (its mode key: a grasp is closed, a move open), or this server's when the keys don't say."""
+        mode = (_text(self.r.get(K.GRIPPER_MODE)) or "").strip()
+        current = {K.GRIPPER_GRASP: True, K.GRIPPER_MOVE: False}.get(mode, self.gripper_closed)
+        if closed == current:
+            self.gripper_closed = current
             return
         if closed:
             self.gripper_grasp(self.gripper_speed, self.gripper_force)
@@ -186,12 +211,14 @@ class RedisRobot:
         self._set_on_change(K.BASE_MAX_VEL_SCALE, f"{base_scale(max_vel, self.base_max_vel):.3f}")
         x, y, yaw = (float(v) for v in pose_odom)
         self.r.set(K.BASE_DESIRED_POSE, f"[{x}, {y}, {yaw}]")
+        self.base_cmd = {"pose": [x, y, yaw], "max_vel": [float(v) for v in max_vel], "t": time.monotonic()}
         self.r.incr(K.BASE_CMD_SEQ)
         self._written.pop(K.BASE_STOP, None)
 
     def base_hold(self) -> None:
         """Decelerate and hold where it is (the driver resets the flag once it has)."""
         self._set_on_change(K.BASE_STOP, "stop")
+        self.base_cmd = {"hold": True, "t": time.monotonic()}
 
     def halt(self) -> None:
         """Hold the arm where it is and stop the base; the gripper stays as it is."""

@@ -338,3 +338,75 @@ def test_a_rows_unchanged_gripper_column_never_undoes_an_explicit_gripper_comman
     assert hw.sent.count(("gripper", True)) == 1
     layer.control_step(opened)  # the column changes to open, disagreeing with the grasp: the hand opens
     assert hw.sent[-1] == ("gripper", False) or ("gripper", False) in hw.sent[-3:]
+
+
+class HoldingHardware(Hardware):
+    """Hardware whose gripper driver reports its last command (the robot: the driver's Redis keys), as a gripper
+    holding something between runs does."""
+
+    def __init__(self, last=None):
+        super().__init__()
+        self.last = last
+
+    def gripper_last_command(self):
+        return self.last
+
+    def gripper_grasp(self, speed, force):
+        super().gripper_grasp(speed, force)
+        self.last = {"kind": "grasp", "speed_mps": speed, "force_n": force}
+
+    def gripper_move(self, width, speed):
+        super().gripper_move(width, speed)
+        self.last = {"kind": "move", "width_m": width, "speed_mps": speed}
+
+    def set_gripper(self, closed):
+        super().set_gripper(closed)
+        self.last = {"kind": "grasp", "speed_mps": 0.05, "force_n": 20.0} if closed else {"kind": "move", "width_m": 0.08, "speed_mps": 0.05}
+
+
+def test_a_new_run_starts_from_the_grippers_actual_state_and_sends_nothing(robot):
+    """2026-11-10: a new run's first row re-sent "open" and dropped what the hand held. A run (and an agent's next
+    skill: the same reset) now starts from the command the hardware reports: nothing is re-sent unless it changes."""
+    hw = HoldingHardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"))
+    layer.reset()
+    layer.gripper_grasp(0.05, 40.0)  # run 1 grasps something at 40 N
+    layer.control_step(layer.hold_row())
+    sent = list(hw.sent)
+    for _ in range(2):  # run 2, then run 3 (each its own reset; the hand holding all along)
+        layer.reset()
+        p = layer.proprio(0)
+        assert p["gripper_command"] == {"kind": "grasp", "speed_mps": 0.05, "force_n": 40.0} and p["gripper_closed_cmd"]
+        row = layer.hold_row()
+        assert row[7] == 1.0  # the hold row says closed: the skill's first act keeps the hand closed
+        for _ in range(5):
+            layer.control_step(row)
+        opened = list(row)
+        opened[7] = 0.0
+    grip = [s for s in hw.sent[len(sent):] if s[0] in ("gripper", "move", "grasp")]
+    assert grip == []  # nothing sent to the gripper across the resets
+    layer.control_step(opened)  # the run commands it: the hand opens
+    assert hw.sent[-1] == ("gripper", False) or ("gripper", False) in hw.sent[-3:]
+
+
+def test_a_partial_move_held_across_a_reset_is_not_undone_by_an_open_row(robot):
+    hw = HoldingHardware({"kind": "move", "width_m": 0.025, "speed_mps": 0.05})  # left 25 mm apart by the last run
+    layer = RobotLayer(hw, robot, robot.speed("normal"))
+    layer.reset()
+    assert layer.proprio(0)["gripper_command"]["width_m"] == 0.025
+    for _ in range(3):
+        layer.control_step(layer.hold_row())  # an open column: a move is open, so nothing is sent
+    assert not [s for s in hw.sent if s[0] in ("gripper", "move", "grasp")]
+    closed = layer.hold_row()
+    closed[7] = 1.0
+    layer.control_step(closed)
+    assert ("gripper", True) in hw.sent
+
+
+def test_a_hardware_that_doesnt_say_gets_the_first_command_as_before(robot):
+    hw = Hardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"))
+    layer.reset()
+    assert layer.proprio(0)["gripper_command"] is None
+    layer.control_step(layer.hold_row())
+    assert ("gripper", False) in hw.sent

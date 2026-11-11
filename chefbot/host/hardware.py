@@ -29,6 +29,11 @@ Optional:
     arm_frozen_s() -> float     how long the arm's joints have not changed (the arm driver gone: a fault past 0.5 s);
                                 RealEnv gives it through raw_state()["arm_frozen_s"]. A sim that never loses its
                                 driver leaves it out.
+    gripper_last_command() -> dict | None
+                                the gripper's last command as the hardware holds it ({kind: grasp, speed_mps,
+                                force_n} or {kind: move, width_m, speed_mps}; on the robot the driver's Redis keys,
+                                whoever wrote them): a run starts from it (CommandGuard.reset_gripper), so nothing is
+                                re-sent between runs. None or absent: unknown (the run's first open/closed is sent).
     state_age() -> float        how old the latest state is (a real-time link's; the real host's control thread
                                 waits out a late state and faults past 3 s).
     camera_mounts / get_camera_rgbd(name)

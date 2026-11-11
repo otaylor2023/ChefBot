@@ -38,7 +38,7 @@ FR3Env (`sim/robots/fr3.py`) -> MuJoCo actuators.
 | Base locked | the base holds unless the run moves it (run_real: unless `--arm`) | always free | the layer's `base` (the sims: free, as run_real by default) |
 | Base pushing | the wheels' torque | the reference leads the base by <= 5 cm / 0.1 rad (BASE_LEAD) | the same lead limit on the driver's trajectory |
 | Gripper commands | robot_io: width 0..0.08, speed 0.01..0.1, force 0.1..70 N; set_gripper only on a change (grasp 0.05 m/s 20 N, open = move to the driver's max width) | hand.py's own clamps (the same numbers) and on-change | the guard's clamps and on-change, then the hardware (hand.py in the sim) |
-| **proprio gripper_command** | **absent** | the hand's last command (after a reset: move 0.08 m) | the last one the layer sent (None before the first) |
+| **proprio gripper_command** | **absent** | the hand's last command (after a reset: move 0.08 m) | the last one the layer sent; at a run's start the one the hardware reports (`gripper_last_command()`: the driver's keys on the robot), so nothing is re-sent between runs (2026-11-11) |
 | **proprio gripper_closure** | 1 - width / 0.08 | **1 - width / the width after the reset's settling** | 1 - width / 0.08 |
 | proprio base_in_contact | False | False | False |
 | **cam_to_root** | **absent** | the camera in the root frame | both (the real host: from RealEnv's camera pose and the base pose it used) |
