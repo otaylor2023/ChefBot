@@ -1,0 +1,35 @@
+name: open_fridge
+version: fr3_fridge1_v163_grasp
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- real
+sandboxed: true
+robot: tidybot_fr3
+speed: normal
+models: {}
+assumes: the start rule of its lab's task
+privileged: false
+provenance:
+  lab: fr3_fridge
+  run: fr3_fridge-1109-204000
+  suite: fr3_fridge
+  test: not tested
+  report: REPORT.md
+  port: 'by hand from fr3_fridge1_v163, 2026-11-10: closes by grasp (the real hand)'
+imported_from:
+  repo: agentic-skills-exploration
+  commit: 8df2f99
+  skill: open_fridge/fr3_fridge1_v163
+  digest: ed6a072349bc
+  date: '2026-11-10'
+description: 'fr3_fridge1_v163 for the real robot: its two closes on the handle are
+  gripper_grasp(force_n) instead of gripper_move(0): on the real Franka Hand a move
+  that stalls on the handle holds its width without squeezing, so the handle slid
+  out (2026-11-10); the sim''s hand squeezed up to 70 N on a stalled move. Everything
+  else unchanged.'
+args:
+  force_n:
+    type: number
+    default: 40.0
+    doc: the grasp's squeeze on the handle (N, 0.1..70)
