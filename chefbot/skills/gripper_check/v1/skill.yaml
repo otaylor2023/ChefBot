@@ -1,0 +1,31 @@
+name: gripper_check
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+description: >-
+  Open and close the Franka Hand through the skill API (the same path a lab skill's gripper commands take), holding
+  the arm still, and report the fingers' measured width after each command. mode "move" (open, close by move to 0,
+  open), "grasp" (open, grasp, open) or "both". Returns {ok, steps: [{cmd, width_m, moved_m}], reason}.
+robot: tidybot_fr3
+arm_only: true
+cameras: false
+args:
+  mode:
+    type: string
+    default: both
+    doc: move, grasp or both
+  wait_s:
+    type: number
+    default: 2.5
+    doc: how long to hold after each command before reading the width
+  force_n:
+    type: number
+    default: 10.0
+    doc: the grasp's force (N)
+models: {}
+assumes: nothing between the fingers; the arm anywhere (it holds where it is)
+privileged: false
+provenance:
+  written: by hand, 2026-11-10, to check whether skill gripper commands reach the hand (fr3_fridge1_v163's close left the width unchanged on the robot)
