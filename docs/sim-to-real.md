@@ -40,7 +40,7 @@ image; frames as the skills get them, 640 x 480, depth aligned to colour):
   config and calibration) has the holder (solid, 27.25 mm), the printed fingers with their ends at hand_m and 40 g each,
   the arm's plate at body.plate_height_m (0.44 m) and both cameras at their calibrated poses; `legacy` is the twin as it
   was here up to 07ca733.
-- **A move doesn't squeeze (TO MODEL)**: on the real Franka Hand `gripper_move` is position control: stalled on an
+- **A move doesn't squeeze (modelled 2026-11-10: agentic-skills-exploration robots/fr3/hand.py MOVE_HOLD_N, 3 N, unmeasured; skill_api.py's docstring fixed)**: on the real Franka Hand `gripper_move` is position control: stalled on an
   object it holds that width with little force (2026-11-10: v163 closed on the fridge handle at 37.8 mm by move and the
   handle slid out at once). Only `gripper_grasp(force)` squeezes. The sims' hand (agentic-skills-exploration
   robots/fr3/hand.py) and chefbot-v1's docstring say a stalled move pushes up to 70 N: wrong, and lab skills learn it.

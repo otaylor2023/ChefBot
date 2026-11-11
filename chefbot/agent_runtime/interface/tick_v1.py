@@ -219,7 +219,8 @@ class _Gripper:
 
     def move(self, width_m: float, speed_mps: float = 0.05, timeout_s: float | None = None) -> ActionHandle:
         """The Franka Hand's move: the fingers to width_m apart (0 .. 0.08) at speed_mps (chefbot-v1's gripper_move).
-        Done when the fingers stop."""
+        Done when the fingers stop. Stopped short on something, it holds that width with little force: it doesn't
+        squeeze (use grasp to hold things)."""
         return self.r._start("gripper", {"kind": "move", "width_m": float(width_m), "speed_mps": float(speed_mps)}, None, timeout_s)
 
     def grasp(self, force_n: float = 20.0, speed_mps: float = 0.05, timeout_s: float | None = None) -> ActionHandle:
