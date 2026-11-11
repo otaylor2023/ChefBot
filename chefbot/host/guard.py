@@ -78,6 +78,7 @@ class CommandGuard:
     def reset_gripper(self) -> None:
         """Forget the gripper's last command (an episode's start: the next open/closed is sent whatever it is)."""
         self._closed: bool | None = None
+        self._row_closed: bool | None = None  # the last control row's gripper column (open / closed)
         self.gripper_command: dict | None = None  # the last gripper command sent, as chefbot-v1's proprio says it
 
     def get_state(self):
@@ -199,10 +200,15 @@ class CommandGuard:
             self.env.set_base_velocity(vx, vy, vyaw, frame)
 
     def set_gripper(self, closed) -> None:
-        """Open (a move to the full width) or closed (a grasp) at the robot's default speed and force, sent only when
-        it changes (RealEnv.set_gripper, robot_io.gripper)."""
+        """A control row's gripper column: open (a move to the full width) or closed (a grasp) at the robot's default
+        speed and force (RealEnv.set_gripper, robot_io.gripper). Sent only when the column changes from the previous
+        row's AND disagrees with the gripper's current command: the real host re-applies its last row every tick, so a
+        column that merely stays as it was must never undo an explicit gripper_move / gripper_grasp (2026-11-10: a
+        closed row re-grasped at 20 N right after a move to 25 mm)."""
         closed = float(closed) >= 0.5
-        if closed == self._closed:
+        changed = closed != self._row_closed
+        self._row_closed = closed
+        if not changed or closed == self._closed:
             return
         self._closed = closed
         speed, force = self.grip_default

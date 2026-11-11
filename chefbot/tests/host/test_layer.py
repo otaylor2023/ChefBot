@@ -310,3 +310,31 @@ def test_the_controller_keeps_the_arm_off_itself_on_the_folding_target(robot):
         least = min(least, sc.closest(d)[0])
     assert least > KEEP_M - 0.005 and layer.fault is None
     assert hw.q[3] > -2.9  # the elbow not folded to its limit (-2.98)
+
+
+def test_a_rows_unchanged_gripper_column_never_undoes_an_explicit_gripper_command(robot):
+    """The real host re-applies its last row every tick: a column that stays as it was must leave an explicit
+    gripper_move / gripper_grasp alone; a column that changes and disagrees still opens or closes the hand."""
+    hw = Hardware()
+    layer = RobotLayer(hw, robot, robot.speed("normal"))
+    layer.reset()
+    closed = layer.hold_row()
+    closed[7] = 1.0
+    layer.control_step(closed)  # the row closes the hand (its first column: sent)
+    assert hw.sent.count(("gripper", True)) == 1
+    layer.gripper_move(0.025, 0.05)  # an explicit partial move
+    for _ in range(5):
+        layer.control_step(closed)  # the same closed row, re-applied every tick
+    assert hw.sent.count(("gripper", True)) == 1 and hw.sent[-1][0] != "gripper"  # the move stands
+    opened = list(closed)
+    opened[7] = 0.0
+    layer.control_step(opened)  # the column changes to open and disagrees with the move? (a move is "open"): no
+    assert ("gripper", False) not in hw.sent
+    layer.gripper_grasp(0.05, 40.0)  # an explicit grasp at 40 N
+    for _ in range(3):
+        layer.control_step(opened)  # the open row, unchanged: the grasp stands
+    assert ("gripper", False) not in hw.sent
+    layer.control_step(closed)  # the column changes to closed, agreeing with the grasp: nothing re-sent at 20 N
+    assert hw.sent.count(("gripper", True)) == 1
+    layer.control_step(opened)  # the column changes to open, disagreeing with the grasp: the hand opens
+    assert hw.sent[-1] == ("gripper", False) or ("gripper", False) in hw.sent[-3:]
