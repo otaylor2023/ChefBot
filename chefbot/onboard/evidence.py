@@ -590,6 +590,10 @@ def fetch(episode_id: str, robot_dir: str, dest, host: str | None = "tidybot01",
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     src_dir = f"{str(robot_dir).rstrip('/')}/{episode_id}"
+    if host is not None and (src_dir == "~" or src_dir.startswith("~/")):
+        # The remote commands are quoted (_remote), so a "~" would reach the robot literally: relative to its home
+        # instead, where ssh and rsync start (2026-11-11: every fetch said "not finished" for ~/chefbot_evidence)
+        src_dir = src_dir[2:] if src_dir.startswith("~/") else "."
     src = f"{src_dir}/" if host is None else f"{host}:{src_dir}/"
     deadline = time.monotonic() + wait_s
     while True:
