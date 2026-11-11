@@ -33,7 +33,7 @@ include = ["chefbot*"]
 chefbot = ["config/**/*.yaml", "robot/kinematics/assets/**/*", "environments/robocasa/assets/**/*",
            "environments/real/config.yaml", "environments/symbolic/**/*.yaml", "onboard/config.yaml", "onboard/bringup/*",
            "embodiments/**/*.yaml", "embodiments/**/*.md", "jobs/*.yaml",
-           "agents/**/*.yaml", "agents/**/*.md", "tools/*/*.yaml", "skills/**/*"]
+           "agents/**/*.yaml", "agents/**/*.md", "agent_runtime/README.md", "tools/*/*.yaml", "skills/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["chefbot/tests"]

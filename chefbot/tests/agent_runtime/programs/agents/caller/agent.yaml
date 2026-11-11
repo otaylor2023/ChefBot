@@ -1,0 +1,7 @@
+name: caller
+interface: agent-v1
+calls:
+  nudge: skills/nudge
+  slow: skills/slow_nudge
+  watch: skills/watch
+budget: {wall_s: 60}
