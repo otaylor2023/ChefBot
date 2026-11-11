@@ -20,6 +20,10 @@ args:
     type: number
     default: 2.5
     doc: how long to hold after each command before reading the width
+  close_width:
+    type: number
+    default: 0.0
+    doc: the width the move-close goes to (m)
   force_n:
     type: number
     default: 10.0

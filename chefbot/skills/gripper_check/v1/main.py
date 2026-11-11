@@ -13,10 +13,10 @@ def _hold(robot, seconds):
     return robot.proprio()
 
 
-def run(robot, mode: str = "both", wait_s: float = 2.5, force_n: float = 10.0):
+def run(robot, mode: str = "both", wait_s: float = 2.5, force_n: float = 10.0, close_width: float = 0.0):
     plan = [("move", 0.08)]
     if mode in ("move", "both"):
-        plan += [("move", 0.0), ("move", 0.08)]
+        plan += [("move", float(close_width)), ("move", 0.08)]
     if mode in ("grasp", "both"):
         plan += [("grasp", force_n), ("move", 0.08)]
     p = robot.proprio()
