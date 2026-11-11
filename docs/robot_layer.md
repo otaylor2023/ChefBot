@@ -142,3 +142,11 @@ without mocap stops the base as the real robot does, and `odometry` mode drives 
 - The sims start at start_q (inside the keep-out, above); the real robot starts where it is.
 - The base pose a skill gets under `real` is mocap-like, the real host gives odometry (an option to revisit).
 - The Panda's RoboCasa host (chefbot_labs robocasa_host.py, chefbot-v1) still runs the controller alone: it is not the FR3.
+
+## Evidence episodes (2026-11-11)
+
+While an evidence episode is open, the robot computer records both cameras (~10 Hz, RGB mp4 and 16-bit mm depth mkv)
+and the robot's state (15 Hz) to its own disk (onboard/evidence.py, ops `episode_begin` / `episode_end` /
+`episode_status` on the onboard server, also on its `/evidence` side channel), and RealHost writes every command the
+layer accepted, its events and each control step's pose into the episode's laptop folder; the laptop fetches the
+robot's files afterwards (`chefbot.onboard.evidence.fetch`). docs/evidence.md.

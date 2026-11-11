@@ -13,12 +13,18 @@ The base moves only if the host is made with base=True (an arm-only skill never 
 
 Nothing measures the task on the real robot: measure() is empty and runs are unscored.
 
+Evidence (docs/evidence.md): with an open episode's laptop folder (`evidence`, or $CHEFBOT_EVIDENCE_DIR) the host
+writes into it every command the layer accepted (commands.jsonl), its events (events.jsonl: the run's start and end,
+halts and SafetyStops, the link dropping and coming back) and each control step's pose (host.jsonl); the robot
+computer records the cameras and the robot's state itself.
+
 (agentic-skills-exploration's environments/real/host.py, on ChefBot's RealEnv and controller.)
 """
 
 from __future__ import annotations
 
 import math
+import os
 import threading
 import time
 from pathlib import Path
@@ -44,13 +50,15 @@ class RealHost:
 
     def __init__(self, robot: Robot, speed: Speed, out_dir: Path, record: bool = False, dry_run: bool = False,
                  confirm: bool = True, base="hold", url: str | None = None, flange_z_min: float = FLANGE_Z_MIN,
-                 log=print, env=None, cameras=None, base_map=None):  # fmt: skip
+                 log=print, env=None, cameras=None, base_map=None, evidence=None, run: str | None = None):  # fmt: skip
         """env: the robot's Env (default: RealEnv from environments/real/config.yaml; tests give a fake).
         cameras: the skill's (its manifest's), held open on the robot for the run; None: all of them.
         base: the robot layer's base mode (chefbot/host/layer.py BASE_MODES; True: mocap, False: hold). "mocap": the
         base is guarded by the robot layer's base stops (the embodiment's base_guard): never without live mocap, and
         with base_map (a map folder, maps/README.md), never into it and no faster than it can stop. "odometry": on
-        wheel odometry alone (no mocap; no map), its speed held to interface/limits.py ODOMETRY_BASE_PROFILE."""
+        wheel odometry alone (no mocap; no map), its speed held to interface/limits.py ODOMETRY_BASE_PROFILE.
+        evidence: the open episode's laptop folder (default $CHEFBOT_EVIDENCE_DIR; none: nothing written); run: this
+        run's id in it (default $CHEFBOT_RUN_ID, else out_dir's name)."""
         self.robot, self.out, self.record, self.log, self.setup = robot, Path(out_dir), record, log, None
         self.confirm, self.dry_run, self.n_moves = confirm, dry_run, 0
         kin = robot.kin
@@ -74,6 +82,10 @@ class RealHost:
         self.cond = threading.Condition()
         self.step_count, self.frames, self.fault = 0, [], None
         self._thread, self._stop, self._clock_on, self._row, self._rec = None, False, False, None, None
+        from chefbot.environments.real.evidence import EvidenceLog
+
+        self.evidence = EvidenceLog.open(evidence, run or os.environ.get("CHEFBOT_RUN_ID") or self.out.name, log=log)
+        self._stalled_at: float | None = None
         if dry_run:
             log("[real] dry run: nothing is sent to the arm or the gripper; the cameras are real")
         if self.layer.base_mode == "hold":
@@ -136,6 +148,9 @@ class RealHost:
         self.step_count, self.frames, self.fault, self._stop, self._clock_on, self._row = 0, [], None, False, False, None
         self._hold = self.hold_row()
         self.out.mkdir(parents=True, exist_ok=True)
+        if self.evidence is not None:
+            self.evidence.event("run_start", out=str(self.out), gripper_command=self.env.gripper_command,
+                                base_mode=self.layer.base_mode, dry_run=self.dry_run)  # fmt: skip
         self._thread = threading.Thread(target=self._control, name="real-host-control", daemon=True)
         self._thread.start()
         return self.env.get_state().base_pose
@@ -179,10 +194,12 @@ class RealHost:
         while not self._stop:
             try:
                 if late is not None and late() > STATE_LATE_S:
+                    self._link("drop", late())
                     if late() > STATE_LOST_S:
                         raise RuntimeError(f"no state from the robot for {late():.1f} s: lost the onboard server?")
                     time.sleep(0.02)  # a frame on the link: hold, then go on
                     continue
+                self._link("back", None)
                 row, mode = self._row or (self._hold, "whole")
                 rec = self.layer.control_step(row, mode)
             except Exception as e:  # noqa: BLE001  (a fault: the layer held the robot; or the link lost)
@@ -191,6 +208,7 @@ class RealHost:
                     self.log(f"[real] stopped: {type(e).__name__}: {e}; holding")
                     self.layer.hold()
                 self.fault = self.layer.fault
+                self._fault_event(self.fault)
                 with self.cond:
                     self.cond.notify_all()
                 return
@@ -198,20 +216,67 @@ class RealHost:
                 self.step_count += self._clock_on
                 self._rec = rec
                 self.cond.notify_all()
+            if self.evidence is not None:
+                self._host_row(row, mode)
+
+    # -- evidence ------------------------------------------------------------------
+
+    def _link(self, what: str, age: float | None) -> None:
+        """The link's stalls, as events: a drop when the state goes late, back when it is fresh again."""
+        if what == "drop" and self._stalled_at is None:
+            self._stalled_at = time.monotonic()
+            if self.evidence is not None:
+                self.evidence.event("link_drop", state_age_s=round(age, 3))
+        elif what == "back" and self._stalled_at is not None:
+            stalled, self._stalled_at = time.monotonic() - self._stalled_at, None
+            if self.evidence is not None:
+                self.evidence.event("link_back", stalled_s=round(stalled, 3))
+
+    def _fault_event(self, fault) -> None:
+        if self.evidence is None:
+            return
+        chain, e = [], fault
+        while e is not None and len(chain) < 5:
+            chain.append(e)
+            e = e.__cause__ or e.__context__
+        kind = "safety_stop" if any(isinstance(x, SafetyStop) for x in chain) else "halt"
+        self.evidence.event(kind, reason=f"{type(fault).__name__}: {fault}", step=self.step_count)
+
+    def _host_row(self, row, mode: str) -> None:
+        try:
+            p = self.layer.proprio(self.step_count)
+            odom = self.ctl.odom
+            self.evidence.host_row({"step": self.step_count, "mode": mode, "target": [round(float(v), 5) for v in row],
+                                    "flange_pose_odom": np.round(np.asarray(p["flange_pose_odom"]), 5).tolist(),
+                                    "base_pose_odom": [round(float(v), 5) for v in p["base_pose_odom"]],
+                                    "arm_q_cmd": None if p["arm_q_cmd"] is None else [round(v, 5) for v in p["arm_q_cmd"]],
+                                    "layer_gripper_command": p["gripper_command"],
+                                    "odom_in_driver": [round(float(odom[0, 3]), 5), round(float(odom[1, 3]), 5),
+                                                       round(math.atan2(odom[1, 0], odom[0, 0]), 5)]})  # fmt: skip
+        except Exception as e:  # noqa: BLE001  (evidence never stops the robot)
+            self.log(f"[real] evidence: host row: {type(e).__name__}: {e}")
 
     def step(self, row, mode: str = "whole") -> dict:
         """Make `row` the target and return after the next control step."""
         if self.fault is not None:
+            self._note_row(row, mode, f"halted: {self.fault}")
             raise RobotFault(f"robot halted: {self.fault}")
         self._clock_on = True
         with self.cond:
             self._row = ([float(v) for v in row], mode)
             n = self.step_count
             if not self.cond.wait_for(lambda: self.step_count > n or self.fault is not None, timeout=3.0):
+                self._note_row(row, mode, "halted: control loop stalled")
                 raise RuntimeError("control loop stalled")
         if self.fault is not None:
+            self._note_row(row, mode, f"halted: {self.fault}")
             raise RobotFault(f"robot halted: {self.fault}")
+        self._note_row(row, mode, "ok")
         return self._rec
+
+    def _note_row(self, row, mode: str, result: str) -> None:
+        if self.evidence is not None:
+            self.evidence.row_command(row, mode, result)
 
     def confirm_move(self, rows, mode: str = "whole") -> None:
         """Enter before the robot follows `rows`; robot time stops while waiting (the robot holds). Ctrl-C stops."""
@@ -245,6 +310,8 @@ class RealHost:
         self.layer.hold()
 
     def halt(self) -> None:
+        if self.evidence is not None:
+            self.evidence.command("hold", {}, "ok")
         self._stop = True
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=2.0)
@@ -252,15 +319,28 @@ class RealHost:
 
     def close(self) -> None:
         self.halt()
+        if self.evidence is not None:
+            self.evidence.event("run_end", steps=self.step_count, fault=None if self.fault is None else str(self.fault))
+            self.evidence.close()
         self.raw_env.close()
 
     # -- what the skill sees -------------------------------------------------------------
 
     def gripper_move(self, width: float, speed: float) -> None:
-        self.layer.gripper_move(width, speed)
+        self._gripper("gripper_move", {"width": float(width), "speed": float(speed)}, lambda: self.layer.gripper_move(width, speed))
 
     def gripper_grasp(self, speed: float, force: float) -> None:
-        self.layer.gripper_grasp(speed, force)
+        self._gripper("gripper_grasp", {"speed": float(speed), "force": float(force)}, lambda: self.layer.gripper_grasp(speed, force))
+
+    def _gripper(self, op: str, payload: dict, send) -> None:
+        try:
+            send()
+        except Exception as e:
+            if self.evidence is not None:
+                self.evidence.command(op, payload, f"error: {type(e).__name__}: {e}")
+            raise
+        if self.evidence is not None:
+            self.evidence.command(op, payload, "ok")
 
     def proprio(self) -> dict:
         self._clock_on = True  # the skill's first request starts robot time

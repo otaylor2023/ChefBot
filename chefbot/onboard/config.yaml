@@ -35,3 +35,15 @@ gripper:
 cameras:
   - {name: wrist, serial: "323622271565", width: 640, height: 480, fps: 15}   # D405
   - {name: pole, serial: "049122252230", width: 640, height: 480, fps: 15}    # D455
+
+# Evidence episodes (onboard/evidence.py, docs/evidence.md): while one is open, the cameras and the state are recorded
+# here, on this computer's disk (the Wi-Fi link is the weak point: the laptop fetches an episode once it has ended).
+evidence:
+  dir: ~/chefbot_evidence  # <dir>/<episode id>/
+  state_hz: 15             # robot.jsonl
+  camera_hz: 10            # each camera: RGB as H.264 mp4, depth as 16-bit mm FFV1 mkv
+  queue_frames: 10         # per camera; a full queue drops the frame (counted), never waits
+  max_s: 3600              # an episode open this long ends ("max_s")
+  orphan_s: 600            # no client and no episode op for this long: it ends ("orphaned")
+  min_free_gb: 2           # less free disk: video stops, the state goes on
+  nice: 10                 # the encoders' (ffmpeg's) niceness

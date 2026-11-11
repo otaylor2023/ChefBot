@@ -13,7 +13,8 @@ Camera poses come from their mounts here (`cameras`), in odometry like the base,
 sends images only. localization() is the scripts' read-only view of mocap's status.
 
 gripper_last_command() is the gripper's last command as the driver's keys hold it (a run starts from it: the robot
-layer's CommandGuard.reset_gripper).
+layer's CommandGuard.reset_gripper). episode_begin / episode_end / episode_status: evidence episodes recorded on the
+robot computer (docs/evidence.md; environments/real/evidence.py has the same over the server's side channel).
 """
 
 from __future__ import annotations
@@ -119,6 +120,7 @@ class RealEnv(Env):
             raise RuntimeError(f"onboard server speaks protocol {hello.get('version')}, this client {P.VERSION}")
         self.server_cameras: list[str] = hello.get("cameras", [])
         self.server_limits: dict = hello.get("limits", {})
+        self.server_evidence = int(hello.get("evidence") or 0)  # the server's EVIDENCE_VERSION (0: it doesn't record)
         self._t0 = time.monotonic()
         self._send_lock = threading.Lock()
         self._last_send = time.monotonic()
@@ -273,6 +275,46 @@ class RealEnv(Env):
     def halt(self, reason: str = "asked") -> None:
         self._send({"op": P.HALT, "reason": reason})
 
+    # -- evidence episodes (recorded on the robot computer) -----------------------
+
+    def episode_meta(self, note: str = "") -> dict:
+        """The cameras' mounts and the arm's mount on the base: the robot side places its frames as camera_pose does."""
+        arm_mount = None
+        if self._flange_in_base is not None:
+            from chefbot.interface import fr3
+
+            q0 = np.zeros(7)
+            arm_mount = (self._flange_in_base(q0) @ np.linalg.inv(fr3.flange(q0))).tolist()
+        mounts = {n: {"parent": m["parent"], "T": np.asarray(m["T"], dtype=float).tolist()} for n, m in self.camera_mounts.items()}
+        return {"note": note, "mounts": mounts, "arm_mount": arm_mount, "laptop_wall_t0": round(time.time(), 4)}
+
+    def _episode(self, op: str, timeout_s: float, **fields) -> dict:
+        if not self.server_evidence:
+            raise RuntimeError("the onboard server doesn't record evidence (an older server: deploy the new one)")
+        reply = self._request({"op": op, **fields}, timeout_s)
+        if not reply.get("ok"):
+            raise RuntimeError(f"{op}: {reply.get('error')}")
+        return reply["episode"]
+
+    def episode_begin(self, episode_id: str, note: str = "", meta: dict | None = None, timeout_s: float = 10.0) -> dict:
+        """The robot computer starts recording episode `episode_id` (an open one is ended first)."""
+        return self._episode(P.EPISODE_BEGIN, timeout_s, episode=episode_id, meta={**self.episode_meta(note), **(meta or {})})
+
+    def episode_end(self, episode_id: str | None = None, reason: str = "ended", timeout_s: float = 10.0) -> dict:
+        """The robot computer stops recording (it finishes the files in the background)."""
+        return self._episode(P.EPISODE_END, timeout_s, episode=episode_id, reason=reason)
+
+    def episode_status(self, timeout_s: float = 10.0) -> dict:
+        return self._episode(P.EPISODE_STATUS, timeout_s)
+
+    def _request(self, message: dict, timeout_s: float) -> dict:
+        request_id = next(self._ids)
+        self._send({**message, "id": request_id})
+        with self._reply_ready:
+            if not self._reply_ready.wait_for(lambda: request_id in self._replies, timeout_s):
+                raise TimeoutError(f"no reply to {message.get('op')} in {timeout_s} s")
+            return self._replies.pop(request_id)
+
     # -- cameras ----------------------------------------------------------------
 
     def get_camera_rgbd(self, cam: str, timeout_s: float = 10.0) -> RGBD:
@@ -298,6 +340,8 @@ class RealEnv(Env):
             tracker.update(reply["rgb"], reply["intrinsics"], state.arm_q, state.arm_qd, self._flange_in_base)
             if tracker.pose is not None:
                 self.camera_mounts[cam]["T"] = tracker.pose
+                if self.server_evidence:  # an open episode places this camera's frames by its tracked mount
+                    self._send({"op": P.EPISODE_MOUNTS, "mounts": {cam: {"parent": "base", "T": np.asarray(tracker.pose, float).tolist()}}})
         except Exception as exc:  # the config's (or the last tracked) mount stands
             log.warning("tracking camera %r: %s: %s", cam, type(exc).__name__, exc)
 
@@ -357,7 +401,7 @@ class RealEnv(Env):
                 if kind == P.STATE:
                     self._state, self._state_at = message, time.monotonic()
                     self._first_state.set()
-                elif kind == P.RGBD:
+                elif kind in (P.RGBD, P.EPISODE):
                     with self._reply_ready:
                         self._replies[message["id"]] = message
                         self._reply_ready.notify_all()

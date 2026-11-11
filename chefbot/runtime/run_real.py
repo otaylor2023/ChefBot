@@ -62,6 +62,8 @@ def main() -> None:
     ap.add_argument("--model-usd", type=float, default=LIMITS["model_usd"], help="the episode's model budget")
     ap.add_argument("--think-s", type=float, default=LIMITS["think_s"])
     ap.add_argument("--steps", type=int, default=LIMITS["control_steps"], help="control steps (15 Hz)")
+    ap.add_argument("--evidence", help="the open evidence episode's laptop folder: commands, events and poses go into it "
+                                       "(default $CHEFBOT_EVIDENCE_DIR; docs/evidence.md)")
     a = ap.parse_args()
 
     M.load_env(REPO / ".env")
@@ -98,7 +100,7 @@ def main() -> None:
         raise SystemExit(f"[run_real] {e}")
     host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=base, url=a.url,
                     cameras=cams if isinstance(cams, list) else ([] if cams is False else None),
-                    flange_z_min=a.flange_z_min)  # fmt: skip
+                    flange_z_min=a.flange_z_min, evidence=a.evidence)  # fmt: skip
     if a.ready:
         try:
             host.go_ready()

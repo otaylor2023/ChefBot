@@ -57,19 +57,99 @@ class Camera:
             self._pipeline = None
 
 
-class Cameras:
-    """The robot's cameras by name, from the onboard config's `cameras:` list."""
+class _Stream:
+    """A camera grabbed continuously on its own thread while an evidence episode records it: about `hz` frames a
+    second (more when a client asks), each handed to the listeners (which must not block) and kept as the latest, so a
+    client's request is answered by the next frame without a second reader on the camera."""
 
-    def __init__(self, specs: list[dict], idle_s: float = 10.0):
-        self.cameras = {s["name"]: Camera(s["name"], s["serial"], s.get("width", 640), s.get("height", 480), s.get("fps", 15)) for s in specs}
+    def __init__(self, name: str, camera, lock: threading.Lock, hz: float):
+        self.name, self.camera, self.lock, self.period = name, camera, lock, 1.0 / hz
+        self.cond = threading.Condition()
+        self.latest: tuple[float, dict] | None = None
+        self.waiting = 0
+        self.listeners: list = []
+        self.frames = self.errors = 0
+        self.last_error: str | None = None
+        self.stopped = False
+        self.thread = threading.Thread(target=self._run, name=f"onboard-stream-{name}", daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        due = time.monotonic()
+        while True:
+            with self.cond:
+                self.cond.wait_for(lambda: self.stopped or self.waiting > 0 or time.monotonic() >= due,
+                                   timeout=max(0.0, due - time.monotonic()))  # fmt: skip
+                if self.stopped:
+                    return
+            try:
+                with self.lock:
+                    frame = self.camera.grab()
+            except Exception as exc:  # a camera that fails keeps being retried, slowly; counted
+                self.errors += 1
+                self.last_error = f"{type(exc).__name__}: {exc}"
+                with self.cond:
+                    self.cond.wait_for(lambda: self.stopped, timeout=1.0)
+                continue
+            t = time.monotonic()
+            self.frames += 1
+            with self.cond:
+                self.latest = (t, frame)
+                self.cond.notify_all()
+            for listener in list(self.listeners):
+                try:
+                    listener(self.name, t, frame)
+                except Exception:  # noqa: BLE001  (a listener's bug never stops the camera)
+                    self.errors += 1
+            now = time.monotonic()
+            due = max(due + self.period, now) if now >= due else due  # behind: the next one at once
+
+    def next_frame(self, timeout_s: float = 5.0) -> dict:
+        t_asked = time.monotonic()
+        with self.cond:
+            self.waiting += 1
+            self.cond.notify_all()
+            try:
+                if not self.cond.wait_for(lambda: self.latest is not None and self.latest[0] > t_asked, timeout_s):
+                    raise TimeoutError(f"camera {self.name!r}: no frame in {timeout_s} s ({self.last_error or 'still opening?'})")
+                return self.latest[1]
+            finally:
+                self.waiting -= 1
+
+    def stop(self, join: bool = True) -> None:
+        """Stop; join=False returns at once (a grab under way, even a camera still opening, finishes on its own: the
+        camera's lock keeps the next reader off until then), so an episode op never waits on a camera."""
+        with self.cond:
+            self.stopped = True
+            self.cond.notify_all()
+        if join:
+            self.thread.join(timeout=5.0)
+
+
+class Cameras:
+    """The robot's cameras by name, from the onboard config's `cameras:` list. Each has its own lock (a slow camera
+    never holds up the other). While streamed (an evidence episode: `stream`), a camera is read by its stream's thread
+    alone and requests are answered from it; it isn't closed when idle or when the client goes."""
+
+    def __init__(self, specs: list[dict], idle_s: float = 10.0, cameras: dict | None = None):
+        self.cameras = cameras if cameras is not None else {
+            s["name"]: Camera(s["name"], s["serial"], s.get("width", 640), s.get("height", 480), s.get("fps", 15)) for s in specs}  # fmt: skip
         self.idle_s = idle_s
-        self._lock = threading.Lock()
+        self._locks: dict[str, threading.Lock] = {}
+        self._streams: dict[str, _Stream] = {}
+        self._streams_lock = threading.Lock()
         self.kept: set[str] = set()  # open for the client however long idle (a skill's cameras)
+
+    def _lock(self, name: str) -> threading.Lock:
+        return self._locks.setdefault(name, threading.Lock())
 
     def grab(self, name: str) -> dict:
         if name not in self.cameras:
             raise KeyError(f"no camera {name!r} (have: {sorted(self.cameras)})")
-        with self._lock:
+        stream = self._streams.get(name)
+        if stream is not None:
+            return stream.next_frame()
+        with self._lock(name):
             return self.cameras[name].grab()
 
     def keep(self, names) -> None:
@@ -79,17 +159,58 @@ class Cameras:
             raise KeyError(f"no camera {unknown} (have: {sorted(self.cameras)})")
         self.kept = set(names)
         for name in self.kept:
-            with self._lock:
+            if name in self._streams:
+                continue
+            with self._lock(name):
                 if not self.cameras[name].open:
                     self.cameras[name].grab()  # starts it (and its auto exposure settles)
 
+    # -- streams (evidence episodes) ---------------------------------------------
+
+    def stream(self, name: str, hz: float, listener) -> None:
+        """Grab `name` continuously at about `hz`, each frame to listener(name, t_monotonic, frame) (it must not block)."""
+        if name not in self.cameras:
+            raise KeyError(f"no camera {name!r} (have: {sorted(self.cameras)})")
+        with self._streams_lock:
+            if name not in self._streams:
+                self._streams[name] = _Stream(name, self.cameras[name], self._lock(name), hz)
+            self._streams[name].listeners.append(listener)
+
+    def unstream(self, name: str, listener) -> None:
+        with self._streams_lock:
+            stream = self._streams.get(name)
+            if stream is None:
+                return
+            if listener in stream.listeners:
+                stream.listeners.remove(listener)
+            if stream.listeners:
+                return
+            del self._streams[name]
+        stream.stop(join=False)
+        self.cameras[name].last_used = time.monotonic()  # idles out from now (or stays kept)
+
+    def stream_counts(self) -> dict:
+        return {n: {"frames": s.frames, "errors": s.errors, "last_error": s.last_error} for n, s in list(self._streams.items())}
+
+    # -- closing -----------------------------------------------------------------
+
     def close_idle(self) -> None:
-        with self._lock:
-            for name, camera in self.cameras.items():
-                if name not in self.kept and camera.open and time.monotonic() - camera.last_used > self.idle_s:
+        for name, camera in self.cameras.items():
+            if name in self.kept or name in self._streams:
+                continue
+            with self._lock(name):
+                if camera.open and time.monotonic() - camera.last_used > self.idle_s:
                     camera.close()
 
-    def close(self) -> None:
-        with self._lock:
-            for camera in self.cameras.values():
+    def close(self, streamed: bool = True) -> None:
+        """Close the cameras; streamed=False leaves the streamed ones (an episode still recording) open."""
+        if streamed:
+            with self._streams_lock:
+                streams, self._streams = list(self._streams.values()), {}
+            for stream in streams:
+                stream.stop()
+        for name, camera in self.cameras.items():
+            if name in self._streams:
+                continue
+            with self._lock(name):
                 camera.close()

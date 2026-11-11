@@ -11,6 +11,10 @@ The simulated base does what driver.py does with commands: it moves toward hb1::
 keeps changing (0.5 s timeout), brakes on hb1::stop, and publishes odometry and a heartbeat; mocap reports its
 pose in a world frame offset from odometry, with optional noise. It moves at a constant speed with no
 acceleration limits, wheel steering or slip: a check of the software, not of the robot's dynamics.
+
+Its cameras (`cameras`, default the robot's two: wrist and pole) give synthetic 640x480 RGB-D frames at 15 fps (a
+moving scene, not a rendering), so the server's frame requests and the evidence recorder (onboard/evidence.py) run as
+on the robot; `evidence_dir` is where it records episodes (default a folder in the system's temp dir).
 """
 
 from __future__ import annotations
@@ -111,23 +115,56 @@ class SimBase:
         self._thread.join()
 
 
-class _NoCameras:
-    cameras: dict = {}
+class FakeCamera:
+    """A RealSense stand-in: synthetic aligned RGB-D frames at `fps` (each grab waits for the next frame, as
+    wait_for_frames does): a textured gradient with a block sliding across it, and depth a tilted plane with the block
+    nearer, both with a little noise."""
 
-    def grab(self, name):
-        raise KeyError(name)
+    def __init__(self, name: str, width: int = 640, height: int = 480, fps: float = 15.0, seed: int = 0):
+        self.name, self.width, self.height, self.fps = name, width, height, fps
+        self.open, self.last_used, self.grabs = False, 0.0, 0
+        self.rng = np.random.default_rng(seed)
+        yy, xx = np.mgrid[0:height, 0:width]
+        tex = (16 * np.sin(xx / 7.0) * np.cos(yy / 11.0)).astype(np.int16)
+        self.bg = np.stack([(xx * 200 // width + tex), (yy * 200 // height + tex), np.full_like(xx, 90) + tex], -1).clip(0, 255).astype(np.uint8)
+        self.plane = (0.8 + 0.6 * yy / height).astype(np.float32)
+        self.K = np.array([[600.0, 0.0, width / 2], [0.0, 600.0, height / 2], [0.0, 0.0, 1.0]])
+        self._next = 0.0
 
-    def close_idle(self):
-        pass
+    def grab(self) -> dict:
+        now = time.monotonic()
+        if not self.open:
+            self.open, self._next = True, now
+        self._next = max(self._next + 1.0 / self.fps, now)
+        time.sleep(max(0.0, self._next - now))
+        self.grabs += 1
+        x = int((self.grabs * 7) % (self.width - 80))
+        rgb = self.bg.copy()
+        rgb[200:280, x : x + 80] = (220, 40, 40)
+        rgb = np.clip(rgb.astype(np.int16) + self.rng.integers(-3, 4, rgb.shape, dtype=np.int16), 0, 255).astype(np.uint8)
+        depth = self.plane.copy()
+        depth[200:280, x : x + 80] = 0.5
+        depth += self.rng.normal(0.0, 0.002, depth.shape).astype(np.float32)
+        depth[:8, :8] = 0.0  # no data
+        self.last_used = time.monotonic()
+        return {"rgb": rgb, "depth": depth, "intrinsics": self.K.copy()}
 
     def close(self):
-        pass
+        self.open = False
+
+
+def fake_cameras(names=("wrist", "pole"), idle_s: float = 10.0):
+    from chefbot.onboard.cameras import Cameras
+
+    return Cameras([], idle_s=idle_s, cameras={n: FakeCamera(n, seed=i) for i, n in enumerate(names)})
 
 
 class SimRobot:
     """FakeRedis + SimBase + the real onboard server on a free local port. `start`: the base's world pose."""
 
-    def __init__(self, start=(0.0, 0.0, 0.0), speed=None, yaw_rate=None, noise_m=0.0, seed=0):
+    def __init__(self, start=(0.0, 0.0, 0.0), speed=None, yaw_rate=None, noise_m=0.0, seed=0, cameras=("wrist", "pole"),
+                 evidence_dir=None, evidence: dict | None = None):  # fmt: skip
+        import tempfile
         from pathlib import Path
 
         import yaml
@@ -142,13 +179,14 @@ class SimRobot:
             "base": {"marker_yaw_offset_deg": 0.0, "marker_xy": [0.0, 0.0], "mocap_stale_s": 0.25},
             "gripper": {"speed": 0.05, "force": 20.0},
             "cameras": [],
+            "evidence": {"dir": str(evidence_dir or Path(tempfile.gettempdir()) / "chefbot_evidence_sim"), **(evidence or {})},
         }  # fmt: skip
         speed = float(cap[0]) if speed is None else speed
         yaw_rate = float(cap[2]) if yaw_rate is None else yaw_rate
         self.redis = FakeRedis({K.MOCAP_VALID: "1"})
         self.base = SimBase(self.redis, world_from_odom=tuple(start), speed=speed, yaw_rate=yaw_rate, noise_m=noise_m, seed=seed)
         self.server = build(config, self.redis)
-        self.server.cameras = _NoCameras()
+        self.server.cameras = fake_cameras(cameras or ())
         self.server.start()
         self.url = self.server.url
 
