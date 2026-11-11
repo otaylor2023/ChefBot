@@ -5,7 +5,8 @@ Every arm command is checked, and refused with SafetyStop if any check fails: th
 (interface/workspace.py LIMITS, MARGIN / 2 in), no part of the arm in the keep-out of the robot's own parts (the
 embodiment's body: the pole, the camera on its clamp; embodiments/constraints.py) or within its plate clearance of the
 base's plate (an arm already inside may move out, never deeper), the flange below `flange_z_min` over the plate (within
-its outline; beyond it a table may be at the plate's height or lower), nothing near the floor (arm base frame). The
+its outline; beyond it a table may be at the plate's height or lower), nothing near the floor (arm base frame), no two
+of the arm's own links nearer than embodiments/self_collision.py GUARD_M (an arm already nearer may move apart). The
 controller steers clear of the same body (embodiments/motion.py), a few cm further out: this guard is the backstop.
 The arm is commanded by joints only: pose targets are refused (each joint command is checked; the hardware's own
 Cartesian controller is never used).
@@ -106,9 +107,40 @@ class CommandGuard:
         pts = arm_points(q, body.hand_m)[2:]
         if pts[:, 2].min() < FLOOR_CLEAR_Z:
             raise SafetyStop(f"the arm would go down to {pts[:, 2].min():.2f} m, near the floor")
+        self._check_self(q)
         F = self.kin.flange_pose(q)
         if body.over_plate(F[:3, 3])[0] and F[2, 3] < self.flange_z_min:
             raise SafetyStop(f"the flange would go to {F[2, 3]:.3f} m over the base, below its floor of {self.flange_z_min} m (arm base frame)")
+
+    def self_distance(self, q):
+        """(least distance between the arm's checked capsule pairs, (link a, link b)) at joints q; None without the FR3."""
+        import mujoco
+
+        from chefbot.embodiments.self_collision import SelfCollision
+
+        if not hasattr(self, "_sc"):
+            m = self.kin.ik.model
+            ok = "fr3_link7" in {m.body(b).name for b in range(m.nbody)}
+            self._sc = (SelfCollision(m), mujoco.MjData(m)) if ok else None
+        if self._sc is None:
+            return None
+        sc, d = self._sc
+        d.qpos[: len(q)] = q
+        mujoco.mj_kinematics(sc.model, d)
+        dist, pair, _, _ = sc.closest(d)
+        return dist, pair
+
+    def _check_self(self, q) -> None:
+        from chefbot.embodiments.self_collision import GUARD_M
+
+        got = self.self_distance(q)
+        if got is None or got[0] >= GUARD_M:
+            return
+        ref = self._last_q if self._last_q is not None else np.asarray(self.get_state().arm_q, dtype=float)
+        before = self.self_distance(ref)
+        if before is not None and got[0] >= before[0] - 1e-5:
+            return  # already that near, moving apart (or holding): let be
+        raise SafetyStop(f"arm self-collision ({got[1][0]}, {got[1][1]} d={got[0]:.3f} m)")
 
     def violation(self, q) -> str | None:
         """The first of the arm's constraints (embodiments/constraints.py, the same the solvers avoid) joints q

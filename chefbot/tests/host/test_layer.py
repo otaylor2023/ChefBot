@@ -256,3 +256,57 @@ def test_the_sims_start_at_the_ready_position_clear_of_the_keep_out(robot):
     assert tuple(robot.raw["start_q"]) == tuple(Q_READY)
     g = CommandGuard(None, robot)
     assert g.violation(robot.raw["start_q"]) is None and g.clearance(robot.raw["start_q"]) > 0.02
+
+
+# -- the arm's own links ----------------------------------------------------------------------------------------------
+
+FOLD = np.array([0.155, -1.403, -0.458, -2.982, -2.005, 2.863, -0.667])  # 2026-11-10's fold, replayed: link6 4 cm from link2
+
+
+def test_ready_and_the_labs_poses_are_clear_of_the_arms_own_links(robot):
+    from chefbot.embodiments.self_collision import KEEP_M
+    from chefbot.host.guard import CommandGuard
+    from chefbot.interface.workspace import HAND_DOWN, READY as Q
+
+    g = CommandGuard(None, robot)
+    for q in (Q, HAND_DOWN, [0.8296, -0.6723, -0.3263, -2.3779, 1.0866, 3.7374, 2.678], [0.8707, -0.5773, -0.467, -2.3534, 0.8575, 3.79, 2.8905]):
+        assert g.self_distance(q)[0] > KEEP_M
+        g.check(q)
+    assert g.self_distance(FOLD)[0] < 0.045
+
+
+def test_a_joints_command_folding_the_arm_into_itself_halts_it(robot):
+    hw = Hardware()
+    hw.q = np.array([0.0, -1.34, 0.0, -2.01, 0.0, 1.62, 0.785])
+    layer = RobotLayer(hw, robot, robot.speed("normal"), log=lambda *a: None)
+    layer.reset()
+    with pytest.raises(RobotFault, match=r"robot halted: arm self-collision \(link\d, link\d d=0\.0\d\d m\)"):
+        for _ in range(300):
+            layer.control_step([*FOLD, 0.0], "joints")
+
+
+def test_the_controller_keeps_the_arm_off_itself_on_the_folding_target(robot):
+    """The pregrasp that folded the real arm (flange low and close in front of the arm, the hand pointing ahead): the
+    controller now stops short of it, its links KEEP_M apart, the elbow off its limit."""
+    import mujoco
+
+    from chefbot.embodiments.self_collision import KEEP_M, SelfCollision
+
+    hw = Hardware()
+    hw.q = np.array([0.0, -1.34, 0.0, -2.01, 0.0, 1.62, 0.785])
+    layer = RobotLayer(hw, robot, robot.speed("normal"), log=lambda *a: None)
+    layer.reset()
+    F = robot.kin.flange_pose(FOLD)
+    from chefbot.embodiments.wholebody import quat_wxyz
+
+    row = [*F[:3, 3], *quat_wxyz(F[:3, :3]), 0.0]
+    m = robot.kin.ik.model
+    d, sc = mujoco.MjData(m), SelfCollision(m)
+    least = 1.0
+    for _ in range(150):
+        layer.control_step(row, "arm")
+        d.qpos[:7] = hw.q
+        mujoco.mj_kinematics(m, d)
+        least = min(least, sc.closest(d)[0])
+    assert least > KEEP_M - 0.005 and layer.fault is None
+    assert hw.q[3] > -2.9  # the elbow not folded to its limit (-2.98)

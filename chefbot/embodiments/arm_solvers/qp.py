@@ -6,6 +6,10 @@ kinematic). Under hard constraints:
   - the arm's constraints (embodiments/constraints.py: the pole, the camera on its clamp, the plate, ...): no point
     along the arm closer to one, once within KEEP_ACTIVE, than a damper allows, nor past MARGIN outside it; it
     slides along them, never into them.
+  - the arm's own links (embodiments/self_collision.py: the Franka's coarse capsules, the Hand, fingers and wrist
+    camera): no checked pair within ACTIVE_M closer than a damper allows, nor nearer than KEEP_M (2026-11-10: on the
+    real robot v163's low, close pregrasp folded the elbow to its limit and brought link6 4 cm from link2, and the
+    Franka's self-collision reflex stopped it).
 Then scaled, as a whole, to the speed profile's linear, angular and joint rates.
 
 (2026-11-03, on the FR3, two low tilted grasps: INERTIA_WEIGHT 0.1 took the operational-space controller's tidy path
@@ -53,6 +57,34 @@ class ConstraintLimit(mink.Limit):
         return mink.Constraint(G=G[keep], h=KEEP_GAIN * np.maximum(d[near][keep], 0.0))
 
 
+class SelfCollisionLimit(mink.Limit):
+    """G dq <= h: each pair of the arm's capsules nearer than ACTIVE_M closes no more than KEEP_GAIN of its distance
+    past KEEP_M in a step (already nearer: no closer)."""
+
+    def __init__(self, model: mujoco.MjModel):
+        from chefbot.embodiments.self_collision import SelfCollision
+
+        self.sc, self.model = SelfCollision(model), model
+        self._ja, self._jb = np.zeros((3, model.nv)), np.zeros((3, model.nv))
+
+    def compute_qp_inequalities(self, configuration: mink.Configuration, dt: float) -> mink.Constraint:
+        from chefbot.embodiments.self_collision import ACTIVE_M, KEEP_M
+
+        data, G, h = configuration.data, [], []
+        for d, i, j, pa, pb in self.sc.pairs_within(data, ACTIVE_M):
+            n = pa - pb
+            n = n / max(np.linalg.norm(n), 1e-9)
+            mujoco.mj_jac(self.model, data, self._ja, None, pa, self.sc.caps[i][1])
+            mujoco.mj_jac(self.model, data, self._jb, None, pb, self.sc.caps[j][1])
+            g = -n @ (self._ja - self._jb)  # -(d distance / d q)
+            if np.linalg.norm(g) > 1e-6:
+                G.append(g)
+                h.append(KEEP_GAIN * max(d - KEEP_M, 0.0))
+        if not G:
+            return mink.Constraint()
+        return mink.Constraint(G=np.array(G), h=np.array(h))
+
+
 class QPSolver:
     def __init__(self, ik: ArmIK, constraints: list = (), hand_m: float = 0.0):
         self.ik, self.model = ik, ik.model
@@ -63,6 +95,8 @@ class QPSolver:
         self.limits = [mink.ConfigurationLimit(self.model)]
         if constraints:
             self.limits.append(ConstraintLimit(ArmPoints(self.model, hand_m), list(constraints)))
+        if self.model.nbody > 1 and "fr3_link7" in {self.model.body(b).name for b in range(self.model.nbody)}:
+            self.limits.append(SelfCollisionLimit(self.model))  # the FR3's own links
         self._jp, self._jr = np.zeros((3, self.model.nv)), np.zeros((3, self.model.nv))
         self._M = np.zeros((self.model.nv, self.model.nv))
 
