@@ -8,7 +8,8 @@ server), and on this computer environments/real/up.sh (the tunnel to the onboard
 config.yaml's url, and the vision server for skills that use it, VISION_URL), the model keys in .env.
 
 --ready first takes the arm to the ready position (interface/workspace.py READY: looking forward and down; --home is the same). --confirm: Enter before each move (the default runs them; Ctrl-C stops). --dry-run: nothing is sent to the arm or the gripper, the arm taken
-to be where it was commanded, the cameras real. Arm only unless --base. The episode's files (result.json,
+to be where it was commanded, the cameras real. Arm and base by default (the base guarded by --base-mode: mocap, or
+odometry in a house); --arm: the arm only (the base holds); --base: the base only (the arm holds). The episode's files (result.json,
 trace.jsonl, calls.jsonl, skill_log.txt, the skill's images) go to runs/real/<skill>__<time>/; nothing scores it.
 """
 
@@ -45,12 +46,15 @@ def main() -> None:
     ap.add_argument("--robot", default="tidybot_fr3", help="the embodiment the real robot is (default tidybot_fr3)")
     ap.add_argument("--speed", default="slow", help="the speed profile for the arm and the base (default slow: first real runs)")
     ap.add_argument("--arm-speed", help="the arm's speed profile (default --speed)")
-    ap.add_argument("--base-speed", help="the base's speed profile (default --speed; only with --base, and refused over the robot's base cap)")
+    ap.add_argument("--base-speed", help="the base's speed profile (default --speed; refused over the robot's base cap)")
     ap.add_argument("--dry-run", action="store_true", help="send nothing to the arm or the gripper")
     ap.add_argument("--confirm", action="store_true", help="wait for Enter before each move")
-    ap.add_argument("--base", nargs="?", const="mocap", default="hold", choices=["mocap", "odometry"],
-                    help="let the base move (default: it holds): --base (or --base mocap) stopped whenever mocap is lost; "
-                         "--base odometry on wheel odometry alone, no faster than the normal profile (a house: no mocap)")
+    only = ap.add_mutually_exclusive_group()
+    only.add_argument("--arm", action="store_true", help="the arm only: the base holds (act's base part is held where the base is)")
+    only.add_argument("--base", action="store_true", help="the base only: the arm holds (act moves the base only; act_arm/act_joints refused)")
+    ap.add_argument("--base-mode", default="mocap", choices=["mocap", "odometry"],
+                    help="how the base is guarded when it moves: mocap (default: stopped whenever mocap is lost; our kitchen) "
+                         "or odometry (wheel odometry alone, no faster than the normal profile; a house: no mocap)")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
@@ -75,20 +79,24 @@ def main() -> None:
             raise SystemExit(str(e))
         print(f"[run_real] note: {skill.path} was built for robot {skill.robot}; running it on {robot.name} (the real robot)")
     access = {**skill.access(), "confirm_moves": a.confirm}
-    if a.base == "hold" and not access.get("arm_only"):
-        print("[run_real] note: the skill isn't arm only, but the base holds (--base lets it move)")
-        access["arm_only"] = True
+    base = "hold" if (a.arm or access.get("arm_only")) else a.base_mode  # the base moves unless --arm (or an arm-only skill)
+    if a.arm and not access.get("arm_only"):
+        print("[run_real] --arm: the base holds; act's base part is held where the base is")
+        access["base_hold"] = True
+    if a.base:
+        print("[run_real] --base: the arm holds; act moves the base only, act_arm/act_joints are refused")
+        access["arm_hold"] = True
     out = RUNS / f"{skill.path.replace('/', '-')}__{time.strftime('%m%d-%H%M%S')}{'_dry' if a.dry_run else ''}"
     cams = access.get("cameras")
-    try:  # arm only (no --base): the base's speed is 0 and its profile isn't checked
-        speed = robot.speed(a.speed, arm=a.arm_speed, base=a.base_speed, use_base=a.base != "hold")
-        if a.base == "odometry":
+    try:  # arm only (--arm): the base's speed is 0 and its profile isn't checked
+        speed = robot.speed(a.speed, arm=a.arm_speed, base=a.base_speed, use_base=base != "hold")
+        if base == "odometry":
             from chefbot.interface.limits import odometry_base_check
 
             odometry_base_check(speed.base_max_vel)
     except ValueError as e:
         raise SystemExit(f"[run_real] {e}")
-    host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=a.base, url=a.url,
+    host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=base, url=a.url,
                     cameras=cams if isinstance(cams, list) else ([] if cams is False else None),
                     flange_z_min=a.flange_z_min)  # fmt: skip
     if a.ready:

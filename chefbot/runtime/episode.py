@@ -278,9 +278,19 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
                     resp = {"proprio": host.proprio(), "cameras": cams}
                 elif op in ACT_OPS and op not in ("act_arm", "act_joints") and access.get("arm_only"):
                     resp = {"error": f"this skill is arm only: {op} is not available (use act_arm or act_joints; the base holds)"}
+                elif op == "act_base" and access.get("base_hold"):
+                    resp = {"error": "the base holds in this run (arm only): act_base is not available (act moves the arm only)"}
+                elif op in ("act_arm", "act_joints") and access.get("arm_hold"):
+                    resp = {"error": f"the arm holds in this run (base only): {op} is not available (act moves the base only)"}
                 elif op in ACT_OPS:
                     mode, width = ACT_OPS[op]
                     rows = np.asarray(req.get("rows") or [], dtype=float)
+                    if op == "act" and rows.ndim == 2 and rows.shape[1] == width and len(rows):
+                        if access.get("base_hold"):  # arm only this run: act's base part held where the base is now
+                            rows = rows.copy()
+                            rows[:, 8:11] = np.asarray(host.proprio()["base_pose_odom"], dtype=float)[:3]
+                        elif access.get("arm_hold"):  # base only this run: act's base part alone (the arm holds)
+                            mode, width, rows = "base", 3, rows[:, 8:11].copy()
                     if rows.ndim != 2 or rows.shape[1] != width or not len(rows) or len(rows) > MAX_ROWS or not np.isfinite(rows).all():
                         resp = {"error": f"rows must be 1..{MAX_ROWS} finite {width}-D rows"}
                     elif host.step_count >= limits["control_steps"]:

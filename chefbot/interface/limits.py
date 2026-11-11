@@ -102,7 +102,7 @@ def gamepad_boost() -> tuple[tuple, tuple | None]:
     return vel, accel
 
 
-# The base on wheel odometry alone (no mocap: run_real --base odometry, the houses' sims): no faster than this profile's
+# The base on wheel odometry alone (no mocap: run_real --base-mode odometry, the houses' sims): no faster than this profile's
 # base speed (normal: 0.2 m/s, 0.375 rad/s asked; the driver's one scale of the cap makes that 0.117 m/s, 0.375 rad/s).
 # Conservative: nothing outside the driver's own stops can halt the base there (docs/robot_layer.md). Change it here.
 ODOMETRY_BASE_PROFILE = "normal"

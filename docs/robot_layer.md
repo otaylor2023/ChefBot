@@ -34,8 +34,8 @@ FR3Env (`sim/robots/fr3.py`) -> MuJoCo actuators.
 | **Base goal lifetime** | a goal counts 0.3 s after its cmd_seq bump; then the driver brakes and holds | **forever** | 0.3 s, as the driver |
 | **Base stop at each step's end** | the controller ended every step with a zero velocity: RealEnv's BASE_HOLD, hb1::stop, which brakes the base to rest before it takes another goal: with `--base` the base crawled (emulated: 15 mm in 5 s toward a goal 0.5 m away) | the zero velocity stopped the reference (almost nothing) | **fixed in the controller**: only a base driven by velocity is stopped at a step's end |
 | Base velocity commands | a goal 0.5 s ahead (RealEnv) | a velocity reference | a goal 0.5 s ahead (FR3Env as RealEnv) |
-| **Base stops** (BaseGuard) | with `--base`: never without live mocap; with a map, its footprint and stop model | **none** | the embodiment's base_guard in both; the sim reports mocap (EnvState.localization) where its base pose source is true or mocap, none under odometry |
-| Base locked | the base holds unless `--base` | always free | the layer's `base` (the sims: free, as run_real --base) |
+| **Base stops** (BaseGuard) | with `--base-mode mocap` (run_real's default): never without live mocap; with a map, its footprint and stop model | **none** | the embodiment's base_guard in both; the sim reports mocap (EnvState.localization) where its base pose source is true or mocap, none under odometry |
+| Base locked | the base holds unless the run moves it (run_real: unless `--arm`) | always free | the layer's `base` (the sims: free, as run_real by default) |
 | Base pushing | the wheels' torque | the reference leads the base by <= 5 cm / 0.1 rad (BASE_LEAD) | the same lead limit on the driver's trajectory |
 | Gripper commands | robot_io: width 0..0.08, speed 0.01..0.1, force 0.1..70 N; set_gripper only on a change (grasp 0.05 m/s 20 N, open = move to the driver's max width) | hand.py's own clamps (the same numbers) and on-change | the guard's clamps and on-change, then the hardware (hand.py in the sim) |
 | **proprio gripper_command** | **absent** | the hand's last command (after a reset: move 0.08 m) | the last one the layer sent (None before the first) |
@@ -110,7 +110,7 @@ The trainsim (MuJoCo) keeps the backend under the layer: stepped, faster than re
 
 ## Base modes: mocap or odometry (2026-11-10, the user's decision)
 
-The base moves in one of two modes (chefbot/host/layer.py BASE_MODES; `run_real --base mocap|odometry`; in the sims the
+The base moves in one of two modes (chefbot/host/layer.py BASE_MODES; `run_real --base-mode mocap|odometry`; in the sims the
 options' base mode, sim/options.py `real_mocap` / `real_odometry`), or holds (`hold`, the default on the robot).
 
 | | `mocap` (our kitchen) | `odometry` (houses: the realsim's, real ones later) |
