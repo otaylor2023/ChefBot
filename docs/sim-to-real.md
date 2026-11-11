@@ -40,6 +40,15 @@ image; frames as the skills get them, 640 x 480, depth aligned to colour):
   config and calibration) has the holder (solid, 27.25 mm), the printed fingers with their ends at hand_m and 40 g each,
   the arm's plate at body.plate_height_m (0.44 m) and both cameras at their calibrated poses; `legacy` is the twin as it
   was here up to 07ca733.
+- **A move doesn't squeeze (TO MODEL)**: on the real Franka Hand `gripper_move` is position control: stalled on an
+  object it holds that width with little force (2026-11-10: v163 closed on the fridge handle at 37.8 mm by move and the
+  handle slid out at once). Only `gripper_grasp(force)` squeezes. The sims' hand (agentic-skills-exploration
+  robots/fr3/hand.py) and chefbot-v1's docstring say a stalled move pushes up to 70 N: wrong, and lab skills learn it.
+- **The fridge handle slips out of the printed fingers even at 70 N** (2026-11-10, the lab kitchen's stainless
+  French-door fridge, fr3_fridge1_v163_grasp: grasp at up to 70 N, the handle still slides out of the pads during the
+  pull). The pads' friction on smooth stainless (and/or the pull's direction against the grip) is lower than the sim's
+  TPU (friction 0.95) gives. Opening this fridge needs a different grip (fingers hooked behind the bar, a pull along
+  the pads' normal) or other pads, not more force.
 
 ## The arm and the cameras' poses
 

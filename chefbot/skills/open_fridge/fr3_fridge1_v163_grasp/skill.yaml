@@ -17,6 +17,9 @@ provenance:
   test: not tested
   report: REPORT.md
   port: 'by hand from fr3_fridge1_v163, 2026-11-10: closes by grasp (the real hand)'
+  real_robot: '2026-11-10, the lab kitchen''s French-door fridge: finds the handle
+    and grasps it, but the handle slips out of the printed fingers during the pull
+    even at 70 N; the door doesn''t open (docs/sim-to-real.md)'
 imported_from:
   repo: agentic-skills-exploration
   commit: 8df2f99
