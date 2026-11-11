@@ -59,7 +59,9 @@ class RealHost:
             from chefbot.environments.real.env import RealEnv
 
             # flange_to_control serves pose targets only, which the host never sends (GuardedEnv refuses them)
-            env = RealEnv.from_config(np.eye(4), url=url, flange_in_base=lambda q: mount @ kin.flange_pose(q))
+            held = base in ("hold", False)  # arm only: no base odometry needed (its driver may be down)
+            env = RealEnv.from_config(np.eye(4), url=url, flange_in_base=lambda q: mount @ kin.flange_pose(q),
+                                      require_base=not held)  # fmt: skip
         self.raw_env = env
         if hasattr(env, "max_state_age_s"):  # get_state fails only past STATE_LOST_S: shorter stalls are waited out
             env.max_state_age_s = max(env.max_state_age_s, STATE_LOST_S)

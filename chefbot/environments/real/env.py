@@ -91,9 +91,12 @@ class RealEnv(Env):
         open_timeout_s: float = 10.0,
         trackers: dict | None = None,
         require_arm: bool = True,
+        require_base: bool = True,
     ):
         """`cameras`: name -> {parent: "base" | "flange", T: 4x4 camera (OpenCV axes) in the parent}.
         `require_arm`: get_state refuses without joint readings (False: base-only runs, arm_q then None).
+        `require_base`: get_state refuses without base odometry (False: arm-only runs with the base held or its driver
+        down; the base is then taken to stand still at the odometry origin).
         `flange_in_base(q) -> 4x4` places the flange for wrist cameras. `trackers`: name -> MountTracker (mount_track.py)
         for base cameras whose mount it keeps current from the hand's marker card in their frames."""
         self.flange_to_control = np.asarray(flange_to_control, dtype=float)
@@ -125,6 +128,7 @@ class RealEnv(Env):
         self._closed = threading.Event()
         self.halted: str | None = None  # why the server last held the robot
         self.require_arm = bool(require_arm)
+        self.require_base = bool(require_base)
         self.errors: list[str] = []
         self._gripper_closed: bool | None = None
         self._base_holding = False
@@ -136,7 +140,7 @@ class RealEnv(Env):
 
     @classmethod
     def from_config(cls, flange_to_control: np.ndarray, path: str | Path = CONFIG, url: str | None = None, flange_in_base=None,
-                    require_arm: bool = True) -> "RealEnv":  # fmt: skip
+                    require_arm: bool = True, require_base: bool = True) -> "RealEnv":  # fmt: skip
         c = load_config(path)
         cameras = {name: {"parent": m["parent"], "T": np.asarray(m["T"], dtype=float)} for name, m in (c.get("cameras") or {}).items()}
         trackers = {}
@@ -147,7 +151,7 @@ class RealEnv(Env):
 
                 trackers[name] = MountTracker(m["track"]["T_flange_card"], hand_card_points(), pose=cameras[name]["T"])
         return cls(url or c["url"], flange_to_control, cameras, flange_in_base, c["velocity_horizon_s"], c["heartbeat_s"],
-                   c["max_state_age_s"], trackers=trackers, require_arm=require_arm)  # fmt: skip
+                   c["max_state_age_s"], trackers=trackers, require_arm=require_arm, require_base=require_base)  # fmt: skip
 
     # -- state ------------------------------------------------------------------
 
@@ -188,7 +192,9 @@ class RealEnv(Env):
             raise RuntimeError(f"the robot's state is {age:.2f} s old: lost the onboard server?")
         odom = s.get("odom_pose")
         if odom is None:
-            raise RuntimeError("the robot reports no base odometry: is the base driver up?")
+            if self.require_base:
+                raise RuntimeError("the robot reports no base odometry: is the base driver up?")
+            odom = (0.0, 0.0, 0.0)  # arm only, the base held (or its driver down): it stands still at the odom origin
         if s["arm_q"] is None and self.require_arm:
             raise RuntimeError("the robot reports no joints: is the arm driver up?")
         n = 7 if s["arm_q"] is None else len(s["arm_q"])
