@@ -252,7 +252,7 @@ gripper_key() {  # o open, c close gently (a 10 N grasp), [ / ] 1 cm narrower / 
 	now="$(redis-cli --raw GET "$GRIP_NOW" 2>/dev/null)"
 	now="${now:-0.04}"
 	case "$1" in
-		o) width=0.08 ;;
+		o) width="$(redis-cli --raw GET opensai::FrankaRobot::gripper::max_width 2>/dev/null)"; width="${width:-0.08}" ;;  # the hand's own max (a stock hand: ~0.078)
 		c) redis-cli SET "$GRIP_W" 0.0 >/dev/null; redis-cli SET "$GRIP_V" 0.05 >/dev/null; redis-cli SET "$GRIP_F" 10.0 >/dev/null
 		   redis-cli SET opensai::FrankaRobot::gripper::grasp_success pending >/dev/null; redis-cli SET "$GRIP_MODE" g >/dev/null
 		   echo "=== GRIPPER CLOSING (10 N grasp) ==="; return ;;
