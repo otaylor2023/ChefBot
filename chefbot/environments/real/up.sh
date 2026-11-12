@@ -10,6 +10,10 @@
 #
 # Usage: chefbot/environments/real/up.sh [--no-tunnel] [--no-vision] [--check]   (--check: say what's up, start nothing)
 # From the environment, with these defaults:
+#   ROBOT_WIRED      192.168.6.69: the robot's address on an ethernet cable to this laptop (its enp89s0; this laptop's
+#                    wired port on 192.168.6.x). When it answers, the tunnel and checks go over the cable (wifi's
+#                    round trip spikes to 0.5 s, past the onboard server's 0.3 s watchdog); else over ROBOT_HOST's
+#                    own address. Empty: never.
 #   ROBOT_HOST       tidybot01 (an ssh alias). Its password, if it takes one, comes from the macOS Keychain
 #                    (service = account = ROBOT_HOST; `security add-generic-password -s tidybot01 -a tidybot01 -w`), via
 #                    sshpass, never printed; with ssh keys neither is needed.
@@ -19,6 +23,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 ROBOT_HOST="${ROBOT_HOST:-tidybot01}"
+ROBOT_WIRED="${ROBOT_WIRED-192.168.6.69}"
 VISION_PYTHON="${VISION_PYTHON:-$REPO/../../research/agentic-skills-exploration/env/vision/.venv/bin/python}"
 TUNNEL_PORT="$(sed -nE 's#^url: *ws://[^:]+:([0-9]+).*#\1#p' "$REPO/chefbot/environments/real/config.yaml")"
 VISION_PORT="$(sed -nE 's#^VISION_URL=.*:([0-9]+)/?.*#\1#p' "$REPO/.env" 2>/dev/null)"
@@ -43,7 +48,10 @@ port_open() { nc -z -G 2 127.0.0.1 "$1" >/dev/null 2>&1; }
 server_on_robot() {  # the onboard server listening on the robot (through our own ssh: the tunnel says nothing of it)
 	_ssh -o ConnectTimeout=6 "$ROBOT_HOST" "exec 3<>/dev/tcp/127.0.0.1/$TUNNEL_PORT" >/dev/null 2>&1
 }
-_ssh() {
+_ssh() {  # ROBOT_HOST's user, password and options; its address the cable's when that answers
+	if [[ -n "$ROBOT_WIRED" ]] && nc -z -G 1 "$ROBOT_WIRED" 22 >/dev/null 2>&1; then
+		set -- -o HostName="$ROBOT_WIRED" -o HostKeyAlias="$(ssh -G "$ROBOT_HOST" | awk '/^hostname /{print $2}')" -o ControlPath=none "$@"  # (the same robot: its known key)
+	fi
 	if command -v sshpass >/dev/null && SSHPASS="$(security find-generic-password -s "$ROBOT_HOST" -a "$ROBOT_HOST" -w 2>/dev/null)"; then
 		SSHPASS="$SSHPASS" sshpass -e ssh "$@"
 	else
@@ -100,7 +108,7 @@ if $TUNNEL; then
 		echo "1) tunnel: already up (localhost:$TUNNEL_PORT; not started here, left alone)"
 	else
 		echo "1) tunnel to $ROBOT_HOST: starting..."
-		if start_tunnel; then echo "1) tunnel: up (localhost:$TUNNEL_PORT)"
+		if start_tunnel; then echo "1) tunnel: up (localhost:$TUNNEL_PORT$( [[ -n "$ROBOT_WIRED" ]] && nc -z -G 1 "$ROBOT_WIRED" 22 >/dev/null 2>&1 && echo ", over the cable to $ROBOT_WIRED"))"
 		else echo "1) tunnel: FAILED (is $ROBOT_HOST on? $(tail -1 "$LOGS/tunnel.log" 2>/dev/null))" >&2; exit 1; fi
 	fi
 	server_on_robot && echo "   the onboard server on the robot: up" || echo "   the onboard server on the robot: not up yet (launch.sh)"
