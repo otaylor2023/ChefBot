@@ -34,6 +34,7 @@ GRIPPER_MAX_WIDTH = "opensai::FrankaRobot::gripper::max_width"
 GRIPPER_CURRENT_WIDTH = "opensai::FrankaRobot::gripper::current_width"
 GRIPPER_GRASP_SUCCESS = "opensai::FrankaRobot::gripper::grasp_success"  # "1" / "0" / "pending"
 GRIPPER_READY = "opensai::FrankaRobot::gripper::ready"  # "1" once homed
+GRIPPER_ERROR = "opensai::FrankaRobot::gripper::error"  # ChefBot's driver: "<unix time> <mode> <width> <what>" of the last refused command
 GRIPPER_MOVE, GRIPPER_GRASP = "m", "g"
 GRIPPER_PENDING = "pending"
 

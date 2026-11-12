@@ -4,7 +4,8 @@
 #   0) the Franka arm driver (real-time torque loop: OpenSai's safe_launch_driver.sh, which clears stale commands
 #      and seeds a hold at the arm's joints; asks for sudo once, for the CPU governor)
 #   1) OpenSai with chefbot_fr3.xml, next to this script (arm joint + Cartesian controllers, Redis, web UI)
-#   2) the Franka gripper driver (OpenSai's drivers/FrankaPanda/redis_driver/launch_gripper.sh)
+#   2) the Franka gripper driver: ChefBot's (onboard/drivers/gripper: a refused command doesn't end it, a restart
+#      doesn't home or open the hand; kept running by its launch_gripper.sh), else OpenSai's if ours isn't built
 #   3) the hb1 base driver (ChefBot's copy of ZitiBot's: onboard/drivers/base/driver.py, in the zitibot env)
 #   4) the mocap publisher (mocap.sh, next to this script; skipped with a warning off SRC wifi)
 #   5) python -m chefbot.onboard.server, in the foreground
@@ -52,6 +53,12 @@ for arg in "$@"; do
 done
 
 GRIPPER_DIR="$OPENSAI_DIR/drivers/FrankaPanda/redis_driver"  # the arm driver's too
+CHEFBOT_GRIPPER_DIR="$(cd "$(dirname "$0")/../drivers/gripper" && pwd)"  # ours (its README.md); built with its build.sh
+if [[ -x "$CHEFBOT_GRIPPER_DIR/build/chefbot_gripper_driver" ]]; then
+	GRIPPER_LAUNCH=("$CHEFBOT_GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="ChefBot's"
+else
+	GRIPPER_LAUNCH=("$GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="OpenSai's (ChefBot's isn't built: chefbot/onboard/drivers/gripper/build.sh)"
+fi
 if $OPENSAI; then
 	for f in "$OPENSAI_DIR/bin/OpenSai_main" "$OPENSAI_DIR/scripts/launch.sh"; do
 		[[ -e "$f" ]] || { echo "missing $f (OPENSAI_DIR=$OPENSAI_DIR)" >&2; exit 1; }
@@ -357,13 +364,13 @@ else
 fi
 
 if $GRIPPER; then
-	echo "2) Franka gripper driver: starting..."
+	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting..."
 	redis-cli DEL opensai::FrankaRobot::gripper::ready >/dev/null  # a stale "1" would look ready
-	(cd "$GRIPPER_DIR" && exec bash launch_gripper.sh) >"$LOGS/gripper.log" 2>&1 &
+	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}") >"$LOGS/gripper.log" 2>&1 &
 	PIDS+=($!)
 	NAMES[$!]="the gripper driver"
 	wait_for_key "opensai::FrankaRobot::gripper::ready" "1" 30
-	echo "2) Franka gripper driver: up (homed)"
+	echo "2) Franka gripper driver: up"
 else
 	$NO_ARM || echo "2) gripper driver skipped"
 fi

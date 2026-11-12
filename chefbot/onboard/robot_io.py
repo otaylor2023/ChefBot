@@ -17,7 +17,7 @@ from chefbot.onboard.frames import BaseFrames
 from chefbot.onboard.mocap import Freshness, MocapFreshness
 
 _STATE_KEYS = (
-    K.JOINT_POSITIONS, K.JOINT_VELOCITIES, K.GRIPPER_CURRENT_WIDTH, K.GRIPPER_GRASP_SUCCESS, K.GRIPPER_READY,
+    K.JOINT_POSITIONS, K.JOINT_VELOCITIES, K.GRIPPER_CURRENT_WIDTH, K.GRIPPER_GRASP_SUCCESS, K.GRIPPER_READY, K.GRIPPER_ERROR,
     K.GRIPPER_MAX_WIDTH, K.BASE_POSE, K.BASE_VELOCITY, K.MOCAP_POSITION, K.MOCAP_ORIENTATION, K.MOCAP_VALID,
     K.ACTIVE_CONTROLLER, K.CARTESIAN_CURRENT_POSITION, K.CARTESIAN_CURRENT_ORIENTATION, K.BASE_HEARTBEAT,
     K.GRIPPER_MODE, K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE,
@@ -146,6 +146,7 @@ class RedisRobot:
                                                        v[K.GRIPPER_DESIRED_FORCE])),  # fmt: skip
             "gripper_closed_cmd": bool(self.gripper_closed) if cmd is None else cmd["kind"] == "grasp",
             "grasp_success": _text(v[K.GRIPPER_GRASP_SUCCESS]),
+            "gripper_error": _text(v[K.GRIPPER_ERROR]),  # the hand's last refused command (ChefBot's driver), or None
             "controller": _text(v[K.ACTIVE_CONTROLLER]),
             # The arm controller's own pose of the point it moves (arm base frame), for checking frames.
             "driver_position": cart_position,
