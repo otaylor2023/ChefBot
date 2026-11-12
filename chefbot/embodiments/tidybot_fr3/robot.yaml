@@ -61,7 +61,12 @@ control:
 body:
   plate_height_m: 0.44   # the arm's plate (the arm base frame's z = 0) above the floor, on the real base (Jack,
                          # 2026-11-03; the sim's Menagerie base: 0.335, config/robot_tidybot_fr3.yaml arm_mount)
-  hand_m: 0.148          # the fingertips, out from the flange along its z: the printed fingers (fingers_run2_final), by touch (onboard/calibration/tcp.py, 2026-11-06: the hand pressed square onto the counter, its height there from close depth; three touches 0.1474-0.1482). Stock fingers were 0.13065
+  hand_m: 0.1395         # the fingertips, out from the flange along its z: the STOCK Franka Hand fingers again (2026-11-11), on the
+                         # 27.25 mm camera holder: the stock twin's model (agentic-skills-exploration robots/tidybot_fr3: pads' middle
+                         # 0.1301, the pads 0.1216-0.1386, tips 0.1395; OpenSai's control point 0.13065 is the pads' middle, not the tips).
+                         # From the model, not touched yet (onboard/calibration/tcp.py does it).
+  printed_hand_m: 0.148  # the printed fingers' (fingers_run2_final) ends, by touch (tcp.py, 2026-11-06: three touches 0.1474-0.1482):
+                         # the twin's printed variant (robots/fr3/build.py). Swapping fingers: hand_m is the fingers on the robot.
   link_radius_m: 0.08    # the arm's links about their centerline (the points the checks use)
   spare_m: 0.03          # and this to spare (at least an inch: the loader refuses less): an obstacle keeps out
                          # radius + link_radius_m + spare_m from its axis
