@@ -55,9 +55,9 @@ done
 GRIPPER_DIR="$OPENSAI_DIR/drivers/FrankaPanda/redis_driver"  # the arm driver's too
 CHEFBOT_GRIPPER_DIR="$(cd "$(dirname "$0")/../drivers/gripper" && pwd)"  # ours (its README.md); built with its build.sh
 if [[ -x "$CHEFBOT_GRIPPER_DIR/build/chefbot_gripper_driver" ]]; then
-	GRIPPER_LAUNCH=("$CHEFBOT_GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="ChefBot's"
+	GRIPPER_LAUNCH=("$CHEFBOT_GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="ChefBot's" GRIPPER_OURS=true
 else
-	GRIPPER_LAUNCH=("$GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="OpenSai's (ChefBot's isn't built: chefbot/onboard/drivers/gripper/build.sh)"
+	GRIPPER_LAUNCH=("$GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_OURS=false GRIPPER_WHICH="OpenSai's (ChefBot's isn't built: chefbot/onboard/drivers/gripper/build.sh)"
 fi
 if $OPENSAI; then
 	for f in "$OPENSAI_DIR/bin/OpenSai_main" "$OPENSAI_DIR/scripts/launch.sh"; do
@@ -75,6 +75,10 @@ PIDS=()
 declare -A NAMES  # pid -> which part
 LOGS="$(mktemp -d /tmp/chefbot-bringup.XXXXXX)"
 cleanup() {
+	if ${GRIPPER_OURS:-false} && [[ -n "${GRIPPER_PID:-}" ]] && kill -0 "$GRIPPER_PID" 2>/dev/null; then  # first: the hand released
+		kill -USR1 "$GRIPPER_PID" 2>/dev/null || true  # (ChefBot's launcher: SIGINT to its driver, which stop()s the hand)
+		for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$GRIPPER_PID" 2>/dev/null || break; sleep 0.3; done
+	fi
 	trap - INT TERM EXIT
 	echo "stopping drivers..." >&2
 	if $ARM_DRIVER; then  # first: once its torque loop stops, the arm's brakes hold it
@@ -369,6 +373,7 @@ if $GRIPPER; then
 	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}") >"$LOGS/gripper.log" 2>&1 &
 	PIDS+=($!)
 	NAMES[$!]="the gripper driver"
+	GRIPPER_PID=$!
 	wait_for_key "opensai::FrankaRobot::gripper::ready" "1" 30
 	echo "2) Franka gripper driver: up"
 else

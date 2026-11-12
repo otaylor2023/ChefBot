@@ -72,7 +72,10 @@ struct GripperRedisExchangeData {
 };
 
 volatile std::sig_atomic_t runloop = 0;
-void sighandler(int){runloop = 0;}
+// SIGINT (Ctrl-C, launch.sh stopping everything): end and release the hand (stop()). SIGTERM (a restart, a pkill of
+// this driver alone): end and leave the hand as it is, holding what it holds (ChefBot).
+volatile std::sig_atomic_t release_on_exit = 0;
+void sighandler(int sig){runloop = 0; if (sig == SIGINT) release_on_exit = 1;}
 unsigned long long counter = 0;
 
 std::atomic<int> begin_move_flag(1);
@@ -521,7 +524,12 @@ int main(int argc, char** argv) {
     }
 
     stopRedisThread();
-    gripper.stop();
+    if (release_on_exit) {
+      std::cout << "stopping: releasing the hand" << std::endl;
+      gripper.stop();
+    } else {
+      std::cout << "stopping: the hand left as it is (SIGTERM)" << std::endl;
+    }
 
 
   } catch (const std::exception& ex) {
