@@ -316,6 +316,14 @@ int main(int argc, char** argv) {
         redis_client.getCommandIs(GRIPPER_DESIRED_FORCE_KEY, f);
         if (m == "m" || m == "g" || m == "o") gripper_mode = m;
         if (w >= 0.0 && w <= gripper_max_width) gripper_desired_width = w;
+        // A move the fingers aren't at (it was never finished, or something else
+        // moved them since) isn't the hand's state: its current width is. Keeping
+        // the stale target would make a client's first "open" look already sent.
+        // (A grasp stays a grasp: the fingers stop on what they hold.)
+        if (gripper_mode != "g" && std::abs(gripper_desired_width - gripper_state.width) > 0.002) {
+          gripper_mode = "m";
+          gripper_desired_width = gripper_state.width;
+        }
         if (v > 0.0) gripper_desired_speed = v;
         if (f > 0.0) gripper_desired_force = f;
       } catch (const std::exception& ex) {

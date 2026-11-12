@@ -15,8 +15,9 @@ What's different:
 - **A restart doesn't move the fingers.** OpenSai's driver homes the hand (a full open and close) and then opens it
   every time it starts, which drops whatever the hand holds. This one homes (and opens) only when the hand needs it:
   libfranka reports max width 0 until the hand is homed after a power-up (or `--home`). Otherwise it leaves the
-  fingers where they are and takes the last command in Redis as its current one, without executing it; `grasp_success`
-  comes from the hand's own `is_grasped`.
+  fingers where they are and takes the last command in Redis as its current one, without executing it (a move
+  target the fingers aren't at becomes their current width: the hand's real state); `grasp_success` comes from the
+  hand's own `is_grasped`.
 - **Kept running.** `launch_gripper.sh` starts it again 2 s after it exits (a lost connection to the hand still ends
   it), with no homing, so launch.sh only sees the gripper stop if the launcher itself does.
 
