@@ -255,7 +255,7 @@ def test_going_home_goes_around_the_keep_out_when_the_straight_way_doesnt_clear(
     # the arm turned back toward the pole: its straight way home sweeps through the pole's keep-out (2026-11-13: the
     # pole moved to where the camera sees it; the old start, HAND_DOWN, no longer crosses it)
     fake.q = np.array(HOME)
-    fake.q[0], fake.q[1] = 2.2, 0.3
+    fake.q[0], fake.q[1] = 2.4, -1.0
     said = []
     h = RealHost(robot, robot.speed("fast", use_base=False), tmp_path, confirm=False, env=fake, log=said.append)
     assert not h.env.path_clear(fake.q, np.array(HOME))

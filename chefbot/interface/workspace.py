@@ -53,24 +53,31 @@ class Body:
     plate_clear: float
     cylinders: tuple = ()  # (name, (x, y), radius, top)
     capsules: tuple = ()  # (name, a, b, radius)
+    # (name, (x, y), sx, sy): the quarter of the plane past a corner, at every height: points with sx (x - cx) >= 0 and
+    # sy (y - cy) >= 0 are in it (sx, sy +1 / -1: which side of the corner); e.g. everything behind and left of the pole
+    quadrants: tuple = ()
     link_radius: float = 0.08  # m: the arm's links about their centerline (grow less the spare)
 
     @classmethod
     def from_config(cls, c: dict) -> "Body":
-        cyl, cap = [], []
+        cyl, cap, quad = [], [], []
         for o in c.get("obstacles", []):
-            if "cylinder" in o:
+            if "quadrant" in o:
+                k = o["quadrant"]
+                side = {"below": -1.0, "above": 1.0}
+                quad.append((o["name"], tuple(map(float, k["corner"])), side[k["x"]], side[k["y"]]))
+            elif "cylinder" in o:
                 k = o["cylinder"]
                 cyl.append((o["name"], tuple(map(float, k["xy"])), float(k["radius"]), float(k["top"])))
             elif "capsule" in o:
                 k = o["capsule"]
                 cap.append((o["name"], tuple(map(float, k["a"])), tuple(map(float, k["b"])), float(k["radius"])))
             else:
-                raise ValueError(f"obstacle {o.get('name')!r}: a cylinder or a capsule")
+                raise ValueError(f"obstacle {o.get('name')!r}: a quadrant, a cylinder or a capsule")
         if float(c["spare_m"]) < MIN_SPARE_M:
             raise ValueError(f"body spare_m {c['spare_m']} m: at least {MIN_SPARE_M} m (an inch) past the parts and the links")
         return cls(float(c["hand_m"]), float(c["link_radius_m"]) + float(c["spare_m"]), float(c["plate_height_m"]), tuple(c["plate"]["x"]),
-                   tuple(c["plate"]["y"]), float(c["plate_clear_m"]), tuple(cyl), tuple(cap), float(c["link_radius_m"]))  # fmt: skip
+                   tuple(c["plate"]["y"]), float(c["plate_clear_m"]), tuple(cyl), tuple(cap), quadrants=tuple(quad), link_radius=float(c["link_radius_m"]))  # fmt: skip
 
     def clearance(self, p, margin: float = 0.0):
         """For points (N x 3): how far each is outside the keep-out grown by margin (m; negative: inside), the unit
@@ -88,6 +95,14 @@ class Body:
             d = np.where(over > 0, np.hypot(np.maximum(side, 0.0), over), side)
             n = np.where((over > 0)[:, None] & (side <= 0)[:, None], [0.0, 0.0, 1.0], n_side)
             self._keep(best, normal, which, d, n, name)
+        for name, (cx, cy), sx, sy in self.quadrants:
+            u, v = sx * (p[:, 0] - cx), sy * (p[:, 1] - cy)  # how far into it along each axis (both >= 0: inside)
+            inside = (u >= 0) & (v >= 0)
+            out_x, out_y = np.maximum(-u, 0.0), np.maximum(-v, 0.0)
+            sd = np.where(inside, -np.minimum(u, v), np.hypot(out_x, out_y))  # signed distance to the quarter
+            n_in = np.where((u < v)[:, None], [[-sx, 0.0, 0.0]], [[0.0, -sy, 0.0]])  # out by the nearer edge
+            n_out = np.column_stack([-sx * out_x, -sy * out_y, np.zeros(len(p))]) / np.maximum(sd, 1e-9)[:, None]
+            self._keep(best, normal, which, sd - (self.grow + margin), np.where(inside[:, None], n_in, n_out), name)
         for name, a, b, r in self.capsules:
             a, b = np.asarray(a), np.asarray(b)
             t = np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0.0, 1.0)
