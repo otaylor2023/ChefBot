@@ -90,7 +90,11 @@ class Robot:
         frame: what act_arm rows give), base_pose_odom [x, y, yaw], gripper_command (the last gripper command sent:
         {"kind": "move", "width_m", "speed_mps"} or {"kind": "grasp", "speed_mps", "force_n"}; not on every robot),
         gripper_closed_cmd (that was a grasp), gripper_closure (0 open .. 1 closed, measured), gripper_width_m
-        (measured, between the fingers), arm_q, arm_q_cmd, base_in_contact."""
+        (measured, between the fingers), gripper_status ({"busy": the last gripper command still running, "result":
+        how it ended: "reached" / "stopped_short" for a move, "held" / "empty" for a grasp (held: the fingers stopped
+        more than 3 mm apart; the force stays on either way), "refused" (the hand refused it: nothing changed),
+        "error"}; the same on the robot and in the sims; None where the hardware doesn't say), arm_q, arm_q_cmd,
+        base_in_contact."""
         return _with_root(self._call("proprio")["proprio"])
 
     def observe(self, cameras: tuple[str, ...] | None = None) -> dict:

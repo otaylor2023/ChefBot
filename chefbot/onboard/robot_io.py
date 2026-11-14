@@ -18,6 +18,7 @@ from chefbot.onboard.mocap import Freshness, MocapFreshness
 
 _STATE_KEYS = (
     K.JOINT_POSITIONS, K.JOINT_VELOCITIES, K.GRIPPER_CURRENT_WIDTH, K.GRIPPER_GRASP_SUCCESS, K.GRIPPER_READY, K.GRIPPER_ERROR,
+    K.GRIPPER_BUSY, K.GRIPPER_RESULT,
     K.GRIPPER_MAX_WIDTH, K.BASE_POSE, K.BASE_VELOCITY, K.MOCAP_POSITION, K.MOCAP_ORIENTATION, K.MOCAP_VALID,
     K.ACTIVE_CONTROLLER, K.CARTESIAN_CURRENT_POSITION, K.CARTESIAN_CURRENT_ORIENTATION, K.BASE_HEARTBEAT,
     K.GRIPPER_MODE, K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE,
@@ -57,6 +58,14 @@ def _flag(raw) -> bool:
 
 def _list(values) -> str:
     return json.dumps([float(v) for v in values])
+
+
+def gripper_status(busy, result, error) -> dict | None:
+    """{busy, result, error} from ChefBot's gripper driver's keys (franka_hand_behavior.yaml), None when it doesn't say."""
+    b, r = _text(busy), _text(result)
+    if b is None and r is None:
+        return None
+    return {"busy": b == "1", "result": (r or None), "error": _text(error) if r == "refused" else None}
 
 
 def gripper_command(mode, width, speed, force) -> dict | None:
@@ -147,6 +156,9 @@ class RedisRobot:
             "gripper_closed_cmd": bool(self.gripper_closed) if cmd is None else cmd["kind"] == "grasp",
             "grasp_success": _text(v[K.GRIPPER_GRASP_SUCCESS]),
             "gripper_error": _text(v[K.GRIPPER_ERROR]),  # the hand's last refused command (ChefBot's driver), or None
+            # The command's state and result (embodiments/grippers/franka_hand_behavior.yaml; the sims' hands give the
+            # same): None from a driver that doesn't say (OpenSai's).
+            "gripper_status": gripper_status(v[K.GRIPPER_BUSY], v[K.GRIPPER_RESULT], v[K.GRIPPER_ERROR]),
             "controller": _text(v[K.ACTIVE_CONTROLLER]),
             # The arm controller's own pose of the point it moves (arm base frame), for checking frames.
             "driver_position": cart_position,
@@ -198,10 +210,16 @@ class RedisRobot:
         self._gripper_command(K.GRIPPER_GRASP, 0.0, speed, force)
 
     def _gripper_command(self, mode: str, width: float, speed: float, force: float) -> None:
-        self.r.set(K.GRIPPER_DESIRED_WIDTH, str(min(max(float(width), 0.0), 0.08)))
-        self.r.set(K.GRIPPER_DESIRED_SPEED, str(min(max(float(speed), 0.01), 0.1)))
-        self.r.set(K.GRIPPER_DESIRED_FORCE, str(min(max(float(force), 0.1), 70.0)))
-        self.r.set(K.GRIPPER_MODE, mode)
+        new = {K.GRIPPER_DESIRED_WIDTH: str(min(max(float(width), 0.0), 0.08)), K.GRIPPER_DESIRED_SPEED: str(min(max(float(speed), 0.01), 0.1)),
+               K.GRIPPER_DESIRED_FORCE: str(min(max(float(force), 0.1), 70.0)), K.GRIPPER_MODE: mode}  # fmt: skip
+        old = dict(zip(new, self.r.mget(list(new))))
+        changed = any(_number(old[k]) != _number(v) for k, v in new.items() if k != K.GRIPPER_MODE) or _text(old[K.GRIPPER_MODE]) != mode
+        if changed:  # the driver runs a command when a key changes: busy until it reports the result (an unchanged one
+            # is no command to it, so nothing would clear busy)
+            self.r.set(K.GRIPPER_RESULT, "")
+            self.r.set(K.GRIPPER_BUSY, "1")
+        for k in (K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE, K.GRIPPER_MODE):
+            self.r.set(k, new[k])
 
     def base_target_odom(self, pose_odom, max_vel) -> None:
         """Drive to a pose in the driver's own odometry within `max_vel` (never faster than the driver's own limits).

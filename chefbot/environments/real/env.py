@@ -172,6 +172,12 @@ class RealEnv(Env):
         cmd = self.raw_state().get("gripper_command")
         return dict(cmd) if isinstance(cmd, dict) else None
 
+    def gripper_status(self) -> dict | None:
+        """The gripper's command state and result as ChefBot's driver reports it ({busy, result, error}:
+        embodiments/grippers/franka_hand_behavior.yaml); None from a driver or server that doesn't say."""
+        st = self.raw_state().get("gripper_status")
+        return dict(st) if isinstance(st, dict) else None
+
     def state_age(self) -> float:
         """Seconds since the last state message arrived (a camera frame on the link delays them)."""
         return time.monotonic() - self._state_at

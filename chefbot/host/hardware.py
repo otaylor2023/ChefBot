@@ -34,6 +34,10 @@ Optional:
                                 force_n} or {kind: move, width_m, speed_mps}; on the robot the driver's Redis keys,
                                 whoever wrote them): a run starts from it (CommandGuard.reset_gripper), so nothing is
                                 re-sent between runs. None or absent: unknown (the run's first open/closed is sent).
+    gripper_status() -> dict | None
+                                the gripper command's state and result ({busy, result, error}; result reached |
+                                stopped_short | held | empty | refused, embodiments/grippers/franka_hand_behavior.yaml):
+                                the real driver's keys, the sim's hand the same. None or absent: not reported.
     state_age() -> float        how old the latest state is (a real-time link's; the real host's control thread
                                 waits out a late state and faults past 3 s).
     camera_mounts / get_camera_rgbd(name)

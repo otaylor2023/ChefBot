@@ -1,0 +1,16 @@
+# How the Franka Hand's commands end and what they report: the ONE definition that the real driver
+# (chefbot/onboard/drivers/gripper/gripper.cpp) and every sim's hand (agentic-skills-exploration robots/fr3/hand.py)
+# implement (chefbot/embodiments/grippers/franka_hand.py reads it; chefbot/tests/onboard/test_gripper_behavior.py checks
+# the driver's constants against it). Skills see the result as proprio()["gripper_status"].
+#
+#   move(width, speed)   ends when the fingers reach the width (within reached_tol_m): reached; or stop short of it
+#                        (blocked): stopped_short, holding where they stopped with at most move_hold_n (no squeeze).
+#   grasp(force, speed)  ends when the fingers stop (the hand's firmware: still for about stall_s): held if they ended
+#                        more than held_min_width_m apart, else empty; the force stays on either way.
+#   either               the hand refuses it (libfranka "Command failed!"): refused, nothing changes.
+# One command runs at a time; one sent meanwhile waits, and a newer one replaces a waiting one.
+held_min_width_m: 0.003    # the driver's GRIPPER_GRASP_MIN_WIDTH
+reached_tol_m: 0.0015      # a move ending this close to its width reached it
+stall_s: 0.1               # ESTIMATE (chefbot/onboard/calibration/gripper_behavior.py measures it on the robot)
+move_hold_n: 3.0           # ESTIMATE, the force a move stopped short holds with (the real hand: "little force")
+results: [reached, stopped_short, held, empty, refused]

@@ -42,12 +42,19 @@ std::string GRIPPER_DESIRED_FORCE_KEY;
 std::string GRIPPER_GRASP_SUCCESS_KEY;
 std::string GRIPPER_READY_KEY;
 std::string GRIPPER_ERROR_KEY;  // "<unix time> <mode> <width> <what>" of the last refused command (ChefBot)
+// ChefBot: the command's state and result, as chefbot/embodiments/grippers/franka_hand_behavior.yaml defines them (the
+// sims' hand gives the same): busy "1" while a command runs ("0" when it ended); result reached | stopped_short (a
+// move), held | empty (a grasp), refused. Whoever writes a command sets busy "1" and result "" with it.
+std::string GRIPPER_BUSY_KEY;
+std::string GRIPPER_RESULT_KEY;
 
 // Minimum finger width (m) after a force-close for an object to count as
 // "held". libfranka's grasp() returns true even on an empty full-close given
 // the wide epsilon window below, so we AND it with this width check: an empty
 // close ends near 0 m, while a held object keeps the fingers apart.
-const double GRIPPER_GRASP_MIN_WIDTH = 0.003;
+const double GRIPPER_GRASP_MIN_WIDTH = 0.003;  // franka_hand_behavior.yaml held_min_width_m
+// A move that ends this close to its width reached it (franka_hand_behavior.yaml reached_tol_m).
+const double GRIPPER_REACHED_TOL = 0.0015;
 // Published to GRIPPER_GRASP_SUCCESS_KEY while a grasp is in flight.
 const char* GRIPPER_GRASP_PENDING = "pending";
 // Tolerance (m) on the desired-width-over-max saturation check. std::to_string
@@ -69,6 +76,9 @@ struct GripperRedisExchangeData {
   bool desired_width_write_requested = false;
   std::string error;
   bool error_write_requested = false;
+  std::string busy = "0";
+  std::string result = "";
+  bool status_write_requested = false;
 };
 
 volatile std::sig_atomic_t runloop = 0;
@@ -125,6 +135,8 @@ int main(int argc, char** argv) {
   GRIPPER_GRASP_SUCCESS_KEY  = redis_prefix + config.robot_name + "::gripper::grasp_success";
   GRIPPER_READY_KEY          = redis_prefix + config.robot_name + "::gripper::ready";
   GRIPPER_ERROR_KEY          = redis_prefix + config.robot_name + "::gripper::error";
+  GRIPPER_BUSY_KEY           = redis_prefix + config.robot_name + "::gripper::busy";
+  GRIPPER_RESULT_KEY         = redis_prefix + config.robot_name + "::gripper::result";
   bool force_homing = false;
   for (int i = 2; i < argc; ++i) {
     if (std::string(argv[i]) == "--home") force_homing = true;
@@ -175,6 +187,8 @@ int main(int argc, char** argv) {
     bool desired_width_write_requested = false;
     std::string local_error;
     bool error_write_requested = false;
+    std::string local_busy, local_result;
+    bool status_write_requested = false;
 
     try {
       while(redis_thread_running.load(std::memory_order_relaxed)) {
@@ -192,6 +206,10 @@ int main(int argc, char** argv) {
           error_write_requested = redis_exchange_data.error_write_requested;
           local_error = redis_exchange_data.error;
           redis_exchange_data.error_write_requested = false;
+          status_write_requested = redis_exchange_data.status_write_requested;
+          local_busy = redis_exchange_data.busy;
+          local_result = redis_exchange_data.result;
+          redis_exchange_data.status_write_requested = false;
         }
 
         if(!has_state) {
@@ -210,6 +228,10 @@ int main(int argc, char** argv) {
         }
         if(error_write_requested) {
           redis_client.setCommandIs(GRIPPER_ERROR_KEY, local_error);
+        }
+        if(status_write_requested) {  // the result first: a reader that sees busy "0" sees this command's result
+          redis_client.setCommandIs(GRIPPER_RESULT_KEY, local_result);
+          redis_client.setCommandIs(GRIPPER_BUSY_KEY, local_busy);
         }
 
         redis_client.getCommandIs(GRIPPER_DESIRED_WIDTH_KEY, local_desired_width);
@@ -259,6 +281,13 @@ int main(int argc, char** argv) {
   };
 
   std::thread redis_thread;
+
+  auto setStatus = [&](const std::string& busy, const std::string& result) {
+    std::unique_lock<std::shared_mutex> lock(redis_exchange_mutex);
+    redis_exchange_data.busy = busy;
+    redis_exchange_data.result = result;
+    redis_exchange_data.status_write_requested = true;
+  };
 
   auto stopRedisThread = [&]() {
     redis_thread_running.store(false, std::memory_order_relaxed);
@@ -348,6 +377,9 @@ int main(int argc, char** argv) {
     redis_client.setCommandIs(GRIPPER_DESIRED_SPEED_KEY, std::to_string(gripper_desired_speed));
     redis_client.setCommandIs(GRIPPER_DESIRED_FORCE_KEY, std::to_string(gripper_desired_force));
     redis_client.setCommandIs(GRIPPER_GRASP_SUCCESS_KEY, grasp_success);
+    // nothing running; the last result as the hand stands (homed and opened: reached; holding: held)
+    redis_client.setCommandIs(GRIPPER_RESULT_KEY, homed ? "reached" : (gripper_state.is_grasped ? "held" : ""));
+    redis_client.setCommandIs(GRIPPER_BUSY_KEY, "0");
 
     // Homing + init done and the command keys are at their defaults; from here
     // client commands are honored. Flip the ready flag so waiting clients
@@ -408,6 +440,8 @@ int main(int argc, char** argv) {
       if(flag_command_changed || failed_flag)
       // if(flag_command_changed)
       {
+       std::string result = "";
+       setStatus("1", "");
        try {
         // gripper.stop();
         if(gripper_mode == "m")
@@ -420,6 +454,8 @@ int main(int argc, char** argv) {
           // loop, which released a held object on the lift.
           gripper.move(gripper_desired_width, gripper_desired_speed);
           failed_flag = 0;
+          franka::GripperState after = gripper.readOnce();
+          result = std::abs(after.width - gripper_desired_width) <= GRIPPER_REACHED_TOL ? "reached" : "stopped_short";
         }
         else if(gripper_mode == "g")
         {
@@ -448,6 +484,7 @@ int main(int argc, char** argv) {
             redis_exchange_data.grasp_success = object_held ? "1" : "0";
             redis_exchange_data.has_state = true;
           }
+          result = object_held ? "held" : "empty";
           std::cout << "grasp status: " << grasp_successful
                     << " width: " << post_grasp_state.width
                     << " held: " << object_held << "\n";
@@ -473,7 +510,9 @@ int main(int argc, char** argv) {
           // flag_blocking_call_executed = true;                    
         }
         else if (gripper_mode == "o") {
-          bool move_successful = gripper.move(gripper_state.max_width, gripper_desired_speed);   
+          bool move_successful = gripper.move(gripper_state.max_width, gripper_desired_speed);
+          franka::GripperState after = gripper.readOnce();
+          result = std::abs(after.width - gripper_state.max_width) <= GRIPPER_REACHED_TOL ? "reached" : "stopped_short";
           if (!move_successful) {
             failed_flag = 1;
             gripper_desired_width = gripper_state.width + 0.01;
@@ -498,6 +537,7 @@ int main(int argc, char** argv) {
                             std::chrono::system_clock::now().time_since_epoch()).count()) +
                         " " + gripper_mode + " " + std::to_string(gripper_desired_width) + " " + ex.what();
         std::cout << "COMMAND REFUSED (dropped, driver keeps running): " << e << std::endl;
+        result = "refused";
         try {
           franka::GripperState now = gripper.readOnce();
           std::unique_lock<std::shared_mutex> lock(redis_exchange_mutex);
@@ -511,6 +551,7 @@ int main(int argc, char** argv) {
           redis_exchange_data.error_write_requested = true;
         }
        }
+        setStatus("0", result);
         flag_command_changed = false;
       }
 
