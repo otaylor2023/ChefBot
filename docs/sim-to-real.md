@@ -57,3 +57,33 @@ image; frames as the skills get them, 640 x 480, depth aligned to colour):
   ~1 cm. A sim with exact camera poses never shows this: perturb them by ~1-2 cm and ~2 deg per episode.
 - The FR3 sags a little when floating (joint 2's torque sensor is ~1.4 N m off), and the joint controller settles a few
   tenths of a degree short; neither is in the twin.
+
+## The drivers' emulation (audit 2026-11-13; the robot was off, so OpenSai items are from a local OpenSai copy: suspected)
+
+The sims run the robot layer unchanged and emulate the drivers (chefbot/host/opensai.py, hb1.py; agentic-skills-exploration
+sim/robots/fr3.py). Where the emulation and the real drivers differ, most consequential first:
+
+1. **Time stops in sim between skill calls**; on the robot the control thread keeps stepping toward the latest target
+   while the skill thinks (environments/real/host.py's loop): after a model call the real arm has arrived, the sim's
+   hasn't, and sim_time_s means different things. Fix: charge the skill's think time as idle steps in sim.
+2. **No torque limits or reflexes on the sim arm** (no actuator forcerange): the real FR3 caps joint torque and its
+   collision reflex stops it (the driver then stops publishing). Skills can learn to force through contact in sim.
+3. **Camera frames and their poses**: on the robot a frame is posed with the state when its reply arrives (the wrist
+   camera off by however far the arm moved), opening a camera takes ~1 s, and a frame on the link delays the state
+   (control holds past 0.4 s, the base brakes past 0.3 s). In sim: instant, exact, no effect on control.
+4. **The base's localization**: real odometry drifts and mocap is separate (latency, dropouts, age); the sim's are one
+   pose, never stale; no caster lag or wheel slip.
+5. **OpenSai's inertial feed-forward** (M(q) times the OTG's acceleration) is missing from the sim's joint controller,
+   and a Ruckig failure raises in sim but only warns on the robot (suspected: check against the robot's OpenSai).
+6. **Settling and sag**: the sim's joint friction already settles it 0.2-0.5 deg short (never compared with the robot);
+   joint 2's torque-sensor offset and a load-mass error are unmodelled.
+7. **The link**: the onboard server's 0.3 s watchdog and 50 Hz state aren't in the in-process sims; onboard/sim.py's
+   stand-in base doesn't use hb1.BaseDriver (0.5 s timeout, 0.5 m/s, no acceleration limit).
+8. **Refused commands**: on the robot a server refusal is only logged (RealEnv); in sim nothing is refused.
+9. **Contact the robot can't sense**: the sim's state fills arm_in_contact / base_in_contact from MuJoCo contacts; the
+   robot always reports False.
+10. Smaller: the sim's arm state is exact and instant (real: up to 20 ms old, noisy qd); D455 depth in 1 mm steps; the
+    pole camera's mount re-tracked during a real run, fixed in sim.
+
+The gripper (fixed 2026-11-13): the sim's hand never ended a grasp stopped 1.5-3 mm apart; now both follow
+embodiments/grippers/franka_hand_behavior.yaml and report gripper_status the same way.
