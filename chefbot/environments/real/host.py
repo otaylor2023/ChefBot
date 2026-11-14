@@ -52,7 +52,8 @@ class RealHost:
                  confirm: bool = True, base="hold", url: str | None = None, flange_z_min: float = FLANGE_Z_MIN,
                  log=print, env=None, cameras=None, base_map=None, evidence=None, run: str | None = None):  # fmt: skip
         """env: the robot's Env (default: RealEnv from environments/real/config.yaml; tests give a fake).
-        cameras: the skill's (its manifest's), held open on the robot for the run; None: all of them.
+        cameras: the skill's (its manifest's); the robot holds all its cameras open for the run (an older server: these;
+        None: all of them).
         base: the robot layer's base mode (chefbot/host/layer.py BASE_MODES; True: mocap, False: hold). "mocap": the
         base is guarded by the robot layer's base stops (the embodiment's base_guard): never without live mocap, and
         with base_map (a map folder, maps/README.md), never into it and no faster than it can stop. "odometry": on
@@ -362,8 +363,12 @@ class RealHost:
         for name in self.raw_env.camera_mounts:
             if names is not None and name not in names:
                 continue
-            r = self.raw_env.get_camera_rgbd(name)
-            base = self.raw_env.get_state().base_pose  # the pose RealEnv placed the camera by
+            frame = getattr(self.raw_env, "camera_frame", None)
+            if frame is not None:  # posed on the robot's state at the frame's capture: the base pose then
+                r, base = frame(name)
+            else:
+                r = self.raw_env.get_camera_rgbd(name)
+                base = self.raw_env.get_state().base_pose  # the pose it placed the camera by
             out[name] = {"rgb": r.rgb, "depth": r.depth, "K": np.asarray(r.intrinsics), "D": None, "model": "pinhole",
                          "cam_to_odom": inv @ r.cam_to_world, "cam_to_root": self.layer.cam_to_root(r.cam_to_world, base)}  # fmt: skip
         return out

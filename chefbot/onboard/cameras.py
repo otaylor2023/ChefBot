@@ -1,8 +1,9 @@
 """The RealSense cameras, one aligned RGB-D frame on request.
 
-A camera opens on its first request and closes after `idle_s` without one, so nothing streams
-next to the arm's real-time loop while no one is looking. Images go out as they are; the camera's
-pose is the other side's to work out (from its mount, the base pose and the arm).
+A run's client holds them all open (`hold`: opened once, at its start) until it goes (`close`), so a frame never waits
+on a camera starting up and none closes mid-run; with no run they are closed (free for the robot-side tools), except
+while an evidence episode streams one. A request with no run opens just that camera. Images go out as they are; the
+camera's pose is the other side's to work out (from its mount and the robot's state at the frame's capture).
 """
 
 from __future__ import annotations
@@ -129,16 +130,18 @@ class _Stream:
 class Cameras:
     """The robot's cameras by name, from the onboard config's `cameras:` list. Each has its own lock (a slow camera
     never holds up the other). While streamed (an evidence episode: `stream`), a camera is read by its stream's thread
-    alone and requests are answered from it; it isn't closed when idle or when the client goes."""
+    alone and requests are answered from it; it isn't closed when the client goes. `held`: a run's client holds them
+    open (hold); an episode's stream that ends with none closes its camera."""
 
-    def __init__(self, specs: list[dict], idle_s: float = 10.0, cameras: dict | None = None):
+    def __init__(self, specs: list[dict], idle_s: float | None = None, cameras: dict | None = None):
+        """idle_s: ignored (cameras no longer close when idle; kept for older callers)."""
         self.cameras = cameras if cameras is not None else {
             s["name"]: Camera(s["name"], s["serial"], s.get("width", 640), s.get("height", 480), s.get("fps", 15)) for s in specs}  # fmt: skip
-        self.idle_s = idle_s
         self._locks: dict[str, threading.Lock] = {}
         self._streams: dict[str, _Stream] = {}
         self._streams_lock = threading.Lock()
-        self.kept: set[str] = set()  # open for the client however long idle (a skill's cameras)
+        self.held = False  # a run's client holds every camera open
+        self.open_errors: dict[str, str] = {}  # the last hold's cameras that wouldn't open
 
     def _lock(self, name: str) -> threading.Lock:
         return self._locks.setdefault(name, threading.Lock())
@@ -152,18 +155,24 @@ class Cameras:
         with self._lock(name):
             return self.cameras[name].grab()
 
-    def keep(self, names) -> None:
-        """Hold these open (opening them now) and let the others idle out; [] holds none."""
-        unknown = [n for n in names if n not in self.cameras]
-        if unknown:
-            raise KeyError(f"no camera {unknown} (have: {sorted(self.cameras)})")
-        self.kept = set(names)
-        for name in self.kept:
-            if name in self._streams:
-                continue
+    def hold(self, cancelled=lambda: False) -> None:
+        """A run's client holds every camera open: each opened now (one failing doesn't stop the others; it is
+        retried on its next request), none closed until close(). `cancelled()` true (the client already gone) stops
+        it before the next camera, so none is left open after the client's close."""
+        self.held = True
+        for name, camera in self.cameras.items():
             with self._lock(name):
-                if not self.cameras[name].open:
-                    self.cameras[name].grab()  # starts it (and its auto exposure settles)
+                if cancelled():
+                    self.held = False  # the client's close may have run before this hold began
+                    return
+                if name in self._streams or getattr(camera, "open", False):
+                    continue
+                try:
+                    camera.grab()  # starts it (and its auto exposure settles)
+                    self.open_errors.pop(name, None)
+                except Exception as exc:  # noqa: BLE001
+                    self.open_errors[name] = f"{type(exc).__name__}: {exc}"
+                    print(f"[onboard] camera {name!r} didn't open: {self.open_errors[name]}", flush=True)
 
     # -- streams (evidence episodes) ---------------------------------------------
 
@@ -186,24 +195,27 @@ class Cameras:
             if stream.listeners:
                 return
             del self._streams[name]
-        stream.stop(join=False)
-        self.cameras[name].last_used = time.monotonic()  # idles out from now (or stays kept)
+        if self.held:
+            stream.stop(join=False)  # the run's: stays open
+            return
+
+        def close_after() -> None:  # no run holds it: closed once its stream's thread is done with it
+            stream.stop()
+            with self._lock(name):
+                if not self.held and name not in self._streams:
+                    self.cameras[name].close()
+
+        threading.Thread(target=close_after, name=f"onboard-unstream-{name}", daemon=True).start()
 
     def stream_counts(self) -> dict:
         return {n: {"frames": s.frames, "errors": s.errors, "last_error": s.last_error} for n, s in list(self._streams.items())}
 
     # -- closing -----------------------------------------------------------------
 
-    def close_idle(self) -> None:
-        for name, camera in self.cameras.items():
-            if name in self.kept or name in self._streams:
-                continue
-            with self._lock(name):
-                if camera.open and time.monotonic() - camera.last_used > self.idle_s:
-                    camera.close()
-
     def close(self, streamed: bool = True) -> None:
-        """Close the cameras; streamed=False leaves the streamed ones (an episode still recording) open."""
+        """Close the cameras (the run's hold ends); streamed=False leaves the streamed ones (an episode still
+        recording) open."""
+        self.held = False
         if streamed:
             with self._streams_lock:
                 streams, self._streams = list(self._streams.values()), {}

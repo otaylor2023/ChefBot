@@ -71,6 +71,8 @@ sim/robots/fr3.py). Where the emulation and the real drivers differ, most conseq
 3. **Camera frames and their poses**: on the robot a frame is posed with the state when its reply arrives (the wrist
    camera off by however far the arm moved), opening a camera takes ~1 s, and a frame on the link delays the state
    (control holds past 0.4 s, the base brakes past 0.3 s). In sim: instant, exact, no effect on control.
+   Fixed robot-side 2026-11-13 (not yet run on the robot): each frame carries the state at its capture and is posed
+   by it, a run holds every camera open from its start, and frames come on their own channel (/frames).
 4. **The base's localization**: real odometry drifts and mocap is separate (latency, dropouts, age); the sim's are one
    pose, never stale; no caster lag or wheel slip.
 5. **OpenSai's inertial feed-forward** (M(q) times the OTG's acceleration) is missing from the sim's joint controller,
@@ -79,7 +81,8 @@ sim/robots/fr3.py). Where the emulation and the real drivers differ, most conseq
    joint 2's torque-sensor offset and a load-mass error are unmodelled.
 7. **The link**: the onboard server's 0.3 s watchdog and 50 Hz state aren't in the in-process sims; onboard/sim.py's
    stand-in base doesn't use hb1.BaseDriver (0.5 s timeout, 0.5 m/s, no acceleration limit).
-8. **Refused commands**: on the robot a server refusal is only logged (RealEnv); in sim nothing is refused.
+8. **Refused commands**: on the robot a server refusal was only logged (RealEnv); in sim nothing is refused. Since
+   2026-11-13 a refused motion command raises CommandRefused at RealEnv's next tick, a fault of the robot layer.
 9. **Contact the robot can't sense**: the sim's state fills arm_in_contact / base_in_contact from MuJoCo contacts; the
    robot always reports False.
 10. Smaller: the sim's arm state is exact and instant (real: up to 20 ms old, noisy qd); D455 depth in 1 mm steps; the

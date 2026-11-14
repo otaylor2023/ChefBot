@@ -345,33 +345,33 @@ def test_a_second_client_is_refused(served):
         RealEnv(server.url, np.eye(4))
 
 
-def test_kept_cameras_stay_open_and_the_others_idle_out():
+def test_a_runs_hold_opens_every_camera_and_close_ends_it():
     from chefbot.onboard.cameras import Cameras
 
     class Cam:
-        def __init__(self):
-            self.open, self.last_used, self.opened = False, 0.0, 0
+        def __init__(self, fails=False):
+            self.open, self.opened, self.fails = False, 0, fails
 
         def grab(self):
+            if self.fails:
+                raise RuntimeError("no device")
             self.open, self.opened = True, self.opened + 1
             return {}
 
         def close(self):
             self.open = False
 
-    cams = Cameras([{"name": "wrist", "serial": "1"}, {"name": "pole", "serial": "2"}], idle_s=0.0)
-    cams.cameras = {"wrist": Cam(), "pole": Cam()}
-    cams.keep(["wrist"])
-    assert cams.cameras["wrist"].open and cams.cameras["wrist"].opened == 1  # opened at once
-    cams.cameras["pole"].grab()
-    time.sleep(0.01)
-    cams.close_idle()
-    assert cams.cameras["wrist"].open and not cams.cameras["pole"].open
-    cams.keep([])
-    cams.close_idle()
-    assert not cams.cameras["wrist"].open
+    cams = Cameras([], cameras={"wrist": Cam(), "pole": Cam(), "gone": Cam(fails=True)})
+    cams.hold()
+    assert cams.held and cams.cameras["wrist"].open and cams.cameras["pole"].open  # one failing doesn't stop the others
+    assert "no device" in cams.open_errors["gone"]
+    cams.close()
+    assert not cams.held and not cams.cameras["wrist"].open
+    cams.hold(cancelled=lambda: True)  # the client already gone: nothing opened, nothing held
+    assert not cams.held and not cams.cameras["wrist"].open
     with pytest.raises(KeyError):
-        cams.keep(["nope"])
+        cams.grab("nope")
+
 
 # -- scripts/real_pose ----------------------------------------------------------------
 

@@ -35,4 +35,4 @@ def build_robot(config: dict, redis_client=None) -> RedisRobot:
 
 
 def build_cameras(config: dict) -> Cameras:
-    return Cameras(config.get("cameras") or [], config["server"]["camera_idle_s"])
+    return Cameras(config.get("cameras") or [])  # a run holds them open; server.camera_idle_s is no longer read

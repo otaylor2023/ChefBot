@@ -6,8 +6,8 @@ file with the robot's camera env (pyrealsense2, cv2, redis, numpy); imports noth
         quit
 
 Snapshots only, never a stream to disk: for each grab every camera is opened, warmed up (auto exposure), one frameset
-kept, and closed again, so the onboard server can use the cameras between grabs (it opens them on request and closes
-them after camera_idle_s). Per camera and grab (OUT_DIR/STEM_<camera>_*):
+kept, and closed again, so the onboard server can use the cameras between grabs (a run's client holds them open until
+it disconnects). Per camera and grab (OUT_DIR/STEM_<camera>_*):
     color.png            8-bit BGR, the colour sensor's full resolution
     depth.png            16-bit raw depth units (x depth_scale = m), the depth stream's own resolution and viewpoint
     depth_aligned.png    16-bit, the same depth reprojected into the colour image (pixel for pixel with color.png)
@@ -112,8 +112,8 @@ def _device(serial: str):
 
 
 def grab_camera(name: str, spec: dict, stem: Path, busy_wait_s: float = 20.0) -> dict:
-    """grab_camera_once, retried while the device is busy (the onboard server still holding it open: it closes an
-    idle camera only while a client is connected, camera_idle_s after its last request)."""
+    """grab_camera_once, retried while the device is busy (the onboard server still holding it open: a run's
+    client holds the cameras until it disconnects)."""
     t_end = time.monotonic() + busy_wait_s
     while True:
         res = grab_camera_once(name, spec, stem)

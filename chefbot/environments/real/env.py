@@ -10,7 +10,15 @@ frame: `flange_to_control`), so the server passes them through. get_state's base
 driver's odometry, and mocap is its own reading (EnvState.localization): the robot layer ties the
 two (robot/localization.py), sends base targets in odometry, and refuses to drive without mocap.
 Camera poses come from their mounts here (`cameras`), in odometry like the base, as the server
-sends images only. localization() is the scripts' read-only view of mocap's status.
+sends images only: each frame comes with the robot's state at its capture (the wrist camera posed through the arm's
+joints then, the base's cameras by the odometry then), as a simulator poses a frame on the physics state it rendered;
+a frame from an older server, without it, is posed by the latest state. Frames come on their own connection (the
+server's frames channel), so one never delays the state stream. localization() is the scripts' read-only view of
+mocap's status.
+
+A motion command the server refuses (an error naming the command: the base driver not running, a bad target) is a
+fault: the next wait_for_next_tick raises CommandRefused with the server's message (the robot layer then holds, and
+the run sees it), as a refused command stops a simulated run.
 
 gripper_last_command() is the gripper's last command as the driver's keys hold it (a run starts from it: the robot
 layer's CommandGuard.reset_gripper). episode_begin / episode_end / episode_status: evidence episodes recorded on the
@@ -55,6 +63,19 @@ def planar(x: float, y: float, yaw: float, z: float = 0.0) -> np.ndarray:
 
 class RobotHalted(RuntimeError):
     """The onboard server held the robot (watchdog, or a halt)."""
+
+
+class CommandRefused(RuntimeError):
+    """The onboard server refused a motion command (its message says why)."""
+
+
+def _refused_op(message: dict) -> str | None:
+    """The command an error reply refused, if it names one (`op`; an older server's message starts "op: ...")."""
+    op = message.get("op")
+    if op is None:
+        head = str(message.get("message", "")).split(":", 1)[0].strip()
+        op = head if ":" in str(message.get("message", "")) else None
+    return op if op in P.COMMANDS else None
 
 
 @dataclass(frozen=True)
@@ -121,6 +142,17 @@ class RealEnv(Env):
         self.server_cameras: list[str] = hello.get("cameras", [])
         self.server_limits: dict = hello.get("limits", {})
         self.server_evidence = int(hello.get("evidence") or 0)  # the server's EVIDENCE_VERSION (0: it doesn't record)
+        self._frames = None  # the frames channel (None: an older server's, frames on this connection)
+        self._frames_lock = threading.Lock()
+        if hello.get("frames"):
+            try:
+                frames = connect(url.rstrip("/") + hello["frames"], max_size=None, open_timeout=open_timeout_s).__enter__()
+                if unpack(frames.recv(timeout=open_timeout_s)).get("type") == P.HELLO:
+                    self._frames = frames
+                else:
+                    frames.close()
+            except Exception as exc:  # noqa: BLE001  (frames then come on the client's connection)
+                log.warning("the onboard server's frames channel: %s: %s; frames on the state's connection", type(exc).__name__, exc)
         self._t0 = time.monotonic()
         self._send_lock = threading.Lock()
         self._last_send = time.monotonic()
@@ -132,6 +164,7 @@ class RealEnv(Env):
         self._ids = itertools.count()
         self._closed = threading.Event()
         self.halted: str | None = None  # why the server last held the robot
+        self.refused: str | None = None  # the server's message for a motion command it refused (raised at the next tick)
         self.require_arm = bool(require_arm)
         self.require_base = bool(require_base)
         self.errors: list[str] = []
@@ -324,25 +357,81 @@ class RealEnv(Env):
     # -- cameras ----------------------------------------------------------------
 
     def get_camera_rgbd(self, cam: str, timeout_s: float = 10.0) -> RGBD:
+        return self.camera_frame(cam, timeout_s)[0]
+
+    def camera_frame(self, cam: str, timeout_s: float = 10.0) -> tuple[RGBD, Pose2D]:
+        """A frame, posed by the robot's state at its capture, and the base pose (odometry) it was posed by."""
         if cam not in self.camera_mounts:
             raise KeyError(f"no mount for camera {cam!r} in envs/real config (have: {sorted(self.camera_mounts)})")
-        request_id = next(self._ids)
-        self._send({"op": P.RGBD, "id": request_id, "camera": cam})
-        with self._reply_ready:
-            if not self._reply_ready.wait_for(lambda: request_id in self._replies, timeout_s):
-                raise TimeoutError(f"no frame from camera {cam!r} in {timeout_s} s")
-            reply = self._replies.pop(request_id)
+        reply = self._frame_request(cam, timeout_s)
         if not reply["ok"]:
             raise RuntimeError(f"camera {cam!r}: {reply['error']}")
+        state = self.capture_state(reply)
         if cam in self.trackers:
-            self._track(cam, reply)
-        return RGBD(reply["rgb"], reply["depth"], reply["intrinsics"], self.camera_pose(cam))
+            self._track(cam, reply, state)
+        return RGBD(reply["rgb"], reply["depth"], reply["intrinsics"], self.camera_pose(cam, state)), state.base_pose
 
-    def _track(self, cam: str, reply: dict) -> None:
-        """The camera's mount from its tracker (the hand's card in this frame), when it has one; never fails the frame."""
+    def capture_state(self, reply: dict) -> EnvState:
+        """The robot's state at a frame's capture, as get_state gives it (the latest state for an older server's
+        frame, which doesn't carry one)."""
+        s = reply.get("state")
+        if not isinstance(s, dict):
+            return self.get_state()
+        odom = s.get("odom_pose")
+        if odom is None:
+            if self.require_base:
+                raise RuntimeError("the robot reported no base odometry at the frame's capture: is the base driver up?")
+            odom = (0.0, 0.0, 0.0)
+        q = s.get("arm_q")
+        if q is None and self.require_arm:
+            raise RuntimeError("the robot reported no joints at the frame's capture: is the arm driver up?")
+        n = 7 if q is None else len(q)
+        mocap, mocap_age = s.get("mocap_pose"), s.get("mocap_age_s")
+        return EnvState(
+            base_pose=Pose2D(*(float(v) for v in odom)),
+            base_velocity=np.zeros(3) if s.get("odom_velocity") is None else np.asarray(s["odom_velocity"], dtype=float),
+            localization=LocalizationReading(None if mocap is None else Pose2D(*(float(v) for v in mocap)),
+                                             float(mocap_age) if mocap_age is not None else math.inf),  # fmt: skip
+            base_in_contact=False,
+            time=time.monotonic() - self._t0,
+            arm_q=None if q is None else np.asarray(q, dtype=float),
+            arm_qd=np.zeros(n) if s.get("arm_qd") is None else np.asarray(s["arm_qd"], dtype=float),
+            gripper_width=float(self.raw_state().get("gripper_width") or 0.0),
+            gripper_closed_cmd=bool(self._gripper_closed),
+            arm_in_contact=False,
+        )
+
+    def _frame_request(self, cam: str, timeout_s: float) -> dict:
+        if self._frames is None:  # an older server: on the state's connection
+            request_id = next(self._ids)
+            self._send({"op": P.RGBD, "id": request_id, "camera": cam})
+            with self._reply_ready:
+                if not self._reply_ready.wait_for(lambda: request_id in self._replies, timeout_s):
+                    raise TimeoutError(f"no frame from camera {cam!r} in {timeout_s} s")
+                return self._replies.pop(request_id)
+        with self._frames_lock:  # one request at a time on the frames channel; a late reply to an earlier one skipped
+            request_id = next(self._ids)
+            self._frames.send(pack({"op": P.RGBD, "id": request_id, "camera": cam}))
+            deadline = time.monotonic() + timeout_s
+            while True:
+                left = deadline - time.monotonic()
+                try:
+                    if left <= 0:
+                        raise TimeoutError
+                    message = unpack(self._frames.recv(timeout=left))
+                except TimeoutError:
+                    raise TimeoutError(f"no frame from camera {cam!r} in {timeout_s} s") from None
+                if message.get("id") != request_id:
+                    continue
+                if message.get("type") == P.ERROR:
+                    raise RuntimeError(f"camera {cam!r}: {message.get('message')}")
+                return message
+
+    def _track(self, cam: str, reply: dict, state: EnvState) -> None:
+        """The camera's mount from its tracker (the hand's card in this frame, the arm where it was then), when it has
+        one; never fails the frame."""
         tracker = self.trackers[cam]
         try:
-            state = self.get_state()
             tracker.update(reply["rgb"], reply["intrinsics"], state.arm_q, state.arm_qd, self._flange_in_base)
             if tracker.pose is not None:
                 self.camera_mounts[cam]["T"] = tracker.pose
@@ -352,14 +441,14 @@ class RealEnv(Env):
             log.warning("tracking camera %r: %s: %s", cam, type(exc).__name__, exc)
 
     def keep_cameras_open(self, names) -> None:
-        """The server holds these cameras open (opening them now) until another list or this client goes: frames
-        from them come at once, not after a second's start-up each time one has idled out."""
+        """The run starts holding the robot's cameras open (all of them, until this client goes; an older server: just
+        `names`), so the first frame doesn't wait on a camera starting up."""
         self._send({"op": P.CAMERAS_KEEP, "cameras": list(names)})
 
-    def camera_pose(self, cam: str) -> np.ndarray:
-        """Camera to world (OpenCV axes), from its mount and where the robot is now."""
+    def camera_pose(self, cam: str, state: EnvState | None = None) -> np.ndarray:
+        """Camera to world (OpenCV axes), from its mount and where the robot was in `state` (default: now)."""
         mount = self.camera_mounts[cam]
-        state = self.get_state()
+        state = self.get_state() if state is None else state
         world_base = planar(state.base_pose.x, state.base_pose.y, state.base_pose.yaw)
         if mount["parent"] == "base":
             return world_base @ mount["T"]
@@ -379,10 +468,15 @@ class RealEnv(Env):
         if self.halted:
             reason, self.halted = self.halted, None
             raise RobotHalted(f"the onboard server held the robot: {reason}")
+        if self.refused:
+            reason, self.refused = self.refused, None
+            raise CommandRefused(f"the onboard server refused a command: {reason}")
 
     def close(self) -> None:
         self._closed.set()
         self._conn.close()
+        if self._frames is not None:
+            self._frames.close()
 
     # -- internals --------------------------------------------------------------
 
@@ -417,6 +511,8 @@ class RealEnv(Env):
                 elif kind == P.ERROR:
                     self.errors.append(message.get("message", ""))
                     print(f"[real] onboard error: {message.get('message')}", flush=True)
+                    if _refused_op(message) is not None:
+                        self.refused = message.get("message", "")
         except ConnectionClosed:
             pass
         finally:

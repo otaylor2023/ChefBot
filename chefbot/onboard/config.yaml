@@ -5,7 +5,6 @@ server:
   port: 8765
   state_hz: 50
   watchdog_s: 0.3        # silence from a client that has been commanding: hold the arm, stop the base
-  camera_idle_s: 10      # close a camera after this long without a request
 
 redis:
   host: 127.0.0.1

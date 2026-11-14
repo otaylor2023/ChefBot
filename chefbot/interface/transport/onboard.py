@@ -2,10 +2,15 @@
 onboard server (chefbot/onboard, on the robot): the Env's operations, as msgpack dicts
 (protocol.pack / unpack).
 
-Robot -> client:  "hello" once (cameras, limits), then "state" at a fixed rate; "rgbd" replies;
-                  "halted" when the watchdog or a halt stopped the robot.
+Robot -> client:  "hello" once (cameras, limits, frames: the frames channel's path), then "state" at a fixed rate;
+                  "rgbd" replies; "halted" when the watchdog or a halt stopped the robot; "error" (with `op`: the
+                  command it refused).
 Client -> robot:  commands, fire-and-forget, each holding until the next; "heartbeat" while idle;
-                  "rgbd" requests, answered by id; "cameras_keep", the cameras to hold open for it (a skill's).
+                  "rgbd" requests, answered by id; "cameras_keep" (its list ignored: like a command or a frame request it starts the run, whose cameras are
+                  all open until the client disconnects).
+Frames (FRAMES_PATH): the side channel for "rgbd" requests and replies, so a ~2 MB frame never delays the state stream
+on the client's connection. Each reply carries `state`, the robot's state at the frame's capture (arm_q, odom_pose,
+mocap_pose, ..., t): the client poses the camera by it.
 Evidence episodes (EVIDENCE_VERSION, told in "hello" as `evidence`; docs/evidence.md): "episode_begin" / "episode_end" /
 "episode_status", answered by id with an "episode" reply, "episode_mounts" (fire-and-forget), on the client's connection
 or on the side channel EVIDENCE_PATH (any number of clients, episode ops only: no state, no commands, no watchdog). While
@@ -29,7 +34,9 @@ BASE_TARGET_ODOM = "base_target_odom"  # pose: (x, y, yaw) in the base driver's 
 BASE_HOLD = "base_hold"
 HALT = "halt"
 RGBD = "rgbd"  # id, camera
-CAMERAS_KEEP = "cameras_keep"  # cameras: names opened now and kept open (not closed when idle) until another list or the client goes
+CAMERAS_KEEP = "cameras_keep"  # cameras: (older clients') names to hold open; the run's cameras are all open anyway
+FRAMES_PATH = "/frames"  # the frames channel's websocket path: rgbd requests only (told in "hello" as `frames`)
+CAPTURE_STATE_KEYS = ("arm_q", "arm_qd", "odom_pose", "odom_velocity", "mocap_pose", "mocap_valid", "mocap_fresh", "mocap_age_s")
 
 # Evidence episodes (on the robot computer's disk; onboard/evidence.py). Each answered with an EPISODE reply carrying the
 # request's id: {type: episode, id, ok, error?, episode: the status (id, open, dir, t, frames, drops, ...)}.
