@@ -65,8 +65,7 @@ class RobotHalted(RuntimeError):
     """The onboard server held the robot (watchdog, or a halt)."""
 
 
-class CommandRefused(RuntimeError):
-    """The onboard server refused a motion command (its message says why)."""
+from chefbot.host.hardware import CommandRefused  # noqa: E402  (one class for the robot and the sims: hardware.py)
 
 
 def _refused_op(message: dict) -> str | None:
