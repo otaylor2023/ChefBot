@@ -76,7 +76,7 @@ body:
     y: [-0.241, 0.241]
   obstacles:
     - name: pole
-      cylinder: {xy: [-0.093, 0.165], radius: 0.023, top: 0.60}  # its top below the camera (photo 2026-11-13: about 0.6 m above the plate, the D455 on an arm clamped near its top; was 0.78, the camera's height); radius: the bar's corners (half its diagonal)
+      cylinder: {xy: [-0.154, 0.201], radius: 0.023, top: 0.60}  # where the pole camera sees its top (2026-11-13: the bar's top corners fitted in ep-040's pole frame with the camera's own intrinsics and calibrated pose, 5.6 px rms; was [-0.093, 0.165] by tape, and top 0.78, the camera's height); radius: the bar's corners
       shape: {box: [0.02, 0.04]}  # the bar itself, x by y (m): 20x40 mm 80/20 (two slots across, one on the side), its wide face across the robot; the twin's geometry (the checks use the cylinder)
     - name: pole camera on its clamp
-      capsule: {a: [-0.093, 0.165, 0.65], b: [-0.25, 0.26, 0.70], radius: 0.062}  # a D455: 124 mm wide
+      capsule: {a: [-0.154, 0.201, 0.62], b: [-0.25, 0.26, 0.70], radius: 0.062}  # a D455: 124 mm wide
