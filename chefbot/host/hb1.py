@@ -98,9 +98,11 @@ class SimVehicle:
 
 class BaseDriver:
     def __init__(self, cap_vel, cap_accel, brake_accel=(0.25, 0.25, 0.8), command_timeout_s: float = COMMAND_TIMEOUT_S,
-                 store=None):  # fmt: skip
+                 store=None, quiet: bool = True):  # fmt: skip
         """cap_vel, cap_accel: the driver's --max-vel-xy/--max-vel-yaw and --max-accel-* (launch.sh: the robot's cap,
-        embodiments/<robot>/robot.yaml control.limits)."""
+        embodiments/<robot>/robot.yaml control.limits). quiet: the driver loop's lines ("no fresh command: braking")
+        swallowed (a stepped simulator's; it redirects stdout while the loop runs, so not for a threaded caller)."""
+        self.quiet = bool(quiet)
         self.cap_vel = (float(cap_vel[0]), float(cap_vel[2]))  # robot_io's base_max_vel: (xy, yaw)
         self.vehicle = SimVehicle((cap_vel[0], cap_vel[0], cap_vel[2]), (cap_accel[0], cap_accel[0], cap_accel[2]))
         self.brake_accel, self.timeout = tuple(brake_accel), float(command_timeout_s)
@@ -119,7 +121,7 @@ class BaseDriver:
         self.t = float(t)
         self.vehicle.reset(pose)
         self._written = {}
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()) if self.quiet else contextlib.nullcontext():
             self.loop = DriverLoop(self.vehicle, self.r, self.timeout, clock=lambda: self.t, brake_accel=self.brake_accel)
         self._t_vehicle = self._t_driver = self.t
 
@@ -167,7 +169,7 @@ class BaseDriver:
             cursor = self.t = nxt
             if t_d <= t_v:
                 self._t_driver = t_d
-                with contextlib.redirect_stdout(io.StringIO()):  # its "no fresh command: braking" line
+                with contextlib.redirect_stdout(io.StringIO()) if self.quiet else contextlib.nullcontext():  # its "braking" line
                     self.loop.step()
             else:
                 self._t_vehicle = t_v

@@ -88,5 +88,17 @@ sim/robots/fr3.py). Where the emulation and the real drivers differ, most conseq
 10. Smaller: the sim's arm state is exact and instant (real: up to 20 ms old, noisy qd); D455 depth in 1 mm steps; the
     pole camera's mount re-tracked during a real run, fixed in sim.
 
+Fixed 2026-11-13 on the sim side (items 2, 4, 5, 7, 8, 9): the sim arm's torques go through the Franka driver's
+joint-limit braking, configuration-dependent velocity limits and 0.98 x saturation (chefbot/host/franka.py, from
+FrankaPanda redis_driver/main.cpp; its 100 N m / 100 N collision thresholds never trip, so no external-force reflex),
+and Franka's reflexes (a joint past its limit, the arm touching itself) brake the arm and stop its driver publishing,
+so the robot layer faults with "the arm driver isn't publishing" as on the robot; OpenSai's joint task has the
+M(q) qdd_d feed-forward and a Ruckig error warns and restarts from rest; the FR3 sim's base driver runs on its own
+drifting odometry and mocap is a separate reading (latency, noise, age; dropouts and stalls modelled but off until
+measured) that the robot layer's localizer ties; the state senses no contact; a base target with the base driver down
+is refused as the onboard server does (CommandRefused, then RobotFault); onboard/sim.py runs hb1.BaseDriver and (with
+arm_q) OpenSai's controller and the Franka driver's limits. Still to measure on the robot: mocap's rate, latency,
+dropout and stall rates; whether the self-collision reflex trips before contact (the sim: on contact).
+
 The gripper (fixed 2026-11-13): the sim's hand never ended a grasp stopped 1.5-3 mm apart; now both follow
 embodiments/grippers/franka_hand_behavior.yaml and report gripper_status the same way.

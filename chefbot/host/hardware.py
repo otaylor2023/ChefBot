@@ -24,6 +24,8 @@ Required (Env):
     wait_for_next_tick(dt)      the robot runs dt on: sleep on the wall clock (real), step physics (a stepped sim)
     close()
 
+A command the hardware refuses raises CommandRefused (the robot layer then faults), as the onboard server's refusals do.
+
 Optional:
 
     arm_frozen_s() -> float     how long the arm's joints have not changed (the arm driver gone: a fault past 0.5 s);
@@ -56,3 +58,9 @@ Hand's driver: agentic-skills-exploration robots/fr3/hand.py). docs/robot_layer.
 from __future__ import annotations
 
 from chefbot.interface.env import Env as Hardware  # noqa: F401  (the interface, as a name)
+
+
+class CommandRefused(RuntimeError):
+    """The hardware refused a command: on the robot the onboard server's error reply (robot_io raised: a base target
+    without a live base driver is NotLocalized), "<op>: <exception>: <why>"; a simulator refuses the same commands
+    with the same words. Raised from a command, it halts the robot layer (RobotFault "robot halted: ...")."""

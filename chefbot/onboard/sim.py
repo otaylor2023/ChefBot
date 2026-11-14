@@ -7,10 +7,12 @@ from the robot, so the same code paths run, without the hardware.
 
     python -m chefbot.onboard.sim [--start X Y YAW_DEG]     # as a process: prints its url, Ctrl-C stops it
 
-The simulated base does what driver.py does with commands: it moves toward hb1::desired_pose while hb1::cmd_seq
-keeps changing (0.5 s timeout), brakes on hb1::stop, and publishes odometry and a heartbeat; mocap reports its
-pose in a world frame offset from odometry, with optional noise. It moves at a constant speed with no
-acceleration limits, wheel steering or slip: a check of the software, not of the robot's dynamics.
+The drivers are the shared emulations every simulator runs (chefbot/host/hardware.py): the base is hb1's driver
+(chefbot/host/hb1.py BaseDriver: ChefBot's DriverLoop itself, 0.3 s command timeout, hb1::stop's brake, the robot's
+velocity and acceleration cap) driving an exact odometry, and mocap reports its pose in a world frame offset from
+odometry, with optional noise; with `arm_q`, the arm is OpenSai's joint controller (chefbot/host/opensai.py) and the
+Franka driver's limits (chefbot/host/franka.py) on a rough rigid arm. No wheel steering, slip or odometry drift, and
+the arm's dynamics are not the FR3's: a check of the software, not of the robot's dynamics.
 
 Its cameras (`cameras`, default the robot's two: wrist and pole) give synthetic 640x480 RGB-D frames at 15 fps (a
 moving scene, not a rendering), so the server's frame requests and the evidence recorder (onboard/evidence.py) run as
@@ -54,18 +56,43 @@ class FakeRedis:
         return [v for k, v in self.writes if k == key]
 
 
-class SimBase:
-    """The base driver and mocap together (see the module docstring)."""
+class _Unrecorded:
+    """A FakeRedis as a driver writes it: its own keys set without filling the write record (the server's writes)."""
 
-    def __init__(self, redis, world_from_odom=(2.0, 1.0, 0.5), speed=0.5, yaw_rate=1.0, period_s=0.005,
-                 timeout_s=0.5, noise_m=0.0, seed=0):  # fmt: skip
-        self.redis, self.w = redis, world_from_odom
-        self.speed, self.yaw_rate, self.dt, self.timeout, self.noise = speed, yaw_rate, period_s, timeout_s, noise_m
+    def __init__(self, redis):
+        self.r = redis
+
+    def get(self, key):
+        return self.r.values.get(key)
+
+    def set(self, key, value):
+        self.r.values[key] = str(value)
+
+    def incr(self, key):
+        self.set(key, int(self.r.values.get(key, 0)) + 1)
+
+
+class SimBase:
+    """The base driver and mocap together (see the module docstring): hb1's driver itself (chefbot/host/hb1.py
+    BaseDriver: ChefBot's DriverLoop on a simulated Vehicle, at the robot's cap) on `redis`, in real time, its odometry
+    exact (no drift, no slip), and mocap its pose in a world frame `world_from_odom` from it, with optional noise."""
+
+    def __init__(self, redis, world_from_odom=(2.0, 1.0, 0.5), cap_vel=None, cap_accel=None, period_s=0.004, noise_m=0.0,
+                 seed=0, embodiment: str = "tidybot_fr3"):  # fmt: skip
+        from chefbot.host.hb1 import BaseDriver
+        from chefbot.interface.limits import base_cap
+
+        cap = base_cap(embodiment)  # the robot's hard base cap: launch.sh runs the driver at it
+        self.redis, self.w, self.dt, self.noise = redis, world_from_odom, period_s, noise_m
         self.rng = np.random.default_rng(seed)
-        self.odom = np.zeros(3)
+        self.driver = BaseDriver(cap_vel or cap["vel"], cap_accel or cap["accel"], store=_Unrecorded(redis), quiet=False)  # (its lines
+        # print, as the robot's do: a quiet driver would swallow the server threads' prints while it steps)
+        self.odom, self.dx = np.zeros(3), np.zeros(3)
+        self._t0 = time.monotonic()
+        self.driver.reset(self.odom, 0.0)  # the driver started: it publishes its pose and heartbeat from now
         self.stopped = threading.Event()
         self.mocap_lost = threading.Event()
-        self.publish()
+        self.publish_mocap()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -73,42 +100,106 @@ class SimBase:
     def world_pose(self) -> np.ndarray:
         return compose(self.w, self.odom)
 
-    def publish(self):
+    def publish_mocap(self):
         r = self.redis.values
-        r[K.BASE_POSE] = json.dumps(self.odom.tolist())
-        r[K.BASE_VELOCITY] = "[0.0, 0.0, 0.0]"
-        r[K.BASE_HEARTBEAT] = str(int(r.get(K.BASE_HEARTBEAT, "0")) + 1)
         if not self.mocap_lost.is_set():
             x, y, yaw = self.world_pose
             n = self.rng.normal(0, self.noise, 2) if self.noise else (0.0, 0.0)
-            r[K.MOCAP_POSITION] = json.dumps([x + n[0], y + n[1], 0.44 + 1e-9 * float(r[K.BASE_HEARTBEAT])])  # a new frame
+            r[K.MOCAP_POSITION] = json.dumps([x + n[0], y + n[1], 0.44 + 1e-9 * float(r.get(K.BASE_HEARTBEAT, 0))])  # a new frame
             r[K.MOCAP_ORIENTATION] = json.dumps([0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)])
             r[K.MOCAP_VALID] = "1"
 
     def _run(self):
-        seq, seq_at = self.redis.values.get(K.BASE_CMD_SEQ), None
+        t_prev = 0.0
         while not self.stopped.wait(self.dt):
-            now = time.monotonic()
-            if self.redis.values.get(K.BASE_CMD_SEQ) != seq:
-                seq, seq_at = self.redis.values.get(K.BASE_CMD_SEQ), now
-            fresh = seq_at is not None and now - seq_at <= self.timeout and self.redis.values.get(K.BASE_STOP) != "stop"
-            if self.redis.values.get(K.BASE_STOP) == "stop":
-                self.redis.values[K.BASE_STOP] = "ok"
-                seq_at = None
-            if fresh:
-                goal = np.array(json.loads(self.redis.values[K.BASE_DESIRED_POSE]))
-                step = goal - self.odom
-                step[2] = math.atan2(math.sin(step[2]), math.cos(step[2]))
-                n = np.linalg.norm(step[:2])
-                try:
-                    scale = min(max(float(self.redis.values.get(K.BASE_MAX_VEL_SCALE, "1.0")), 0.1), 1.0)
-                except ValueError:
-                    scale = 1.0
-                if n > scale * self.speed * self.dt:  # as the driver: never faster than scale x its ceiling
-                    step[:2] *= scale * self.speed * self.dt / n
-                step[2] = np.clip(step[2], -self.yaw_rate * self.dt, self.yaw_rate * self.dt)
-                self.odom = self.odom + step
-            self.publish()
+            t = time.monotonic() - self._t0
+            v = self.driver.tick(t, self.odom, self.dx)  # the driver's commanded velocity (odometry frame)
+            self.odom = self.odom + v * (t - t_prev)
+            self.dx, t_prev = v, t
+            self.publish_mocap()
+
+    def stop(self):
+        """The driver stops: no more heartbeat (its last keys stay in Redis, as on the robot)."""
+        self.stopped.set()
+        self._thread.join()
+
+
+class SimArm:
+    """The arm's drivers: OpenSai's joint controller as ChefBot configures it (chefbot/host/opensai.py: its OTG and the
+    joint task's torque, M qdd_d + the impedance) and the Franka driver's joint-limit safety and saturation
+    (chefbot/host/franka.py) on a rough rigid arm (each joint its own inertia `inertia`, gravity compensated, no
+    coupling), in real time at OpenSai's 1 kHz. It publishes the joints (with sensor noise: the real ones change every
+    sample) while the controller takes joint goals from Redis as on the robot (robot_io.arm_joints: the goal, then
+    active_controller_name; a switch restarts the trajectory where the arm is). A joint past its position limit is
+    Franka's reflex: the arm stops and the driver publishes nothing more (`reflex` says why)."""
+
+    INERTIA = (0.8, 0.8, 0.5, 0.4, 0.1, 0.1, 0.08)  # kg m2, about the FR3's at its ready pose: not a model of it
+
+    def __init__(self, redis, q0, dt: float = 0.001, noise_rad: float = 1e-5, inertia=INERTIA, seed: int = 0):
+        from chefbot.host.franka import DriverSafety
+        from chefbot.host.opensai import JointController
+
+        self.redis, self.dt, self.noise = redis, float(dt), float(noise_rad)
+        self.I = np.asarray(inertia, float)
+        self.q, self.qd = np.asarray(q0, float).copy(), np.zeros(7)
+        self.jc = JointController(self.dt)
+        self.jc.reset(self.q)
+        self.safety = DriverSafety()
+        self.rng = np.random.default_rng(seed)
+        self.reflex: str | None = None
+        self._controller = None
+        self._goal_raw = None
+        self.stopped = threading.Event()
+        self._publish()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _publish(self):
+        r = self.redis.values
+        r[K.JOINT_POSITIONS] = json.dumps((self.q + self.rng.normal(0, self.noise, 7)).tolist())
+        r[K.JOINT_VELOCITIES] = json.dumps(self.qd.tolist())
+
+    def _commands(self):
+        r = self.redis.values
+        ctl = r.get(K.ACTIVE_CONTROLLER)
+        if ctl != self._controller:
+            self._controller = ctl
+            self.jc.reset(self.q)  # OpenSai re-initializes a controller's tasks to the arm's state on a switch
+            self._goal_raw = None
+        if ctl == K.JOINT_CONTROLLER and r.get(K.JOINT_GOAL_POSITION) != self._goal_raw:
+            self._goal_raw = r.get(K.JOINT_GOAL_POSITION)
+            try:
+                self.jc.set_goal(np.asarray(json.loads(self._goal_raw), float))
+            except (TypeError, ValueError):
+                pass
+
+    def step(self):
+        """One 1 kHz cycle."""
+        from chefbot.host.franka import reflex
+
+        if self.reflex is not None:
+            return
+        self._commands()
+        self.jc.update()
+        M = np.diag(self.I)
+        tau = self.safety.limit(self.jc.torque(self.q, self.qd, M), self.q, self.qd, M)
+        self.qd = self.qd + tau / self.I * self.dt
+        self.q = self.q + self.qd * self.dt
+        self.reflex = reflex(self.q)
+        if self.reflex is not None:  # the brakes: it stops where it is, and the driver exits (its last keys stay)
+            self.qd[:] = 0.0
+            return
+        self._publish()
+
+    def _run(self):
+        t_next = time.monotonic()
+        while not self.stopped.wait(0.002):
+            n = 0
+            while t_next <= time.monotonic() and n < 50:
+                self.step()
+                t_next += self.dt
+                n += 1
+            t_next = max(t_next, time.monotonic() - self.dt)
 
     def stop(self):
         self.stopped.set()
@@ -162,18 +253,17 @@ def fake_cameras(names=("wrist", "pole"), idle_s: float = 10.0):
 class SimRobot:
     """FakeRedis + SimBase + the real onboard server on a free local port. `start`: the base's world pose."""
 
-    def __init__(self, start=(0.0, 0.0, 0.0), speed=None, yaw_rate=None, noise_m=0.0, seed=0, cameras=("wrist", "pole"),
-                 evidence_dir=None, evidence: dict | None = None):  # fmt: skip
+    def __init__(self, start=(0.0, 0.0, 0.0), noise_m=0.0, seed=0, cameras=("wrist", "pole"), evidence_dir=None,
+                 evidence: dict | None = None, arm_q=None):  # fmt: skip
+        """arm_q: the arm's drivers too (SimArm), the arm starting there; None: no arm driver."""
         import tempfile
         from pathlib import Path
 
         import yaml
 
-        from chefbot.interface.limits import base_cap
         from chefbot.onboard.server import build
 
         real = yaml.safe_load((Path(__file__).resolve().parent / "config.yaml").read_text())
-        cap = base_cap(real.get("embodiment", "tidybot_fr3"))["vel"]  # the robot's hard base cap: the driver runs at it
         config = {
             "server": {"host": "127.0.0.1", "port": 0, "state_hz": 50, "watchdog_s": 0.3, "camera_idle_s": 10},
             "base": {"marker_yaw_offset_deg": 0.0, "marker_xy": [0.0, 0.0], "mocap_stale_s": 0.25},
@@ -181,10 +271,10 @@ class SimRobot:
             "cameras": [],
             "evidence": {"dir": str(evidence_dir or Path(tempfile.gettempdir()) / "chefbot_evidence_sim"), **(evidence or {})},
         }  # fmt: skip
-        speed = float(cap[0]) if speed is None else speed
-        yaw_rate = float(cap[2]) if yaw_rate is None else yaw_rate
         self.redis = FakeRedis({K.MOCAP_VALID: "1"})
-        self.base = SimBase(self.redis, world_from_odom=tuple(start), speed=speed, yaw_rate=yaw_rate, noise_m=noise_m, seed=seed)
+        self.base = SimBase(self.redis, world_from_odom=tuple(start), noise_m=noise_m, seed=seed,
+                            embodiment=real.get("embodiment", "tidybot_fr3"))  # fmt: skip
+        self.arm = None if arm_q is None else SimArm(self.redis, arm_q, seed=seed)
         self.server = build(config, self.redis)
         self.server.cameras = fake_cameras(cameras or ())
         self.server.start()
@@ -192,6 +282,8 @@ class SimRobot:
 
     def close(self):
         self.base.stop()
+        if self.arm is not None:
+            self.arm.stop()
         self.server.shutdown()
 
     def __enter__(self):

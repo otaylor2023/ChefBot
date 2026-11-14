@@ -18,7 +18,9 @@
 		addTimestampToFilename="true" />
 
 	<controller name="joint_controller">
-		<!-- No dynamic decoupling (IMPEDANCE: torque = kp e - kv de, per joint, in N m/rad). OpenSai's decoupling
+		<!-- No dynamic decoupling (IMPEDANCE: torque = M(q) qdd_d + kp e + kv de, the OTG's acceleration
+		     through the true mass matrix plus the impedance per joint in N m/rad: sai-primitives JointTask::computeTorques;
+		     only the impedance part is not decoupled). OpenSai's decoupling
 		     (bounded inertia estimates) drops, through a pseudoinverse with an absolute 0.3 tolerance, any joint
 		     motion whose inertia is over about 3.3 kg m2: on the FR3 the shoulder's (0.87 q2 - 0.49 q4) got no
 		     stiffness at all, the arm stalled there, and the torque came back all at once as the pose changed. -->
