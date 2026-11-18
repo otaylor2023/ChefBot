@@ -776,6 +776,26 @@ def force_pull(robot,p,n,R,side=1):
             'method':'arm pulls the caged handle along the door arc, the base backs up and turns with it'}
 
 
+def base_then_arm(robot,pos,R,base,arm_seconds):
+    """The base to `base` first, the arm carried on it unchanged (its flange fixed in the base frame), and settled; then
+    the arm to (pos, R) with the base held. (2026-11-18: moved together, the arm reached out while the base was still
+    driving to its standoff from the handle.)"""
+    p=robot.proprio();b0=np.array(p['base_pose_odom'],dtype=float);base=np.asarray(base,dtype=float)
+    dist=float(np.linalg.norm(base[:2]-b0[:2]));dyaw=abs(float((base[2]-b0[2]+np.pi)%(2*np.pi)-np.pi))
+    if dist>.005 or dyaw>.01:
+        def se2(b):
+            c,s_=np.cos(b[2]),np.sin(b[2]);T=np.eye(4);T[:2,:2]=[[c,-s_],[s_,c]];T[0,3],T[1,3]=b[0],b[1];return T
+        F_in_base=np.linalg.inv(se2(b0))@np.array(p['flange_pose_odom'])
+        Ft=se2(base)@F_in_base
+        p=move(robot,Ft[:3,3],Ft[:3,:3],base,max(1.5,dist/.08,dyaw/.25))
+        for _ in range(8):  # settled: the base within 1 cm of its target (0.25 s holds, at most 2 s)
+            if np.linalg.norm(np.array(p['base_pose_odom'])[:2]-base[:2])<=.01:break
+            p=move(robot,Ft[:3,3],Ft[:3,:3],base,.25)
+        robot.log('base_first','moved_m',round(dist,3),'turned_deg',round(float(np.rad2deg(dyaw)),1),
+                  'off_m',round(float(np.linalg.norm(np.array(p['base_pose_odom'])[:2]-base[:2])),3))
+    return move(robot,pos,R,base,arm_seconds)
+
+
 def let_go(robot,p,n,R):
     """Open the fingers and back the hand 8 cm straight out from the door."""
     F=np.array(p['flange_pose_odom']);robot.gripper_move(.08,.1)
@@ -935,7 +955,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         CAGED=False;h=h0.copy()  # (re-aimed from DINO's point by this try's own wrist view)
         if attempt:robot.log('regrasp','attempt',attempt+1,'of',GRASP_TRIES,'why',why)
         robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
-        p=move(robot,h-(.129+.12)*n,R,base,6)
+        p=base_then_arm(robot,h-(.129+.12)*n,R,base,6)
         obs=observe(robot,['wrist'])
         for k in range(3):  # a frame from after the hand stopped: else the refinement was skipped (2026-11-18: the hand went
             cam=obs['cameras'].get('wrist')  # to DINO's aim, the seam between the handles)

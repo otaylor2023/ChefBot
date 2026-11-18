@@ -175,8 +175,6 @@ class RealHost:
         hold = None
         for k in range(passes):
             m = self._still_pose(hold)
-            if m is None:
-                raise SafetyStop("go_to_place: no mocap pose")
             err = (math.hypot(goal.x - m.x, goal.y - m.y), math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
             self.log(f"[real] go_to_place pass {k + 1}: {err[0] * 100:.1f} cm, {err[1]:.1f} deg from the goal")
             if err[0] <= tol_m and err[1] <= tol_deg:
@@ -200,7 +198,7 @@ class RealHost:
                 self.step([*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw])
             hold = [*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw]
         m = self._still_pose(hold)
-        err = (float("inf"), float("inf")) if m is None else (math.hypot(goal.x - m.x, goal.y - m.y),
+        err = (math.hypot(goal.x - m.x, goal.y - m.y),
                math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
         if err[0] <= tol_m and err[1] <= tol_deg:
             self.log(f"[real] go_to_place: there, {err[0] * 100:.1f} cm, {err[1]:.1f} deg")
@@ -208,29 +206,36 @@ class RealHost:
         raise SafetyStop(f"go_to_place: not at the place after {passes} passes ({err[0] * 100:.1f} cm, {err[1]:.1f} deg off): "
                          "the skill doesn't start (move the base nearer, or --no-start-at)")
 
-    def _still_pose(self, hold, still_m: float = 0.002, still_deg: float = 0.3, window_s: float = 0.6, timeout_s: float = 8.0):
-        """The base's mocap pose once it has stopped: holding `hold` (the last target row; None: nothing commanded yet),
-        until mocap moves less than still_m / still_deg over window_s (at least 1 s after the motion). None: no mocap."""
+    def _still_pose(self, hold, still_m: float = 0.002, still_deg: float = 0.3, window_s: float = 0.6, timeout_s: float = 10.0,
+                    fresh_s: float = 0.5, still_mps: float = 0.005, still_radps: float = 0.01):
+        """The base's mocap pose once it has stopped, holding `hold` (the last target row; None: nothing commanded yet):
+        for window_s (and at least 1 s after a motion) mocap fresh (newer than fresh_s), moving less than still_m /
+        still_deg, and the wheels' odometry speed under still_mps / still_radps. (A stale mocap pose looks still: the
+        skill started while the base was still driving, 2026-11-18.) SafetyStop if that isn't seen in timeout_s."""
         t0 = time.monotonic()
-        ref, t_ref = None, t0
+        ref, t_ref, why = None, t0, "no reading yet"
         while True:
             if hold is not None:
                 self.step(hold)
             else:
                 time.sleep(1.0 / self.hz)
             s = self.env.get_state()
-            m = s.localization.pose if s.localization is not None else None
-            if m is None:
-                return None
+            loc = s.localization
+            m = loc.pose if loc is not None else None
             now = time.monotonic()
-            if ref is None or math.hypot(m.x - ref.x, m.y - ref.y) > still_m or \
+            v = np.asarray(s.base_velocity, dtype=float)
+            moving = float(np.hypot(v[0], v[1])) > still_mps or abs(float(v[2])) > still_radps
+            if m is None or loc.age_s > fresh_s:
+                ref, t_ref, why = None, now, "mocap stale or lost"
+            elif moving:
+                ref, t_ref, why = m, now, f"the wheels still turning ({np.hypot(v[0], v[1]) * 100:.1f} cm/s)"
+            elif ref is None or math.hypot(m.x - ref.x, m.y - ref.y) > still_m or \
                     math.degrees(abs((m.yaw - ref.yaw + math.pi) % (2 * math.pi) - math.pi)) > still_deg:
-                ref, t_ref = m, now
+                ref, t_ref, why = m, now, "mocap still moving"
             elif now - t_ref >= window_s and now - t0 >= (1.0 if hold is not None else 0.0):
                 return m
             if now - t0 > timeout_s:
-                self.log("[real] go_to_place: the base didn't settle (mocap still moving): measuring anyway")
-                return m
+                raise SafetyStop(f"go_to_place: the base didn't settle in {timeout_s:.0f} s ({why}): the skill doesn't start")
 
     def check_live(self) -> None:
         """SafetyStop if the arm driver isn't publishing (its last joints stay in Redis, frozen: commands go nowhere)."""
