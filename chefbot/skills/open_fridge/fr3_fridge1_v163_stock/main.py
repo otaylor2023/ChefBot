@@ -428,6 +428,18 @@ HAND_DEPTH_M = 0.16   # the wrist camera's points nearer than this are the hand'
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
 
 
+def nearer_roll(robot, R, label):
+    """R, or R turned 180 degrees about the approach (the flange's z): the hand closes across the bar the same either
+    way (the Franka Hand is symmetric), so take the one nearer the hand's current orientation. v163 always took R,
+    which could swing the wrist half a turn for nothing (2026-11-18)."""
+    F = np.array(robot.proprio()['flange_pose_odom'])[:3, :3]
+    flipped = R @ Rotation.from_euler('z', 180, degrees=True).as_matrix()
+    def away(Q): return float(Rotation.from_matrix(F.T @ Q).magnitude())
+    pick = flipped if away(flipped) < away(R) else R
+    robot.log('roll', label, 'kept' if pick is R else 'flipped 180', round(away(R), 3), round(away(flipped), 3))
+    return pick
+
+
 def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float = 4.0, door: str = 'auto'):
     global GRASP_FORCE_N, INSERT_M, ARRIVE_M, DOOR
     GRASP_FORCE_N = float(force_n)
@@ -443,6 +455,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     # Allow the ordinary preparation to recover an unavailable initial camera.
     initial=robot.proprio()
     ready_R=Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
+    ready_R=nearer_roll(robot,ready_R,'ready')
     move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),7)
     obs=observe(robot,['pole'])
     views=[]
@@ -454,6 +467,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     h,n,lateral,side,radius=locate(robot,views)
     # Closing direction is horizontal, across a vertical bar.
     R=Rotation.from_euler('z',np.arctan2(n[1],n[0])).as_matrix() @ Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
+    R=nearer_roll(robot,R,'grasp')  # (every later pose is R turned about the vertical: this choice carries through)
     base=np.array(obs['proprio']['base_pose_odom'])
     base[:2]=(h-.48*n)[:2]
     p=move(robot,h-(.129+.12)*n,R,base,6)
