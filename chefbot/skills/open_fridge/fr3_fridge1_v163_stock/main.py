@@ -236,13 +236,27 @@ def locate(robot, cam):
     # paired bars, its handle is the outer bar farther from the initial base line.
     paired=[c for c in groups if abs(c['h'][0]-h[0])<.08 and .025<abs(c['h'][1]-h[1])<.25
             and abs(c['h'][2]-h[2])<.25 and c['score']>.45*selected['score']]
-    if DOOR in ('left','right'):
-        # The door asked for, from the robot's start (x forward, y to its left): the left door's handle is the
-        # leftmost of the bars beside the strongest one (a French pair's left bar), the right door's the rightmost.
+    strong=[c for c in candidates if c['protrusion']>=HANDLE_PROTRUSION_M]
+    if DOOR in ('left','right') and strong:
+        # The door asked for, from the robot's start (x forward, y to its left). Handles stand out from the doors
+        # (4-6 cm on the lab fridge); the doors' seam and stray edges barely do (2026-11-18: the leftmost of the weak
+        # bars was an edge 8 cm left of the handle). So: only bars standing out HANDLE_PROTRUSION_M or more. A French
+        # pair's two handles sit ~2.5 cm apart and their edges run together (their median is the seam), so take a
+        # point toward the door asked for: the 80th percentile of their side positions for the left door, the 20th for
+        # the right; the wrist camera then centres the hand on that door's bar (refine, on that side only).
+        ys=np.array([c['h'][1] for c in strong])
+        y=float(np.percentile(ys,80 if DOOR=='left' else 20))
+        near=[c for c in strong if abs(c['h'][1]-y)<.012]
+        selected=dict(max(near,key=lambda c:c['score']))
+        hh=np.median(np.array([c['h'] for c in near]),axis=0);hh[1]=y
+        selected['h']=hh.tolist()
+        h=np.array(selected['h'])
+        robot.log('door_asked',DOOR,'standing_out_y',np.round(np.sort(ys),3).tolist(),'chosen_y',round(y,3),'selected',selected)
+    elif DOOR in ('left','right'):
         pool=[selected]+paired
         selected=max(pool,key=lambda c:c['h'][1]) if DOOR=='left' else min(pool,key=lambda c:c['h'][1])
         h=np.array(selected['h'])
-        robot.log('door_asked',DOOR,'bars',len(pool),'selected',selected)
+        robot.log('door_asked',DOOR,'no bar stands out',HANDLE_PROTRUSION_M,'bars',len(pool),'selected',selected)
     elif paired:
         selected=max([selected]+paired,key=lambda c:abs(c['h'][1]))
         h=np.array(selected['h'])
@@ -431,6 +445,7 @@ ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach cou
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
 HAND_DEPTH_M = 0.16   # the wrist camera's points nearer than this are the hand's own fingers (tips ~0.14 m out)
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
+HANDLE_PROTRUSION_M = 0.035  # with door= given, a handle is a bar standing out at least this far from the door
 
 
 def nearer_roll(robot, R, label):
