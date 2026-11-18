@@ -576,6 +576,88 @@ def grasp_outcome(robot,p,target,R,base,n):
     return p
 
 
+def wrench(robot):
+    """(proprio, the external force on the hand in odometry: fx fy fz) from the arm's own estimate, or (p, None)."""
+    p=robot.proprio();w=p.get('ee_wrench_odom')
+    return p,(None if w is None else np.asarray(w[:3],dtype=float))
+
+
+def force_pull(robot,p,n,R):
+    """Open the door by pulling the caged handle and letting the door's force steer the hand (2026-11-18; the real FR3's
+    Franka estimate of the external wrench). A door's handle only moves along its arc: pulled off it, the door pushes the
+    hand sideways (toward its hinge). So each step the hand moves PULL_STEP_M along the pull direction plus, sideways, with
+    the measured force (COMPLY_M_PER_N), and the pull direction follows where the handle really went. No hinge or radius
+    is assumed. The wrist keeps the hand square to the door (facing back along the pull: the door's normal at the handle
+    is its direction of travel), turning at most YAW_STEP_DEG a step; the base follows, BASE_BACK_M back along that normal.
+    Stops at OPEN_DEG of door turn (the turn of the pull direction), PULL_MAX_M of travel, PULL_MAX_S, or stuck."""
+    F=np.array(p['flange_pose_odom']);z0=F[:3,2]/np.linalg.norm(F[:3,2])
+    grip=GRIP_ALONG_M
+    # the force baseline: the estimate reads a few N at rest; hold still and average
+    samples=[]
+    for _ in range(6):
+        p=move(robot,F[:3,3],R,np.array(p['base_pose_odom']),.15,0)
+        _,f=wrench(robot)
+        if f is not None:samples.append(f)
+    base_f=np.mean(samples,axis=0) if samples else np.zeros(3)
+    robot.log('force_pull','baseline_N',np.round(base_f,2).tolist(),'grip_along_m',grip)
+    d=-np.array([n[0],n[1],0.]);d/=np.linalg.norm(d)  # pull straight out of the door to start
+    d0=d.copy();yaw_now=0.
+    pos=F[:3,3]+grip*F[:3,2];start=pos.copy();trail=[pos.copy()]
+    t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time';lead=PULL_STEP_M
+    while True:
+        p,f=wrench(robot)
+        if f is None:why='no force estimate';break
+        f=f-base_f;f[2]=0.  # the door's plane: horizontal forces
+        Fl=np.array(p['flange_pose_odom']);actual=Fl[:3,3]+grip*Fl[:3,2]
+        # f is the force ON the hand (Franka's estimate): the door holding the hand back pushes it along -d
+        resist=float(max(0.,-np.dot(f,d)))  # the door's resistance to the pull (N)
+        side_f=f-np.dot(f,d)*d              # the door's push across the pull direction: the hand goes with it
+        # The lead: how far ahead of the handle the target is. The arm pulls harder the farther ahead it is, so a door
+        # that doesn't move gets a longer lead (up to PULL_LEAD_MAX_M) until it does, never past PULL_MAX_N of
+        # resistance; once the door moves freely the lead shrinks back.
+        moved=float(np.linalg.norm(actual[:2]-trail[-1][:2]))
+        if resist>PULL_MAX_N:lead=max(PULL_STEP_M*.5,lead*.6)
+        elif moved<.004:lead=min(PULL_LEAD_MAX_M,lead+(.006 if resist<PULL_SOFT_N else .003))  # pull harder, slower past soft
+        elif moved>.008:lead=max(PULL_STEP_M,lead*.9)
+        step=0. if resist>1.5*PULL_MAX_N else lead  # far over the limit (the door at its stop, a snag): hold
+        # going with the door's sideways push: gentle and capped, or against a stiff door the correction overshoots and
+        # grows each step (a simulated stiff door at its stop ran away)
+        comply=COMPLY_M_PER_N*side_f
+        if np.linalg.norm(comply)>COMPLY_MAX_M:comply*=COMPLY_MAX_M/np.linalg.norm(comply)
+        target=actual+step*d+comply
+        target[2]=start[2]                 # the handle's height doesn't change
+        if moved>.004:
+            trail.append(actual.copy());travel+=moved;stuck=0
+        else:
+            stuck+=1
+        if len(trail)>=4:  # the pull direction: where the handle really went over the last few steps
+            v=trail[-1]-trail[-4];v[2]=0.
+            if np.linalg.norm(v)>.012:d=.6*d+.4*v/np.linalg.norm(v);d/=np.linalg.norm(d)
+        angle=float(np.rad2deg(np.arccos(np.clip(np.dot(d,d0),-1,1))))
+        # the wrist square to the door: the approach (flange z) along -d, turned about the vertical, rate-limited
+        want=float(np.arctan2(-d[1],-d[0])-np.arctan2(z0[1],z0[0]));want=(want+np.pi)%(2*np.pi)-np.pi
+        yaw_now+=float(np.clip(want-yaw_now,-np.deg2rad(YAW_STEP_DEG),np.deg2rad(YAW_STEP_DEG)))
+        RR=Rotation.from_euler('z',yaw_now).as_matrix()@R
+        zz=RR[:,2]
+        nrm=-d  # the door's inward normal at the handle
+        bp=np.array([*(target-BASE_BACK_M*nrm)[:2],float(np.arctan2(nrm[1],nrm[0]))])
+        b_now=np.array(p['base_pose_odom'])
+        db=bp[:2]-b_now[:2]
+        if np.linalg.norm(db)>.03:bp[:2]=b_now[:2]+.03*db/np.linalg.norm(db)  # the base: at most 3 cm a step
+        dyaw=(bp[2]-b_now[2]+np.pi)%(2*np.pi)-np.pi;bp[2]=b_now[2]+float(np.clip(dyaw,-.06,.06))
+        robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'side_N',round(float(np.linalg.norm(side_f)),1),
+                  'step_m',round(step,4),'travel_m',round(travel,3),'width',round(float(p['gripper_width_m']),4))
+        if angle>=OPEN_DEG:why='open';break
+        if travel>=PULL_MAX_M:why='travel';break
+        if p['sim_time_s']-t0>=PULL_MAX_S:why='time';break
+        if stuck>=8 and (resist>=.85*PULL_MAX_N or lead>=PULL_LEAD_MAX_M):why='stuck: pulled hard and the door did not move';break
+        if stuck>=24:why='stuck: the hand stopped moving';break
+        p=move(robot,target-grip*zz,RR,bp,.25,0)
+    robot.log('force_pull_end',why,'angle',round(angle,1),'travel_m',round(travel,3))
+    return {'ok':why=='open','reason':why,'estimated_angle_deg':round(angle,1),'travel_m':round(travel,3),
+            'method':'force-guided pull of a caged handle'}
+
+
 def recover(robot,h,n,R):
     """Reacquire a slipped bar from a fresh local observation, while retaining the hinge estimate."""
     p=robot.proprio();base=np.array(p['base_pose_odom'])
@@ -638,6 +720,17 @@ CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the ha
 GRIP_ALONG_M = 0.10    # set when caged: the caged bar's centre out from the flange (the pull's grip point)
 BAR_HALF_M = 0.0075    # half the lab fridge handle's thickness (1.5 cm), from its near face to its centre
 MIN_HINGE_M = 0.35     # the pull's hinge radius never below this (each of the lab fridge's French doors is ~0.45 m wide)
+PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
+PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
+COMPLY_M_PER_N = 0.00025 # force_pull: how far the hand moves with the door's sideways push, per N
+COMPLY_MAX_M = 0.015   # force_pull: and at most this much a step
+PULL_SOFT_N = 35.0     # force_pull: above this resistance, smaller steps (the seal, the door's weight)
+PULL_MAX_N = 60.0      # force_pull: above this, no advance this step
+YAW_STEP_DEG = 6.0     # force_pull: the wrist turns at most this much a step
+BASE_BACK_M = 0.50     # force_pull: the base keeps this far back from the handle along the door's normal
+OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
+PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
+PULL_MAX_S = 45.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
@@ -721,6 +814,8 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         move(robot,F[:3,3]-.08*n,R,np.array(p['base_pose_odom']),1.2)
         return {'ok':False,'reason':'the handle was not caged (held on the pads or missed): released and backed off',
                 'width_m':float(p['gripper_width_m'])}
+    if CAGED and p.get('ee_wrench_odom') is not None:
+        return force_pull(robot,p,n,R)
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
     # The grip point: the pads' middle (0.129 m out), or for a caged handle where the wrist camera saw the bar, nearer
     # the flange (2026-11-18: tracking the pads, 4 cm past a caged bar, made each wrist turn swing the hand around the
