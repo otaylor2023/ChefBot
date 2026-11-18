@@ -773,6 +773,12 @@ def force_pull(robot,p,n,R):
             'method':'force-guided pull of a caged handle'}
 
 
+def let_go(robot,p,n,R):
+    """Open the fingers and back the hand 8 cm straight out from the door."""
+    F=np.array(p['flange_pose_odom']);robot.gripper_move(.08,.1)
+    return move(robot,F[:3,3]-.08*n,R,np.array(p['base_pose_odom']),1.2)
+
+
 def recover(robot,h,n,R):
     """Reacquire a slipped bar from a fresh local observation, while retaining the hinge estimate."""
     p=robot.proprio();base=np.array(p['base_pose_odom'])
@@ -852,6 +858,7 @@ OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
 PULL_MAX_S = 45.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
+GRASP_TRIES = 3       # with door= given: grasps tried (each from the pre-grasp, re-aimed) before giving up
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 OPEN_HALF_M = 0.039   # half the open hand's width (0.078 m): the fingers' inner faces from the hand's centre line
@@ -910,41 +917,54 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     R=nearer_roll(robot,R,'grasp')  # (every later pose is R turned about the vertical: this choice carries through)
     base=np.array(obs['proprio']['base_pose_odom'])
     base[:2]=(h-.48*n)[:2]
-    robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
-    p=move(robot,h-(.129+.12)*n,R,base,6)
-    obs=observe(robot,['wrist'])
-    for k in range(3):  # a frame from after the hand stopped: else the refinement was skipped (2026-11-18: the hand went
-        cam=obs['cameras'].get('wrist')  # to DINO's aim, the seam between the handles)
-        if cam is not None and cam['_step']>=p['step']:break
-        robot.log('pregrasp_wrist_stale','retry',k+1)
-        F_=np.array(p['flange_pose_odom']);move(robot,F_[:3,3],R,base,.3);obs=observe(robot,['wrist'])
-    for name,cam in obs['cameras'].items():robot.save_image('pregrasp_'+name,cam['rgb'])
-    robot.log('pregrasp',p)
-    closed_plane=None
-    if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
-        plane=wrist_door_plane(obs['cameras']['wrist'],h,n)
-        if plane is not None and plane[1]['residual']<=.003:
-            closed_plane=plane[0]
-            robot.log('closed_wrist_plane',closed_plane.tolist(),plane[1])
-    if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
-        h=refine(robot,obs['cameras']['wrist'],h,n)
-    p=seat(robot,h,n,lateral,R,base)
-    robot.log('grasp',p)
-    initial_recoveries=0
-    if p['gripper_width_m']<.006 and p['sim_time_s']<60 and not CAGED:
-        initial_recoveries=1
-        robot.log('retry_empty_initial_grasp')
-        recovered=recover(robot,h,n,R)
-        if recovered is not None:p=recovered
-    if p['gripper_width_m']<.006 and not CAGED:return {'ok':False,'reason':'empty grasp after seating retry'}
-    if DOOR in ('left','right') and not CAGED:
-        # a squeeze on the pads can't open the lab fridge: let go and back off rather than pull with it
-        F=np.array(p['flange_pose_odom']);robot.gripper_move(.08,.1)
-        move(robot,F[:3,3]-.08*n,R,np.array(p['base_pose_odom']),1.2)
-        return {'ok':False,'reason':'the handle was not caged (held on the pads or missed): released and backed off',
-                'width_m':float(p['gripper_width_m'])}
-    if CAGED and p.get('ee_wrench_odom') is not None:
-        return force_pull(robot,p,n,R)
+    h0=h.copy()
+    for attempt in range(GRASP_TRIES):
+        # Each try starts from the pre-grasp with the fingers open, a fresh wrist view re-aiming the hand: a missed or
+        # pad-held handle (with door= given), or one that slipped out in the first pull, is grasped again.
+        CAGED=False;h=h0.copy()  # (re-aimed from DINO's point by this try's own wrist view)
+        if attempt:robot.log('regrasp','attempt',attempt+1,'of',GRASP_TRIES,'why',why)
+        robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
+        p=move(robot,h-(.129+.12)*n,R,base,6)
+        obs=observe(robot,['wrist'])
+        for k in range(3):  # a frame from after the hand stopped: else the refinement was skipped (2026-11-18: the hand went
+            cam=obs['cameras'].get('wrist')  # to DINO's aim, the seam between the handles)
+            if cam is not None and cam['_step']>=p['step']:break
+            robot.log('pregrasp_wrist_stale','retry',k+1)
+            F_=np.array(p['flange_pose_odom']);move(robot,F_[:3,3],R,base,.3);obs=observe(robot,['wrist'])
+        for name,cam in obs['cameras'].items():robot.save_image('pregrasp_'+name,cam['rgb'])
+        robot.log('pregrasp',p)
+        closed_plane=None
+        if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
+            plane=wrist_door_plane(obs['cameras']['wrist'],h,n)
+            if plane is not None and plane[1]['residual']<=.003:
+                closed_plane=plane[0]
+                robot.log('closed_wrist_plane',closed_plane.tolist(),plane[1])
+        if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
+            h=refine(robot,obs['cameras']['wrist'],h,n)
+        p=seat(robot,h,n,lateral,R,base)
+        robot.log('grasp',p)
+        initial_recoveries=0
+        if p['gripper_width_m']<.006 and p['sim_time_s']<60 and not CAGED:
+            initial_recoveries=1
+            robot.log('retry_empty_initial_grasp')
+            recovered=recover(robot,h,n,R)
+            if recovered is not None:p=recovered
+        if p['gripper_width_m']<.006 and not CAGED:
+            why='empty grasp after seating retry'
+            if attempt+1<GRASP_TRIES:let_go(robot,p,n,R);continue
+            return {'ok':False,'reason':why,'attempts':attempt+1}
+        if DOOR in ('left','right') and not CAGED:
+            # a squeeze on the pads can't open the lab fridge: let go and back off rather than pull with it
+            why='not caged';let_go(robot,p,n,R)
+            if attempt+1<GRASP_TRIES:continue
+            return {'ok':False,'reason':'the handle was not caged (held on the pads or missed) in '+str(GRASP_TRIES)+' tries: released and backed off',
+                    'width_m':float(p['gripper_width_m']),'attempts':attempt+1}
+        if CAGED and p.get('ee_wrench_odom') is not None:
+            out=force_pull(robot,p,n,R);out['attempts']=attempt+1
+            if out['reason'].startswith('lost the handle') and attempt+1<GRASP_TRIES:
+                why=out['reason'];let_go(robot,robot.proprio(),n,R);continue
+            return out
+        break  # (door=auto, not caged: v163's pull below)
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
     # The grip point: the pads' middle (0.129 m out), or for a caged handle where the wrist camera saw the bar, nearer
     # the flange (2026-11-18: tracking the pads, 4 cm past a caged bar, made each wrist turn swing the hand around the
