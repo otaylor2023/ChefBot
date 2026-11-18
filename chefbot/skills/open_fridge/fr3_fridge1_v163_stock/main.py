@@ -489,6 +489,19 @@ def seat(robot,h,n,lateral,R,base):
         robot.log('seat_candidate',shift,'normal_error',error)
         if error<best[0]:best=(error,candidate.copy())
         if error<.012:break  # (whether the bar blocks this approach: otherwise try beside it)
+        if DOOR in ('left','right'):
+            # Blocked: on the lab fridge that's the handle already in the hand, against its inside (2026-11-18: three
+            # pushes, all ~18 mm short, then a settle that could never arrive). The wrist camera says whether it is:
+            # then close here instead of pushing on.
+            inside,detail=bar_in_hand(robot)
+            robot.log('in_hand_check',shift,inside,detail)
+            if inside:
+                F=np.array(p['flange_pose_odom'])
+                robot.log('in_hand','the bar is inside the open hand: closing here','short_by_m',error)
+                p=move(robot,F[:3,3],R,base,.3)  # hold where it stopped: pushing on only presses the handle
+                robot.gripper_grasp(GRASP_FORCE_N,.1)
+                p=wait_closed(robot,F[:3,3],R,base)
+                return grasp_outcome(robot,p,F[:3,3],R,base,n)
     target=best[1]
     p=move(robot,target,R,base,.7)
     # Settle onto the target before closing (v163 closed at once, up to 12 mm short): hold it until the hand is
@@ -500,6 +513,12 @@ def seat(robot,h,n,lateral,R,base):
         p=move(robot,target,R,base,.5)
     robot.gripper_grasp(GRASP_FORCE_N,.1)
     p=wait_closed(robot,target,R,base)
+    return grasp_outcome(robot,p,target,R,base,n)
+
+
+def grasp_outcome(robot,p,target,R,base,n):
+    """After the fingers settle: held (they stopped on the bar), caged (closed fully with the bar inside the hand: the
+    wrist camera's check), or empty (v163's retry: open, 15 mm deeper, grasp again)."""
     global CAGED
     if DOOR in ('left','right') and p['gripper_width_m']<.006:
         # The lab fridge's handle ends up deeper than the pads: the fingers close fully in front of it and trap it,
