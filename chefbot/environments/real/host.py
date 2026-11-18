@@ -160,13 +160,12 @@ class RealHost:
                     tol_m: float = 0.01, tol_deg: float = 1.0, passes: int = 6) -> Pose2D:
         """Before a skill: the base to a pose in the world (mocap's frame, a map's places), so a skill starts from the
         same place every time. Each pass reads mocap and the base's odometry, turns the goal into odometry, and drives
-        straight there, slowly, the arm carried with the base (its flange fixed on the base). The map's base guard
+        straight there, slowly, base only: the arm's joints held where they are (run_real puts them at ready first). The map's base guard
         holds throughout (a footprint into a fixture stops the robot). Passes until within tol_m / tol_deg of the goal
         by mocap, each pass measured only once the base has stopped (mocap still). Not there after `passes`: SafetyStop,
         so the skill never starts from somewhere else. Returns the base's final pose in the world. No path planning: for
         short moves to a nearby place."""
         from chefbot.robot.localization import compose, inverse
-        from chefbot.embodiments.wholebody import quat_wxyz
 
         if self.layer.base_mode != "mocap":
             raise SafetyStop("go_to_place needs the base in mocap mode (live mocap; a map for its guard)")
@@ -182,21 +181,14 @@ class RealHost:
             p = self.proprio()
             b = Pose2D(*p["base_pose_odom"])
             target = compose(compose(b, inverse(m)), goal)  # the goal, in the frame of base_pose_odom
-            F = np.asarray(p["flange_pose_odom"], dtype=float)
-            cb, sb = math.cos(b.yaw), math.sin(b.yaw)
-            Tb = np.array([[cb, -sb, 0, b.x], [sb, cb, 0, b.y], [0, 0, 1, 0], [0, 0, 0, 1.0]])
-            F_in_base = np.linalg.inv(Tb) @ F
-            grip = 1.0 if p.get("gripper_closed_cmd") else 0.0
             dyaw = (target.yaw - b.yaw + math.pi) % (2 * math.pi) - math.pi
             seconds = max(1.0, math.hypot(target.x - b.x, target.y - b.y) / speed_mps, abs(dyaw) / turn_rps)
             n = max(2, int(seconds * self.hz))
             for i in range(1, n + 1):
                 t = i / n
                 bt = Pose2D(b.x + t * (target.x - b.x), b.y + t * (target.y - b.y), b.yaw + t * dyaw)
-                c, s_ = math.cos(bt.yaw), math.sin(bt.yaw)
-                Ft = np.array([[c, -s_, 0, bt.x], [s_, c, 0, bt.y], [0, 0, 1, 0], [0, 0, 0, 1.0]]) @ F_in_base
-                self.step([*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw])
-            hold = [*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw]
+                self.step([bt.x, bt.y, bt.yaw], mode="base")  # the arm's joints held (at ready): no IK, nothing to chase
+            hold = [bt.x, bt.y, bt.yaw]
         m = self._still_pose(hold)
         err = (math.hypot(goal.x - m.x, goal.y - m.y),
                math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
@@ -216,7 +208,7 @@ class RealHost:
         ref, t_ref, why = None, t0, "no reading yet"
         while True:
             if hold is not None:
-                self.step(hold)
+                self.step(hold, mode="base")
             else:
                 time.sleep(1.0 / self.hz)
             s = self.env.get_state()

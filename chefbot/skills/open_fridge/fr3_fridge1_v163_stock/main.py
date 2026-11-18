@@ -777,20 +777,19 @@ def force_pull(robot,p,n,R,side=1):
 
 
 def base_then_arm(robot,pos,R,base,arm_seconds):
-    """The base to `base` first, the arm carried on it unchanged (its flange fixed in the base frame), and settled; then
-    the arm to (pos, R) with the base held. (2026-11-18: moved together, the arm reached out while the base was still
-    driving to its standoff from the handle.)"""
+    """The base to `base` first, base only (act_base: the arm's joints held as they are, no IK), and settled; then the
+    arm to (pos, R) with the base held. (2026-11-18: moved together, the arm reached out while the base was still
+    driving to its standoff from the handle; carried by IK it held still in the world instead of riding on the base.)"""
     p=robot.proprio();b0=np.array(p['base_pose_odom'],dtype=float);base=np.asarray(base,dtype=float)
-    dist=float(np.linalg.norm(base[:2]-b0[:2]));dyaw=abs(float((base[2]-b0[2]+np.pi)%(2*np.pi)-np.pi))
-    if dist>.005 or dyaw>.01:
-        def se2(b):
-            c,s_=np.cos(b[2]),np.sin(b[2]);T=np.eye(4);T[:2,:2]=[[c,-s_],[s_,c]];T[0,3],T[1,3]=b[0],b[1];return T
-        F_in_base=np.linalg.inv(se2(b0))@np.array(p['flange_pose_odom'])
-        Ft=se2(base)@F_in_base
-        p=move(robot,Ft[:3,3],Ft[:3,:3],base,max(1.5,dist/.08,dyaw/.25))
-        for _ in range(8):  # settled: the base within 1 cm of its target (0.25 s holds, at most 2 s)
+    dist=float(np.linalg.norm(base[:2]-b0[:2]));dyaw=float((base[2]-b0[2]+np.pi)%(2*np.pi)-np.pi)
+    if dist>.005 or abs(dyaw)>.01:
+        sec=max(1.5,dist/.08,abs(dyaw)/.25)
+        rows=[[b0[0]+t*(base[0]-b0[0]),b0[1]+t*(base[1]-b0[1]),b0[2]+t*dyaw] for t in np.linspace(0,1,int(sec*15)+1)[1:]]
+        rows+=[rows[-1]]*8  # settle
+        out=robot.act_base(rows);p=out['proprio']
+        for _ in range(4):  # within 1 cm of the target: else hold it a little longer
             if np.linalg.norm(np.array(p['base_pose_odom'])[:2]-base[:2])<=.01:break
-            p=move(robot,Ft[:3,3],Ft[:3,:3],base,.25)
+            p=robot.act_base([rows[-1]]*4)['proprio']
         robot.log('base_first','moved_m',round(dist,3),'turned_deg',round(float(np.rad2deg(dyaw)),1),
                   'off_m',round(float(np.linalg.norm(np.array(p['base_pose_odom'])[:2]-base[:2])),3))
     return move(robot,pos,R,base,arm_seconds)
