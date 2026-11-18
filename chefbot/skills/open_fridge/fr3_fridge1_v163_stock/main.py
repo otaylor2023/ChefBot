@@ -449,7 +449,8 @@ def bar_in_hand(robot):
     zone=valid&(along>CAGE_NEAR_M)&(along<TIP_M-.005)&(abs(side)<.025)&(abs(vert)>.025)&(abs(vert)<.10)
     beyond=valid&(along>=TIP_M-.005)&(along<TIP_M+.15)&(abs(side)<.025)&(abs(vert)>.025)&(abs(vert)<.10)
     n_in,n_out=int(np.sum(zone)),int(np.sum(beyond))
-    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,
+    deep=float(np.percentile(along[zone],5)) if n_in>=CAGE_MIN_POINTS else None
+    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,'bar_along_m':None if deep is None else round(deep,3),
                                   'nearest_along_m':round(float(np.min(along[zone|beyond])),3) if np.any(zone|beyond) else None}
 
 
@@ -517,24 +518,23 @@ def seat(robot,h,n,lateral,R,base):
 
 
 def cage_outcome(robot,p,n,R,base,tries=2):
-    """With a door asked for the handle must end up caged: behind the closed pads, inside the hand (2026-11-18: a squeeze
-    on the pads doesn't have the force to open the lab fridge). Fingers closed fully with the bar inside: caged. Stopped
-    on the bar (width over 6 mm): the bar is between the pads; open, push CAGE_PUSH_M deeper from where the hand is, close
-    again (at most `tries` times). Closed fully on nothing: empty. Returns p with CAGED set, or p with CAGED False."""
+    """With a door asked for the handle must end up caged: behind the pads, inside the hand (2026-11-18: a squeeze on the
+    pads doesn't have the force to open the lab fridge). After the fingers settle, the wrist camera says where the bar
+    is: nearer than the pads (bar_along_m < CAGED_ALONG_M) is caged, whatever the fingers' width (they stop at ~6 cm on
+    the lab fridge, against its other handle or the door: the width says nothing); at the pads' depth it's between them:
+    open, push CAGE_PUSH_M deeper, close again (at most `tries` times); not in the hand: empty."""
     global CAGED
     for k in range(tries+1):
-        w=float(p['gripper_width_m'])
-        if w<.006:
-            caged,detail=bar_in_hand(robot)
-            robot.log('cage_check',caged,detail)
-            if caged:
-                CAGED=True
-                robot.log('caged','the fingers closed fully with the handle in the hand','width',w)
-            else:
-                robot.log('empty_grasp','closed fully on nothing','width',w)
+        inside,detail=bar_in_hand(robot)
+        robot.log('cage_check',inside,detail,'width',round(float(p['gripper_width_m']),4))
+        if not inside:
+            robot.log('empty_grasp','no bar inside the hand');return p
+        if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
+            CAGED=True
+            robot.log('caged','the bar is behind the pads','bar_along_m',detail.get('bar_along_m'),'width',float(p['gripper_width_m']))
             return p
         if k==tries:break
-        robot.log('on_the_pads','the fingers stopped on the bar: open, push deeper, close again','width',w,'try',k+1)
+        robot.log('on_the_pads','the bar is at the pads: open, push deeper, close again','bar_along_m',detail['bar_along_m'],'try',k+1)
         F=np.array(p['flange_pose_odom'])
         robot.gripper_move(.08,.1)
         p=move(robot,F[:3,3],R,base,.6,0)
@@ -543,7 +543,7 @@ def cage_outcome(robot,p,n,R,base,tries=2):
         p=move(robot,deeper,R,base,.4,0)
         robot.gripper_grasp(GRASP_FORCE_N,.1)
         p=wait_closed(robot,deeper,R,base)
-    robot.log('not_caged','still on the pads after pushing deeper','width',float(p['gripper_width_m']))
+    robot.log('not_caged','still at the pads after pushing deeper','width',float(p['gripper_width_m']))
     return p
 
 
@@ -633,6 +633,7 @@ CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the ro
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
 CAGE_NEAR_M = 0.06    # bar_in_hand: the hand's inside starts this far out from the flange along the approach
 CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the hand is a bar
+CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
