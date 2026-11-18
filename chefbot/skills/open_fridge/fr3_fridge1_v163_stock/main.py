@@ -516,10 +516,43 @@ def seat(robot,h,n,lateral,R,base):
     return grasp_outcome(robot,p,target,R,base,n)
 
 
+def cage_outcome(robot,p,n,R,base,tries=2):
+    """With a door asked for the handle must end up caged: behind the closed pads, inside the hand (2026-11-18: a squeeze
+    on the pads doesn't have the force to open the lab fridge). Fingers closed fully with the bar inside: caged. Stopped
+    on the bar (width over 6 mm): the bar is between the pads; open, push CAGE_PUSH_M deeper from where the hand is, close
+    again (at most `tries` times). Closed fully on nothing: empty. Returns p with CAGED set, or p with CAGED False."""
+    global CAGED
+    for k in range(tries+1):
+        w=float(p['gripper_width_m'])
+        if w<.006:
+            caged,detail=bar_in_hand(robot)
+            robot.log('cage_check',caged,detail)
+            if caged:
+                CAGED=True
+                robot.log('caged','the fingers closed fully with the handle in the hand','width',w)
+            else:
+                robot.log('empty_grasp','closed fully on nothing','width',w)
+            return p
+        if k==tries:break
+        robot.log('on_the_pads','the fingers stopped on the bar: open, push deeper, close again','width',w,'try',k+1)
+        F=np.array(p['flange_pose_odom'])
+        robot.gripper_move(.08,.1)
+        p=move(robot,F[:3,3],R,base,.6,0)
+        deeper=F[:3,3]+CAGE_PUSH_M*n
+        p=move(robot,deeper,R,base,1.2,0)
+        p=move(robot,deeper,R,base,.4,0)
+        robot.gripper_grasp(GRASP_FORCE_N,.1)
+        p=wait_closed(robot,deeper,R,base)
+    robot.log('not_caged','still on the pads after pushing deeper','width',float(p['gripper_width_m']))
+    return p
+
+
 def grasp_outcome(robot,p,target,R,base,n):
     """After the fingers settle: held (they stopped on the bar), caged (closed fully with the bar inside the hand: the
     wrist camera's check), or empty (v163's retry: open, 15 mm deeper, grasp again)."""
     global CAGED
+    if DOOR in ('left','right'):
+        return cage_outcome(robot,p,n,R,base)
     if DOOR in ('left','right') and p['gripper_width_m']<.006:
         # The lab fridge's handle ends up deeper than the pads: the fingers close fully in front of it and trap it,
         # which holds for the pull (the pads couldn't pull it by squeezing anyway). v163 took the closed width for an
@@ -558,7 +591,7 @@ def recover(robot,h,n,R):
     lat=np.array([-n[1],n[0],0.])
     p=seat(robot,h,n,lat,R,base)
     robot.log('recovery_grasp',p)
-    return p if p['gripper_width_m']>.008 else None
+    return p if (CAGED or p['gripper_width_m']>.008) else None  # (a caged handle's width is ~0)
 
 
 def wrist_door_plane(cam,h,hint,hinge_side=None):
@@ -600,6 +633,7 @@ CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the ro
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
 CAGE_NEAR_M = 0.06    # bar_in_hand: the hand's inside starts this far out from the flange along the approach
 CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the hand is a bar
+CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
@@ -675,6 +709,12 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         recovered=recover(robot,h,n,R)
         if recovered is not None:p=recovered
     if p['gripper_width_m']<.006 and not CAGED:return {'ok':False,'reason':'empty grasp after seating retry'}
+    if DOOR in ('left','right') and not CAGED:
+        # a squeeze on the pads can't open the lab fridge: let go and back off rather than pull with it
+        F=np.array(p['flange_pose_odom']);robot.gripper_move(.08,.1)
+        move(robot,F[:3,3]-.08*n,R,np.array(p['base_pose_odom']),1.2)
+        return {'ok':False,'reason':'the handle was not caged (held on the pads or missed): released and backed off',
+                'width_m':float(p['gripper_width_m'])}
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
     F=np.array(p['flange_pose_odom'])
     start=F[:3,3]+.129*F[:3,2]
