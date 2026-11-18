@@ -531,7 +531,9 @@ def cage_outcome(robot,p,n,R,base,tries=2):
             robot.log('empty_grasp','no bar inside the hand');return p
         if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
             CAGED=True
-            robot.log('caged','the bar is behind the pads','bar_along_m',detail.get('bar_along_m'),'width',float(p['gripper_width_m']))
+            global GRIP_ALONG_M
+            if detail.get('bar_along_m') is not None:GRIP_ALONG_M=float(detail['bar_along_m'])+BAR_HALF_M  # its centre
+            robot.log('caged','the bar is behind the pads','bar_along_m',detail.get('bar_along_m'),'width',float(p['gripper_width_m']),'grip_along_m',GRIP_ALONG_M)
             return p
         if k==tries:break
         robot.log('on_the_pads','the bar is at the pads: open, push deeper, close again','bar_along_m',detail['bar_along_m'],'try',k+1)
@@ -633,6 +635,9 @@ CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the ro
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
 CAGE_NEAR_M = 0.06    # bar_in_hand: the hand's inside starts this far out from the flange along the approach
 CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the hand is a bar
+GRIP_ALONG_M = 0.10    # set when caged: the caged bar's centre out from the flange (the pull's grip point)
+BAR_HALF_M = 0.0075    # half the lab fridge handle's thickness (1.5 cm), from its near face to its centre
+MIN_HINGE_M = 0.35     # the pull's hinge radius never below this (each of the lab fridge's French doors is ~0.45 m wide)
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
@@ -717,8 +722,13 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         return {'ok':False,'reason':'the handle was not caged (held on the pads or missed): released and backed off',
                 'width_m':float(p['gripper_width_m'])}
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
+    # The grip point: the pads' middle (0.129 m out), or for a caged handle where the wrist camera saw the bar, nearer
+    # the flange (2026-11-18: tracking the pads, 4 cm past a caged bar, made each wrist turn swing the hand around the
+    # handle; the circle fit read the swing as a shrinking hinge radius, 0.5 -> 0.28 m, and the arcs tightened).
+    grip=GRIP_ALONG_M if CAGED else .129
+    robot.log('pull_grip_point',grip,'caged',CAGED)
     F=np.array(p['flange_pose_odom'])
-    start=F[:3,3]+.129*F[:3,2]
+    start=F[:3,3]+grip*F[:3,2]
     points=[]
     radius0=radius
     held_width=float(p['gripper_width_m'])
@@ -738,7 +748,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     for k in range(90):
         if p['sim_time_s']>=84:break
         F=np.array(p['flange_pose_odom'])
-        actual=F[:3,3]+.129*F[:3,2]
+        actual=F[:3,3]+grip*F[:3,2]
         if p['gripper_width_m']>.008:last_good=actual.copy()
         motion=float(np.linalg.norm(actual[:2]-previous[:2]))
         previous=actual.copy()
@@ -768,6 +778,8 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
             if .18<np.linalg.norm(fitted)<1.1 and np.dot(fitted,side*lateral[:2])>.15:
                 offset[:2]=.85*offset[:2]+.15*fitted
                 radius=np.linalg.norm(offset[:2])
+                if radius<MIN_HINGE_M:  # a door's hinge can't come nearer than its width allows: the fit is the hand slipping
+                    offset[:2]*=MIN_HINGE_M/radius;radius=MIN_HINGE_M
         pivot=start+offset
         rv=actual-pivot
         r0=start-pivot
@@ -810,7 +822,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
                 newp=recover(robot,last_good,nr,Rr)
                 if newp is not None:
                     p=newp;points=[start.copy()];stalled=0;lead=.035;held_width=float(p['gripper_width_m'])
-                    F=np.array(p['flange_pose_odom']);previous=F[:3,3]+.129*F[:3,2]
+                    F=np.array(p['flange_pose_odom']);previous=F[:3,3]+grip*F[:3,2]
                     last_good=previous.copy()
                     continue
             break
@@ -837,7 +849,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         bp=np.array([*(hp-.48*n-side*.10*np.clip((theta+da)/(np.pi/2),0,1)*lateral)[:2],-side*.5*(theta+da)])
         if side>0:
             bp=np.array([*(hp-.48*nn)[:2],np.arctan2(nn[1],nn[0])])
-        p=move(robot,hp-.129*tool_nn,RR,bp,.45,0)
+        p=move(robot,hp-grip*tool_nn,RR,bp,.45,0)
         robot.log('adaptive_pull',k,'angle',angle,'radius',radius,'width',p['gripper_width_m'])
     robot.log('pull_final_state',p)
     return {'ok':bool(visual_open or angle>=85),'estimated_angle_deg':round(angle,1),'visual_angle_deg':visual_angle,'recoveries':attempts,
