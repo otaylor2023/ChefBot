@@ -691,7 +691,7 @@ def force_pull(robot,p,n,R,side=1):
     nn=np.array([n[0],n[1],0.]);nn/=np.linalg.norm(nn);lat=np.array([-nn[1],nn[0],0.])
     side=1 if side>=0 else -1
     start=F[:3,3]+grip*F[:3,2];P0=start.copy();P0[2]=0.
-    H=P0+side*HINGE_R_M*lat+HINGE_DEPTH_M*nn;H0=H.copy()
+    H=P0+side*HINGE_R_M*lat+HINGE_DEPTH_M*nn;H0=H.copy();r_model=float(np.hypot(HINGE_R_M,HINGE_DEPTH_M))
     base0=np.array(p['base_pose_odom'],dtype=float)
     F_in_base=np.linalg.inv(se2(base0))@np.array(p['flange_pose_odom'])  # the hand's posture on the base at the start
     g0=F_in_base[:3,3]+grip*F_in_base[:3,2]                              # the grip point in the base frame
@@ -717,20 +717,25 @@ def force_pull(robot,p,n,R,side=1):
         else:stuck+=1
         if resist>PULL_MAX_N:lead=max(PULL_STEP_M*.5,lead*.6)
         elif moved<.004:lead=min(PULL_LEAD_MAX_M,lead+(.006 if resist<PULL_SOFT_N else .003))
-        elif moved>.008:lead=max(PULL_STEP_M,min(lead*.6,2.5*PULL_STEP_M))
+        elif moved>.008 and resist>PULL_MIN_N:lead=max(PULL_STEP_M,min(lead*.6,2.5*PULL_STEP_M))
+        if moved>.004:lead=min(lead,PULL_MOVING_MAX_M)  # moving: no faster than the base can follow
         step=0. if resist>PULL_HOLD_N else lead
         # the hinge from the handle's real path, once it has curved enough to say (a circle through the trail)
         if travel>=FIT_AFTER_M and len(trail)>=6 and steps%4==0:
             Q=np.array(trail)[:,:2];M=np.c_[2*Q,np.ones(len(Q))];b=(Q**2).sum(1)
             try:
                 c=np.linalg.lstsq(M,b,rcond=None)[0];cr=float(np.sqrt(c[2]+c[0]**2+c[1]**2))
-                if .3<=cr<=.6 and np.linalg.norm(c[:2]-H0[:2])<=.15:
-                    H[:2]=.5*H[:2]+.5*c[:2];robot.log('hinge_fit','radius',round(cr,3),'hinge',np.round(H[:2],3).tolist())
+                ok=.2<=cr<=.7 and np.linalg.norm(c[:2]-H0[:2])<=.30
+                if ok:H[:2]=.5*H[:2]+.5*c[:2];r_model=.5*r_model+.5*cr
+                robot.log('hinge_fit','radius',round(cr,3),'centre',np.round(c[:2],3).tolist(),'used',ok,'hinge',np.round(H[:2],3).tolist())
             except (np.linalg.LinAlgError,ValueError):pass
         # the target: ahead along the arc by the lead, kept on the circle, moved along the radius with the door's push
         a_step=step/max(rr,.2)
-        comply=float(np.clip(RADIAL_M_PER_N*f_r,-RADIAL_MAX_M,RADIAL_MAX_M))
-        T=H+rot(A-H,-side*a_step)/rr*(rr+comply);T[2]=start[2]
+        # on the model's circle (r_model), not the handle's current radius: following that, a few N of the estimate's
+        # bias walked the target 19 cm in toward the hinge over a pull (run 1118-154537: r 0.42 -> 0.24)
+        f_eff=float(np.sign(f_r)*max(0.,abs(f_r)-RADIAL_DEADBAND_N))
+        comply=float(np.clip(RADIAL_M_PER_N*f_eff,-RADIAL_MAX_M,RADIAL_MAX_M))
+        T=H+rot(A-H,-side*a_step)/rr*(r_model+comply);T[2]=start[2]
         angle=max(angle,min(angle_of(A),float(np.rad2deg(travel/MIN_HINGE_M))))
         # who moves: the base turned with the door and placed so the arm, pulled in by its share, puts the grip on T
         # (the door's face turns -side*angle: a left-hinged door's face turns clockwise, toward the hinge side, and the
@@ -841,16 +846,19 @@ BAR_HALF_M = 0.0075    # half the lab fridge handle's thickness (1.5 cm), from i
 MIN_HINGE_M = 0.35     # the pull's hinge radius never below this (each of the lab fridge's French doors is ~0.45 m wide)
 TUG_TRAVEL_M = 0.03    # force_pull: after this much travel with the resistance never past TUG_MIN_N, check the handle is held
 TUG_MIN_N = 6.0        # force_pull: below this the door isn't holding the hand back
-HINGE_R_M = 0.42       # force_pull: the hinge's prior distance to the hinge side of the handle (lab fridge doors ~0.45 m)
-HINGE_DEPTH_M = 0.04   # force_pull: and behind the handle (the handle stands off the door's face)
+HINGE_R_M = 0.33       # force_pull: the hinge's prior distance to the hinge side of the handle (run 1118-154537's hand path: 0.33)
+HINGE_DEPTH_M = 0.12   # force_pull: and behind the handle (the handle's standoff + the door's thickness; that run: 0.12)
 FIT_AFTER_M = 0.08     # force_pull: the hinge refit from the handle's path after this much travel
 RADIAL_M_PER_N = 0.0006 # force_pull: the hand moves along the radius with the door's push there, per N
 RADIAL_MAX_M = 0.02    # force_pull: at most this much
-ARM_STROKE_M = 0.10    # force_pull: how far the arm pulls the hand in toward the base
+ARM_STROKE_M = 0.16    # force_pull: how far the arm pulls the hand in toward the base (0.10 ran out at ~5 deg of door)
 ARM_SHARE = 0.5        # force_pull: the arm's share of the handle's travel until then
 ARM_SLACK_M = 0.04     # force_pull: the arm never reaches farther than this off its plan (the base lagging)
 BASE_STEP_M = 0.03     # force_pull: the base's step limit (per 0.25 s)
 BASE_TURN_RAD = 0.06   # force_pull: and its turn limit
+PULL_MIN_N = 15.0      # force_pull: while the door moves, the lead isn't cut back unless it resists more than this
+RADIAL_DEADBAND_N = 5.0 # force_pull: radial pushes below this are the estimate's bias, not the door: ignored
+PULL_MOVING_MAX_M = 0.02 # force_pull: while the door moves, the lead at most this (~8 cm/s: the pace the base kept up with)
 PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
 PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
 PULL_SOFT_N = 55.0     # force_pull: above this resistance the lead grows more slowly (the seal, the door's weight)
