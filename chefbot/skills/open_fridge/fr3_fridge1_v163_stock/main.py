@@ -733,7 +733,9 @@ def force_pull(robot,p,n,R,side=1):
         T=H+rot(A-H,-side*a_step)/rr*(rr+comply);T[2]=start[2]
         angle=max(angle,min(angle_of(A),float(np.rad2deg(travel/MIN_HINGE_M))))
         # who moves: the base turned with the door and placed so the arm, pulled in by its share, puts the grip on T
-        yaw=base0[2]+np.deg2rad(ROBOT_TURN_FRACTION*angle)
+        # (the door's face turns -side*angle: a left-hinged door's face turns clockwise, toward the hinge side, and the
+        # base goes round the arc with it, facing the handle; 2026-11-18 it turned the other way, +41 deg at 53, and backed off)
+        yaw=base0[2]-side*np.deg2rad(ROBOT_TURN_FRACTION*angle)
         s_arm=min(ARM_STROKE_M,ARM_SHARE*travel+min(step,ARM_STROKE_M))
         g_plan=g0+s_arm*d_b
         c,s_=np.cos(yaw),np.sin(yaw)
@@ -750,7 +752,7 @@ def force_pull(robot,p,n,R,side=1):
         Fpos=Bp[:3,:3]@g+np.r_[bp[:2],0.]-grip*Rb[:,2]
         robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'radial_N',round(f_r,1),
                   'lead_m',round(step,3),'arm_in_m',round(float(np.dot(g-g0,d_b)),3),'travel_m',round(travel,3),
-                  'r_m',round(rr,3),'base_yaw_deg',round(float(np.rad2deg(b_now[2]-base0[2])),1))
+                  'r_m',round(rr,3),'base_yaw_deg',round(float(np.rad2deg(b_now[2]-base0[2])),1),'base_xy',np.round(b_now[:2],3).tolist())
         steps+=1;peak_resist=max(peak_resist,resist)
         if travel>=TUG_TRAVEL_M and peak_resist<TUG_MIN_N and not last_look:
             last_look=steps
