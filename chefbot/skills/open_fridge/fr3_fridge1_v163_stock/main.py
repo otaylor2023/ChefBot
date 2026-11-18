@@ -736,12 +736,14 @@ def force_pull(robot,p,n,R,side=1):
         f_eff=float(np.sign(f_r)*max(0.,abs(f_r)-RADIAL_DEADBAND_N))
         comply=float(np.clip(RADIAL_M_PER_N*f_eff,-RADIAL_MAX_M,RADIAL_MAX_M))
         T=H+rot(A-H,-side*a_step)/rr*(r_model+comply);T[2]=start[2]
+        r_model=float(np.clip(r_model+.15*comply,.2,.7))  # a push that persists past the deadband: the radius is wrong (run
+        # 1118-155151: the door pushed the hand out 58 N past 57 deg, the target held 2 cm inside the handle's arc)
         angle=max(angle,min(angle_of(A),float(np.rad2deg(travel/MIN_HINGE_M))))
         # who moves: the base turned with the door and placed so the arm, pulled in by its share, puts the grip on T
         # (the door's face turns -side*angle: a left-hinged door's face turns clockwise, toward the hinge side, and the
         # base goes round the arc with it, facing the handle; 2026-11-18 it turned the other way, +41 deg at 53, and backed off)
         yaw=base0[2]-side*np.deg2rad(ROBOT_TURN_FRACTION*angle)
-        s_arm=min(ARM_STROKE_M,ARM_SHARE*travel+min(step,ARM_STROKE_M))
+        s_arm=min(ARM_STROKE_M,max(0.,float(F_in_base[0,3])-FLANGE_MIN_M),ARM_SHARE*travel+min(step,ARM_STROKE_M))
         g_plan=g0+s_arm*d_b
         c,s_=np.cos(yaw),np.sin(yaw)
         bp=np.array([T[0]-(c*g_plan[0]-s_*g_plan[1]),T[1]-(s_*g_plan[0]+c*g_plan[1]),yaw])
@@ -870,8 +872,10 @@ HINGE_DEPTH_M = 0.12   # force_pull: and behind the handle (the handle's standof
 FIT_AFTER_M = 0.08     # force_pull: the hinge refit from the handle's path after this much travel
 RADIAL_M_PER_N = 0.0006 # force_pull: the hand moves along the radius with the door's push there, per N
 RADIAL_MAX_M = 0.02    # force_pull: at most this much
-ARM_STROKE_M = 0.16    # force_pull: how far the arm pulls the hand in toward the base (0.10 ran out at ~5 deg of door)
-ARM_SHARE = 0.5        # force_pull: the arm's share of the handle's travel until then
+ARM_STROKE_M = 0.22    # force_pull: how far the arm pulls the hand in toward the base (0.16 ran out at ~45 deg; the flange
+                       # starts ~0.36 m ahead of the base: it ends no nearer than FLANGE_MIN_M)
+FLANGE_MIN_M = 0.13    # force_pull: the flange kept at least this far ahead of the base's centre
+ARM_SHARE = 1.0        # force_pull: the arm's share of the handle's travel until then (all of it: the arm pulls first)
 ARM_SLACK_M = 0.04     # force_pull: the arm never reaches farther than this off its plan (the base lagging)
 BASE_STEP_M = 0.03     # force_pull: the base's step limit (per 0.25 s)
 BASE_TURN_RAD = 0.06   # force_pull: and its turn limit
