@@ -236,24 +236,17 @@ def locate(robot, cam):
     # paired bars, its handle is the outer bar farther from the initial base line.
     paired=[c for c in groups if abs(c['h'][0]-h[0])<.08 and .025<abs(c['h'][1]-h[1])<.25
             and abs(c['h'][2]-h[2])<.25 and c['score']>.45*selected['score']]
-    anchor=np.array(selected['h'])
-    local=[c for c in candidates if abs(c['h'][1]-anchor[1])<.06 and abs(c['h'][0]-anchor[0])<.05 and c['protrusion']>0]
-    if DOOR in ('left','right') and local:
-        # The door asked for, from the robot's start (x forward, y to its left). The best-scoring bar is at the
-        # handles every time, but a French pair's two handles sit ~2.5 cm apart with the seam between them and their
-        # edges run together, so it may be either handle or the seam. Among the bars near it (6 cm sideways, the same
-        # depth to 5 cm, standing out at all) take a point toward the door asked for: the 80th percentile of their side
-        # positions for the left door, the 20th for the right; the wrist camera then centres the hand on that door's
-        # bar (refine, on that side only). (2026-11-18: "the leftmost bar" took a stray edge 8 cm left of the handle,
-        # and "the bars standing out most" took the fridge's side by its hinge, 40 cm left.)
-        ys=np.array([c['h'][1] for c in local])
-        y=float(np.percentile(ys,80 if DOOR=='left' else 20))
-        near=[c for c in local if abs(c['h'][1]-y)<.012] or [min(local,key=lambda c:abs(c['h'][1]-y))]
-        selected=dict(max(near,key=lambda c:c['score']))
-        hh=np.median(np.array([c['h'] for c in near]),axis=0);hh[1]=y
-        selected['h']=hh.tolist()
+    central=[c for c in candidates if abs(c['h'][1])<CENTRAL_Y_M]
+    if DOOR in ('left','right') and central:
+        # The door asked for: the pole camera only aims at the handles, the wrist camera picks the door's handle
+        # (door_bar). The pole camera's bars on this shiny fridge are unreliable (2026-11-18: its best was the fridge's
+        # side edge in one run, a stray edge 6 cm off the handles in another), but the robot is parked facing the
+        # handles, so: the median of the bars within CENTRAL_Y_M of its centreline, at GRASP_Z_M, where the handles
+        # stand out of the doors (lower down they are nearly flush). The wrist view from there sees both handles.
+        hh=np.median(np.array([c['h'] for c in central]),axis=0);hh[2]=GRASP_Z_M
+        selected=dict(min(central,key=lambda c:abs(c['h'][1]-hh[1])));selected['h']=hh.tolist()
         h=np.array(selected['h'])
-        robot.log('door_asked',DOOR,'anchor',np.round(anchor,3).tolist(),'local_y',np.round(np.sort(ys),3).tolist(),'chosen_y',round(y,3),'selected',selected)
+        robot.log('door_asked',DOOR,'central_y',np.round(np.sort([c['h'][1] for c in central]),3).tolist(),'aim',np.round(h,3).tolist())
     elif paired:
         selected=max([selected]+paired,key=lambda c:abs(c['h'][1]))
         h=np.array(selected['h'])
@@ -328,10 +321,12 @@ def refine(robot,cam,h,n):
     xyz=cloud(cam);lat=np.array([-n[1],n[0],0.])
     delta=xyz-h;front=delta@n;side=delta@lat
     region=(cam['depth']>0)&(abs(front)<.18)&(abs(side)<.10)&(abs(delta[:,:,2])<.09)
-    # The hand's own fingertips (~0.14 m out from the flange, beside the wrist camera) are in this view: a bar's mask
-    # touching them merged into one component and moved the bar 15 cm onto the fingers (2026-11-18). Keep only depth
-    # beyond them.
-    region&=cam['depth']>HAND_DEPTH_M
+    # The hand's own fingertips are in this view: a bar's mask touching them merged into one component and moved the
+    # bar 15 cm onto the fingers (2026-11-18). Keep only what lies beyond the fingertips along the approach, from the
+    # hand's pose (a fixed camera depth cut also cut the handles when the coarse point was the door behind them).
+    F=np.array(robot.proprio()['flange_pose_odom'])
+    tip_front=float(np.dot(F[:3,3]+TIP_M*F[:3,2]-h,n))
+    region&=front>tip_front+.012
     values=front[region]
     if len(values)<100:return h
     # The broad door surface is the dominant depth mode; a handle is in front of it.
@@ -482,7 +477,9 @@ GRASP_FORCE_N = 40.0  # set by run(force_n=): the real Franka Hand only squeezes
 INSERT_M = 0.03       # set by run(insert_m=): how far past the bar's front face the pads' middle goes (v163: 0.012)
 ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach counts as seated before closing (v163: 0.012)
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
-HAND_DEPTH_M = 0.16   # the wrist camera's points nearer than this are the hand's own fingers (tips ~0.14 m out)
+CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the robot's centreline are the handles' area
+GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
+TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
 
 
