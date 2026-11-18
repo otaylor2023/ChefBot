@@ -142,7 +142,18 @@ class RobotLayer:
                 "gripper_closed_cmd": bool(cmd is not None and cmd["kind"] == "grasp"),
                 "gripper_closure": float(np.clip(1.0 - s.gripper_width / OPEN_WIDTH, 0.0, 1.0)), "gripper_width_m": float(s.gripper_width),
                 "arm_q": [float(v) for v in s.arm_q], "arm_q_cmd": None if q_cmd is None else [float(v) for v in q_cmd],
-                "base_in_contact": False}  # fmt: skip  (the real base senses no contact)
+                "base_in_contact": False, **self._wrench(s)}  # fmt: skip  (the real base senses no contact)
+
+    def _wrench(self, s) -> dict:
+        """The external wrench on the end effector, where the hardware estimates one (the real FR3: Franka's own, from its
+        joint torque sensors, a few N at slow speeds; it reads a few N at rest: take a baseline before using it). As the
+        arm base frame has it, and turned into odometry (the frame of flange_pose_odom). Force first, then torque."""
+        w = getattr(s, "ee_wrench", None)
+        if w is None:
+            return {"ee_wrench_root": None, "ee_wrench_odom": None}
+        w = np.asarray(w, dtype=float)
+        R = (np.linalg.inv(self.ctl.odom) @ self.ctl.root())[:3, :3]
+        return {"ee_wrench_root": [float(v) for v in w], "ee_wrench_odom": [float(v) for v in (*(R @ w[:3]), *(R @ w[3:6]))]}
 
     def hold_row(self) -> list[float]:
         """The current pose as a target: what the robot holds before the skill's first command."""

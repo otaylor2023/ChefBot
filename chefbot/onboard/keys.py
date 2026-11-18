@@ -24,6 +24,9 @@ CONFIG_FILE_NAME = "::sai-interfaces-webui::config_file_name"
 # Franka arm driver (1 kHz)
 JOINT_POSITIONS = "opensai::sensors::FrankaRobot::joint_positions"
 JOINT_VELOCITIES = "opensai::sensors::FrankaRobot::joint_velocities"
+# Franka's own estimates of the external force (ChefBot's arm driver: onboard/drivers/franka; OpenSai's doesn't publish them)
+EXT_WRENCH_BASE = "opensai::sensors::FrankaRobot::O_F_ext_hat_K"  # on the end effector, in the arm base frame: fx fy fz mx my mz
+EXT_JOINT_TORQUES = "opensai::sensors::FrankaRobot::tau_ext_hat_filtered"  # on each joint (Nm)
 
 # Franka gripper driver
 GRIPPER_MODE = "opensai::FrankaRobot::gripper::mode"

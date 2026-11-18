@@ -22,6 +22,7 @@ _STATE_KEYS = (
     K.GRIPPER_MAX_WIDTH, K.BASE_POSE, K.BASE_VELOCITY, K.MOCAP_POSITION, K.MOCAP_ORIENTATION, K.MOCAP_VALID,
     K.ACTIVE_CONTROLLER, K.CARTESIAN_CURRENT_POSITION, K.CARTESIAN_CURRENT_ORIENTATION, K.BASE_HEARTBEAT,
     K.GRIPPER_MODE, K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE,
+    K.EXT_WRENCH_BASE, K.EXT_JOINT_TORQUES,
 )  # fmt: skip
 
 
@@ -146,6 +147,10 @@ class RedisRobot:
             "arm_live": arm_live,  # the arm driver is running: arm_q is current (else what Redis last held, or none)
             "arm_q": _array(v[K.JOINT_POSITIONS]),
             "arm_qd": _array(v[K.JOINT_VELOCITIES]),
+            # Franka's external wrench estimate on the end effector, arm base frame (fx fy fz mx my mz; N, Nm), and the
+            # joints' external torques: from ChefBot's arm driver, only while the arm driver runs (else None)
+            "ee_wrench_root": _array(v[K.EXT_WRENCH_BASE]) if arm_live else None,
+            "arm_tau_ext": _array(v[K.EXT_JOINT_TORQUES]) if arm_live else None,
             "arm_frozen_s": round(time.monotonic() - self._arm_changed, 3),  # > ~0.2 s: the arm driver isn't publishing
             "gripper_width": _number(v[K.GRIPPER_CURRENT_WIDTH]),
             "gripper_max_width": _number(v[K.GRIPPER_MAX_WIDTH]),

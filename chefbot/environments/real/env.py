@@ -261,6 +261,8 @@ class RealEnv(Env):
             gripper_width=float(s["gripper_width"] or 0.0),
             gripper_closed_cmd=bool(self._gripper_closed),
             arm_in_contact=False,  # not sensed yet (the Franka's external torque estimate, later)
+            # Franka's external wrench estimate on the end effector, in the arm base frame (ChefBot's arm driver)
+            ee_wrench=None if s.get("ee_wrench_root") is None else np.asarray(s["ee_wrench_root"], dtype=float),
         )
 
     # -- commands ---------------------------------------------------------------
