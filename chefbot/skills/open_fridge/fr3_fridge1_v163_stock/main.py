@@ -279,6 +279,11 @@ def refine(robot,cam,h,n):
     # touching them merged into one component and moved the bar 15 cm onto the fingers (2026-11-18). Keep only depth
     # beyond them.
     region&=cam['depth']>HAND_DEPTH_M
+    # A French pair's two handles sit a few cm apart with the doors' seam between them: seen together they merge into
+    # one ~7 cm shape, too wide for a bar, and the hand stayed on the seam (2026-11-18). With a door asked for, look
+    # only on that door's side (lat points to the robot's left): the left door's handle is left of the seam.
+    if DOOR=='left':region&=side>-.008
+    elif DOOR=='right':region&=side<.008
     values=front[region]
     if len(values)<100:return h
     # The broad door surface is the dominant depth mode; a handle is in front of it.
