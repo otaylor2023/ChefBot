@@ -281,6 +281,48 @@ def locate(robot, cam):
     return h,n,lateral,side,radius
 
 
+def door_bar(robot,h,n,lat,front,side,region,door):
+    """The asked-for door's handle in the wrist view, by bars standing out of the door: in side-to-side bins of 2 mm,
+    those holding points 2 cm or more in front of the door surface; consecutive ones are one bar, a gap (the doors'
+    seam, where depth is the door's or missing) splits bars. A French pair's two handles, ~2.5 cm apart, come out as two
+    runs; the left door's handle is the run farthest to the robot's left (lat), the right door's the farthest right.
+    None: no bar seen. (2026-11-18: seen together the two handles and the seam merged into one ~7 cm shape and the
+    hand stayed on the seam; a side cut then let the hand slip onto the other handle.)"""
+    out=region&(front<door-.02)
+    if np.sum(out)<40:
+        robot.log('door_bar','nothing stands out of the door','door_offset',door);return None
+    bins=np.arange(-.10,.1001,.002)
+    counts,_=np.histogram(side[out],bins=bins)
+    on=counts>=max(8,.15*counts.max())
+    runs=[];i=0
+    while i<len(on):
+        if on[i]:
+            j=i
+            while j+1<len(on) and on[j+1]:j+=1
+            lo,hi=bins[i],bins[j+1]
+            if hi-lo>.032 and j-i>=6:
+                # too wide for one handle (~2-2.5 cm): two side by side with a seam too thin to show; split at the
+                # emptiest bin in the run's middle half
+                a=i+(j-i)//4;b=j-(j-i)//4
+                k=a+int(np.argmin(counts[a:b+1]))
+                for l2,h2 in ((bins[i],bins[k]),(bins[k+1],bins[j+1])):
+                    if .008<=h2-l2<=.055:runs.append((l2,h2))
+            elif .008<=hi-lo<=.055:runs.append((lo,hi))
+            i=j+1
+        else:i+=1
+    if not runs:
+        robot.log('door_bar','no bar-sized run','door_offset',door);return None
+    lo,hi=max(runs,key=lambda r:r[0]+r[1]) if DOOR=='left' else min(runs,key=lambda r:r[0]+r[1])
+    pts=out&(side>=lo)&(side<=hi)
+    xx=float(np.percentile(front[pts],30));yy=float((lo+hi)/2)
+    if abs(xx)>REFINE_MAX_M:
+        robot.log('door_bar','rejected: moves the bar',round(xx,3),'along the approach');xx=0.
+    hh=h+xx*n+yy*lat
+    robot.log('door_bar',DOOR,'runs_m',[[round(a,3),round(b,3)] for a,b in runs],'chosen',[round(lo,3),round(hi,3)],
+              'delta',(hh-h).tolist(),'door_offset',door)
+    return hh
+
+
 def refine(robot,cam,h,n):
     """Find a protruding vertical bar in a metric neighborhood of the coarse grasp."""
     xyz=cloud(cam);lat=np.array([-n[1],n[0],0.])
@@ -290,16 +332,14 @@ def refine(robot,cam,h,n):
     # touching them merged into one component and moved the bar 15 cm onto the fingers (2026-11-18). Keep only depth
     # beyond them.
     region&=cam['depth']>HAND_DEPTH_M
-    # A French pair's two handles sit a few cm apart with the doors' seam between them: seen together they merge into
-    # one ~7 cm shape, too wide for a bar, and the hand stayed on the seam (2026-11-18). With a door asked for, look
-    # only on that door's side (lat points to the robot's left): the left door's handle is left of the seam.
-    if DOOR=='left':region&=side>-.008
-    elif DOOR=='right':region&=side<.008
     values=front[region]
     if len(values)<100:return h
     # The broad door surface is the dominant depth mode; a handle is in front of it.
     hist,edges=np.histogram(values,bins=np.arange(-.18,.185,.005))
     door=float((edges[np.argmax(hist)]+edges[np.argmax(hist)+1])/2)
+    if DOOR in ('left','right'):
+        hh=door_bar(robot,h,n,lat,front,side,region,door)
+        if hh is not None:return hh
     def components_at(panel):
         mask=(region&(front<panel-.025)).astype(np.uint8)
         mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
@@ -349,7 +389,9 @@ def seat(robot,h,n,lateral,R,base):
     # Correct lateral alignment while clear of the handle, then insert.
     move(robot,target-.10*n,R,base,1.5)
     p=move(robot,target,R,base,2.5)
-    candidates=[0.,-.015,.015,-.030,.030]
+    # Blocked? try beside it. With a door asked for, only millimetres: a French pair's other handle is ~2.5 cm away and
+    # v163's 15/30 mm steps walked onto it (2026-11-18); the wrist view has already centred the hand on the bar.
+    candidates=[0.,-.006,.006] if DOOR in ('left','right') else [0.,-.015,.015,-.030,.030]
     best=(float('inf'),target.copy())
     for j,shift in enumerate(candidates):
         candidate=target+shift*lateral

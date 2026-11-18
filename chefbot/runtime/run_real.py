@@ -55,6 +55,8 @@ def main() -> None:
     ap.add_argument("--base-mode", default="mocap", choices=["mocap", "odometry"],
                     help="how the base is guarded when it moves: mocap (default: stopped whenever mocap is lost; our kitchen) "
                          "or odometry (wheel odometry alone, no faster than the normal profile; a house: no mocap)")
+    ap.add_argument("--map", help="a map folder (maps/README.md, e.g. maps/src_kitchen_work): with --base-mode mocap the base is kept "
+                    "off its counters and fixtures and no faster than it can stop (a move into one stops the robot)")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
@@ -98,9 +100,11 @@ def main() -> None:
             odometry_base_check(speed.base_max_vel)
     except ValueError as e:
         raise SystemExit(f"[run_real] {e}")
+    if a.map and (base != "mocap" and base is not True):
+        print("[run_real] --map applies to the base in mocap mode; this run's base mode: " + str(base))
     host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=base, url=a.url,
                     cameras=cams if isinstance(cams, list) else ([] if cams is False else None),
-                    flange_z_min=a.flange_z_min, evidence=a.evidence)  # fmt: skip
+                    flange_z_min=a.flange_z_min, evidence=a.evidence, base_map=a.map)  # fmt: skip
     if a.ready:
         try:
             host.go_ready()
