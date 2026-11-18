@@ -60,7 +60,7 @@ def main() -> None:
     ap.add_argument("--start-at", metavar="PLACE", help="drive the base first to this place of --map's (places.yaml / marked.yaml; "
                     "mark one with python -m chefbot.environments.real.place mark NAME --map DIR), by mocap, within 1 cm / 1 deg")
     ap.add_argument("--no-start-at", action="store_true", help="don't drive to the skill's start place (its manifest's real.start_at): start where the robot is")
-    ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
+    ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same; always before driving to a start place)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
     ap.add_argument("--url", help="the onboard server (default: environments/real/config.yaml's)")
@@ -115,7 +115,7 @@ def main() -> None:
     host = RealHost(robot, speed, out, dry_run=a.dry_run, confirm=a.confirm, base=base, url=a.url,
                     cameras=cams if isinstance(cams, list) else ([] if cams is False else None),
                     flange_z_min=a.flange_z_min, evidence=a.evidence, base_map=a.map)  # fmt: skip
-    if a.ready:
+    if a.ready or a.start_at:  # driving to a start place: the arm to ready first, tucked, not reaching out as the base moves
         try:
             host.go_ready()
         except BaseException:
