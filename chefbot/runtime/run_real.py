@@ -57,6 +57,8 @@ def main() -> None:
                          "or odometry (wheel odometry alone, no faster than the normal profile; a house: no mocap)")
     ap.add_argument("--map", help="a map folder (maps/README.md, e.g. maps/src_kitchen_work): with --base-mode mocap the base is kept "
                     "off its counters and fixtures and no faster than it can stop (a move into one stops the robot)")
+    ap.add_argument("--start-at", metavar="PLACE", help="drive the base first to this place of --map's (places.yaml / marked.yaml; "
+                    "mark one with python -m chefbot.environments.real.place mark NAME --map DIR), by mocap, within 1 cm / 1 deg")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
@@ -108,6 +110,24 @@ def main() -> None:
     if a.ready:
         try:
             host.go_ready()
+        except BaseException:
+            host.close()
+            raise
+    if a.start_at:
+        from chefbot.environments.real.build_map import load_places
+
+        if not a.map:
+            host.close()
+            raise SystemExit("[run_real] --start-at needs --map (the place is one of the map's)")
+        place = load_places(a.map).get(a.start_at)
+        if place is None:
+            host.close()
+            raise SystemExit(f"[run_real] no place {a.start_at!r} in {a.map} (places: {sorted(load_places(a.map))})")
+        print(f"[run_real] the base to {a.start_at}: ({place['x']:.3f}, {place['y']:.3f}) facing {place['yaw_deg']:.1f} deg")
+        if a.confirm and not a.dry_run:
+            input("Enter to drive the base there (Ctrl-C stops) ")
+        try:
+            host.go_to_place(place["x"], place["y"], place["yaw_deg"])
         except BaseException:
             host.close()
             raise

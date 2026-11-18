@@ -156,6 +156,54 @@ class RealHost:
         self._thread.start()
         return self.env.get_state().base_pose
 
+    def go_to_place(self, x: float, y: float, yaw_deg: float, speed_mps: float = 0.08, turn_rps: float = 0.25,
+                    tol_m: float = 0.01, tol_deg: float = 1.0, passes: int = 3) -> Pose2D:
+        """Before a skill: the base to a pose in the world (mocap's frame, a map's places), so a skill starts from the
+        same place every time. Each pass reads mocap and the base's odometry, turns the goal into odometry, and drives
+        straight there, slowly, the arm carried with the base (its flange fixed on the base). The map's base guard
+        holds throughout (a footprint into a fixture stops the robot). Passes until within tol_m / tol_deg of the goal
+        by mocap. Returns the base's final pose in the world. No path planning: for short moves to a nearby place."""
+        from chefbot.robot.localization import compose, inverse
+        from chefbot.embodiments.wholebody import quat_wxyz
+
+        if self.layer.base_mode != "mocap":
+            raise SafetyStop("go_to_place needs the base in mocap mode (live mocap; a map for its guard)")
+        goal = Pose2D(float(x), float(y), math.radians(float(yaw_deg)))
+        self.start_here()
+        for k in range(passes):
+            s = self.env.get_state()
+            m = s.localization.pose if s.localization is not None else None
+            if m is None:
+                raise SafetyStop("go_to_place: no mocap pose")
+            err = (math.hypot(goal.x - m.x, goal.y - m.y), math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
+            self.log(f"[real] go_to_place pass {k + 1}: {err[0] * 100:.1f} cm, {err[1]:.1f} deg from the goal")
+            if err[0] <= tol_m and err[1] <= tol_deg:
+                return m
+            p = self.proprio()
+            b = Pose2D(*p["base_pose_odom"])
+            target = compose(compose(b, inverse(m)), goal)  # the goal, in the frame of base_pose_odom
+            F = np.asarray(p["flange_pose_odom"], dtype=float)
+            cb, sb = math.cos(b.yaw), math.sin(b.yaw)
+            Tb = np.array([[cb, -sb, 0, b.x], [sb, cb, 0, b.y], [0, 0, 1, 0], [0, 0, 0, 1.0]])
+            F_in_base = np.linalg.inv(Tb) @ F
+            grip = 1.0 if p.get("gripper_closed_cmd") else 0.0
+            dyaw = (target.yaw - b.yaw + math.pi) % (2 * math.pi) - math.pi
+            seconds = max(1.0, math.hypot(target.x - b.x, target.y - b.y) / speed_mps, abs(dyaw) / turn_rps)
+            n = max(2, int(seconds * self.hz))
+            for i in range(1, n + 1):
+                t = i / n
+                bt = Pose2D(b.x + t * (target.x - b.x), b.y + t * (target.y - b.y), b.yaw + t * dyaw)
+                c, s_ = math.cos(bt.yaw), math.sin(bt.yaw)
+                Ft = np.array([[c, -s_, 0, bt.x], [s_, c, 0, bt.y], [0, 0, 1, 0], [0, 0, 0, 1.0]]) @ F_in_base
+                self.step([*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw])
+            for _ in range(int(0.8 * self.hz)):  # settle
+                self.step([*Ft[:3, 3].tolist(), *quat_wxyz(Ft[:3, :3]), grip, bt.x, bt.y, bt.yaw])
+        s = self.env.get_state()
+        m = s.localization.pose if s.localization is not None else None
+        self.log(f"[real] go_to_place: done after {passes} passes" + ("" if m is None else
+                 f", {math.hypot(goal.x - m.x, goal.y - m.y) * 100:.1f} cm from the goal"))
+        return m
+
     def check_live(self) -> None:
         """SafetyStop if the arm driver isn't publishing (its last joints stay in Redis, frozen: commands go nowhere)."""
         self.layer.check_live()
