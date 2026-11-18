@@ -450,7 +450,19 @@ def bar_in_hand(robot):
     beyond=valid&(along>=TIP_M-.005)&(along<TIP_M+.15)&(abs(side)<.025)&(abs(vert)>.025)&(abs(vert)<.10)
     n_in,n_out=int(np.sum(zone)),int(np.sum(beyond))
     deep=float(np.percentile(along[zone],5)) if n_in>=CAGE_MIN_POINTS else None
-    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,'bar_along_m':None if deep is None else round(deep,3),
+    # the bars across the hand: runs of points in 2 mm bins along the hand's left (a gap between them is the doors'
+    # seam). left: the robot's left as the hand faces the door (up x approach)
+    leftv=np.cross(up,az);leftv/=max(np.linalg.norm(leftv),1e-6);wide=valid&(along>CAGE_NEAR_M)&(along<TIP_M-.005)&(abs(vert)>.025)&(abs(vert)<.10)
+    lv=d@leftv;bins=np.arange(-.045,.0451,.002);counts,_=np.histogram(lv[wide&(abs(lv)<.045)],bins=bins)
+    on=counts>=max(15,.15*(counts.max() if counts.size else 0));bars=[];i=0
+    while i<len(on):
+        if on[i]:
+            j=i
+            while j+1<len(on) and on[j+1]:j+=1
+            if bins[j+1]-bins[i]>=.010:bars.append([round(float(bins[i]),3),round(float(bins[j+1]),3)])
+            i=j+1
+        else:i+=1
+    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,'bar_along_m':None if deep is None else round(deep,3),'bars_left_m':bars,
                                   'nearest_along_m':round(float(np.min(along[zone|beyond])),3) if np.any(zone|beyond) else None}
 
 
@@ -496,7 +508,35 @@ def seat(robot,h,n,lateral,R,base):
             # then close here instead of pushing on.
             inside,detail=bar_in_hand(robot)
             robot.log('in_hand_check',shift,inside,detail)
-            if inside:
+            bars=detail.get('bars_left_m') or []
+            if inside and len(bars)>=2 and j==0:
+                # both handles of the pair inside the open hand: closing would trap both doors (their hinges are on
+                # opposite sides: neither opens). The open fingers are OPEN_HALF_M each side of the hand's centre and
+                # the pair with its seam spans ~6 cm, so centred on one handle the far finger still passes the other.
+                # Put the far finger in the seam instead: the hand's centre OPEN_HALF_M to the asked-for door's side
+                # of the seam (2026-11-18: the fingers kept stopping ~6 cm apart around both handles)
+                bs=sorted(bars,key=lambda b:b[0])
+                k_=min(range(len(bs)-1),key=lambda i:abs((bs[i][1]+bs[i+1][0])/2))  # the gap nearest the hand's centre
+                seam=(bs[k_][1]+bs[k_+1][0])/2
+                pick=bs[k_+1] if DOOR=='left' else bs[k_]
+                off=seam+(OPEN_HALF_M if DOOR=='left' else -OPEN_HALF_M)
+                F=np.array(p['flange_pose_odom']);up=np.array([0.,0.,1.]);az=F[:3,2]/np.linalg.norm(F[:3,2])
+                leftv=np.cross(up,az);leftv/=np.linalg.norm(leftv)
+                robot.log('two_bars_in_hand',bars,'seam_m',round(seam,3),'keeping',pick,'the far finger into the seam: shift_m',round(off,3))
+                back=F[:3,3]-.04*az
+                move(robot,back,R,base,.8)
+                move(robot,back+off*leftv,R,base,.8)
+                target=target+off*leftv
+                p=move(robot,target,R,base,1.6)
+                F=np.array(p['flange_pose_odom']);error=float(np.dot(target-F[:3,3],n))
+                robot.log('seat_after_shift','normal_error',error)
+                inside,detail=bar_in_hand(robot)
+                robot.log('in_hand_check','after the shift',inside,detail)
+                if len(detail.get('bars_left_m') or [])>=2:
+                    robot.log('two_bars_in_hand','still: giving up rather than trapping both doors')
+                    robot.gripper_move(.08,.1);move(robot,F[:3,3]-.08*az,R,base,1.0)
+                    return p
+            if inside and len(detail.get('bars_left_m') or [])<2:
                 F=np.array(p['flange_pose_odom'])
                 robot.log('in_hand','the bar is inside the open hand: closing here','short_by_m',error)
                 p=move(robot,F[:3,3],R,base,.3)  # hold where it stopped: pushing on only presses the handle
@@ -529,6 +569,8 @@ def cage_outcome(robot,p,n,R,base,tries=2):
         robot.log('cage_check',inside,detail,'width',round(float(p['gripper_width_m']),4))
         if not inside:
             robot.log('empty_grasp','no bar inside the hand');return p
+        if len(detail.get('bars_left_m') or [])>=2:
+            robot.log('not_caged','both handles in the hand: pulling would hold both doors');return p
         if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
             CAGED=True
             global GRIP_ALONG_M
@@ -753,6 +795,7 @@ PULL_MAX_S = 45.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
+OPEN_HALF_M = 0.039   # half the open hand's width (0.078 m): the fingers' inner faces from the hand's centre line
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
@@ -808,6 +851,11 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
     p=move(robot,h-(.129+.12)*n,R,base,6)
     obs=observe(robot,['wrist'])
+    for k in range(3):  # a frame from after the hand stopped: else the refinement was skipped (2026-11-18: the hand went
+        cam=obs['cameras'].get('wrist')  # to DINO's aim, the seam between the handles)
+        if cam is not None and cam['_step']>=p['step']:break
+        robot.log('pregrasp_wrist_stale','retry',k+1)
+        F_=np.array(p['flange_pose_odom']);move(robot,F_[:3,3],R,base,.3);obs=observe(robot,['wrist'])
     for name,cam in obs['cameras'].items():robot.save_image('pregrasp_'+name,cam['rgb'])
     robot.log('pregrasp',p)
     closed_plane=None
