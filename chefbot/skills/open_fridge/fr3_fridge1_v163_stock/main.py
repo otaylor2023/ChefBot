@@ -356,7 +356,14 @@ def door_bar(robot,h,n,lat,front,side,region,door):
             i=j+1
         else:i+=1
     if not runs:
-        robot.log('door_bar','no bar-sized run','door_offset',door);return None
+        raw=[];i=0
+        while i<len(on):
+            if on[i]:
+                j=i
+                while j+1<len(on) and on[j+1]:j+=1
+                raw.append([round(float(bins[i]),3),round(float(bins[j+1]),3)]);i=j+1
+            else:i+=1
+        robot.log('door_bar','no bar-sized run','raw_runs_m',raw,'points',int(np.sum(out)),'door_offset',door);return None
     lo,hi=max(runs,key=lambda r:r[0]+r[1]) if DOOR=='left' else min(runs,key=lambda r:r[0]+r[1])
     pts=out&(side>=lo)&(side<=hi)
     xx=float(np.percentile(front[pts],30))
@@ -603,12 +610,6 @@ def cage_outcome(robot,p,n,R,base,tries=2):
             robot.log('empty_grasp','no bar inside the hand');return p
         if len(detail.get('bars_left_m') or [])>=2:
             robot.log('not_caged','both handles in the hand: pulling would hold both doors');return p
-        w_now=float(p['gripper_width_m'])
-        if w_now>CAGE_MAX_WIDTH_M and detail.get('bar_along_m') is not None and detail['bar_along_m']<CAGED_ALONG_M:
-            # the bar is deep in the hand but the fingers stopped wide: blocked open (the Franka Hand's fingers move
-            # together: one stopped by the pair's other handle stops both), nothing in front of the bar, so it slides
-            # out (2026-11-18: 'caged' at 6.03 cm, the hand pulled away from the handle)
-            robot.log('not_caged','the fingers stopped wide: blocked open, the bar not trapped','width',w_now);return p
         if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
             CAGED=True
             global GRIP_ALONG_M
@@ -690,6 +691,7 @@ def force_pull(robot,p,n,R):
     F_in_base=np.linalg.inv(se2(base0))@np.array(p['flange_pose_odom'])
     grip_in_base=(F_in_base[:3,3]+grip*F_in_base[:3,2])
     t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time';lead=PULL_STEP_M
+    peak_resist=0.;steps=0;last_look=0
     while True:
         p,f=wrench(robot)
         if f is None:why='no force estimate';break
@@ -750,6 +752,16 @@ def force_pull(robot,p,n,R):
         RR=Fcmd[:3,:3];zz=RR[:,2]
         robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'side_N',round(float(np.linalg.norm(side_f)),1),
                   'step_m',round(step,4),'travel_m',round(travel,3),'width',round(float(p['gripper_width_m']),4))
+        # Is the handle really held? The fingers' width can't say (a good cage and a slipped one both stop ~6 cm), the
+        # door can: a held handle pulls back on the hand (the seal). If TUG_TRAVEL_M of pull never met TUG_MIN_N, the
+        # wrist camera looks once whether the bar is still in the hand. (No looks later: an open door barely resists.)
+        steps+=1;peak_resist=max(peak_resist,resist)
+        if travel>=TUG_TRAVEL_M and peak_resist<TUG_MIN_N and not last_look:
+            last_look=steps
+            held,detail=bar_in_hand(robot)
+            robot.log('held_check','travel_m',round(travel,3),'peak_resist_N',round(peak_resist,1),held,detail)
+            if not held or (detail.get('bar_along_m') is not None and detail['bar_along_m']>=CAGED_ALONG_M):
+                why='lost the handle: it is no longer in the hand';break
         if angle>=OPEN_DEG:why='open';break
         if travel>=PULL_MAX_M:why='travel';break
         if p['sim_time_s']-t0>=PULL_MAX_S:why='time';break
@@ -823,6 +835,8 @@ CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the ha
 GRIP_ALONG_M = 0.10    # set when caged: the caged bar's centre out from the flange (the pull's grip point)
 BAR_HALF_M = 0.0075    # half the lab fridge handle's thickness (1.5 cm), from its near face to its centre
 MIN_HINGE_M = 0.35     # the pull's hinge radius never below this (each of the lab fridge's French doors is ~0.45 m wide)
+TUG_TRAVEL_M = 0.03    # force_pull: after this much travel with the resistance never past TUG_MIN_N, check the handle is held
+TUG_MIN_N = 6.0        # force_pull: below this the door isn't holding the hand back
 PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
 PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
 COMPLY_M_PER_N = 0.00025 # force_pull: how far the hand moves with the door's sideways push, per N
@@ -837,7 +851,6 @@ YAW_STEP_DEG = 6.0     # force_pull: the pull direction turns at most this much 
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
 PULL_MAX_S = 45.0      # force_pull: at most this long
-CAGE_MAX_WIDTH_M = 0.02  # caged only if the fingers closed narrower than this (a handle ~2 cm wide can't pass them)
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
