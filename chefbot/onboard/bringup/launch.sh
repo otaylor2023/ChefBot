@@ -53,6 +53,11 @@ for arg in "$@"; do
 done
 
 GRIPPER_DIR="$OPENSAI_DIR/drivers/FrankaPanda/redis_driver"  # the arm driver's too
+# the arm driver: ChefBot's copy (onboard/drivers/franka: OpenSai's, publishing Franka's external force estimates)
+# when built (its build.sh), else OpenSai's
+CHEFBOT_ARM_DIR="$(cd "$(dirname "$0")/../drivers/franka" && pwd)"
+if [[ -x "$CHEFBOT_ARM_DIR/build/sai_franka_robot_redis_driver" ]]; then ARM_DRIVER_DIR="$CHEFBOT_ARM_DIR" ARM_WHICH="ChefBot's (with the external force estimates)"
+else ARM_DRIVER_DIR="$GRIPPER_DIR" ARM_WHICH="OpenSai's (ChefBot's isn't built: chefbot/onboard/drivers/franka/build.sh)"; fi
 CHEFBOT_GRIPPER_DIR="$(cd "$(dirname "$0")/../drivers/gripper" && pwd)"  # ours (its README.md); built with its build.sh
 if [[ -x "$CHEFBOT_GRIPPER_DIR/build/chefbot_gripper_driver" ]]; then
 	GRIPPER_LAUNCH=("$CHEFBOT_GRIPPER_DIR" bash launch_gripper.sh) GRIPPER_WHICH="ChefBot's" GRIPPER_OURS=true
@@ -324,11 +329,11 @@ if $ARM_DRIVER; then
 		echo "an arm driver is already running: stop it first (or pass --no-arm-driver)" >&2
 		exit 1
 	fi
-	echo "0) Franka arm driver: starting..."
+	echo "0) Franka arm driver ($ARM_WHICH): starting..."
 	sudo -v  # its launcher sets the CPU governor with sudo: ask here, not in the background
 	pgrep -x redis-server >/dev/null || redis-server --daemonize yes >/dev/null
 	redis-cli DEL opensai::sensors::FrankaRobot::joint_positions >/dev/null  # a stale value would look live
-	(cd "$GRIPPER_DIR" && exec sh safe_launch_driver.sh) >"$LOGS/arm_driver.log" 2>&1 &
+	(cd "$ARM_DRIVER_DIR" && exec sh safe_launch_driver.sh) >"$LOGS/arm_driver.log" 2>&1 &
 	PIDS+=($!)
 	NAMES[$!]="the arm driver"
 	deadline=$((SECONDS + 30))
