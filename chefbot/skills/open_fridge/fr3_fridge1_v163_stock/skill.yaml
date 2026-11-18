@@ -1,0 +1,51 @@
+name: open_fridge
+version: fr3_fridge1_v163_stock
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- real
+sandboxed: true
+robot: tidybot_fr3
+speed: normal
+models: {}
+assumes: the start rule of its lab's task, unless door= says which door
+privileged: false
+provenance:
+  lab: fr3_fridge
+  run: fr3_fridge-1109-204000
+  suite: fr3_fridge
+  test: not tested
+  report: REPORT.md
+  port: 'by hand from fr3_fridge1_v163_grasp, 2026-11-18: for the stock Franka Hand fingers (pads 0.1216-0.1386 m
+    from the flange, tips 0.1395): seats deeper on the bar, settles before closing, and takes the door to open'
+  real_robot: not yet run
+imported_from:
+  repo: agentic-skills-exploration
+  commit: 8df2f99
+  skill: open_fridge/fr3_fridge1_v163
+  digest: ed6a072349bc
+  date: '2026-11-10'
+description: 'fr3_fridge1_v163_grasp for the stock fingers: on the real robot (2026-11-18) the grasp closed too soon
+  and too shallow (the pads aimed 12 mm past the bar''s front face, and it closed once within 12 mm of that). Here
+  the pads aim insert_m past the face (default 30 mm), the hand settles to within arrive_mm (default 4 mm) before
+  closing, and door= picks the left or right door''s handle and its hinge side (default auto: v163''s outer bar).
+  Everything else unchanged.'
+args:
+  force_n:
+    type: number
+    default: 40.0
+    doc: the grasp's squeeze on the handle (N, 0.1..70)
+  insert_m:
+    type: number
+    default: 0.03
+    doc: how far past the handle bar's front face the pads' middle goes before closing (m, 0..0.06; v163 0.012). The
+      fingertips reach about 9 mm deeper than this.
+  arrive_mm:
+    type: number
+    default: 4.0
+    doc: how close to that depth the hand must settle before closing (mm, 1..15; v163 12)
+  door:
+    type: string
+    default: auto
+    doc: 'which door: left (hinged on its left: the left bar of a French pair), right, or auto (v163: the bar farther
+      from the robot, its hinge on that side)'
