@@ -654,6 +654,10 @@ def force_pull(robot,p,n,R):
         nrm=-d  # the door's inward normal at the handle
         bp=np.array([*(target-BASE_BACK_M*nrm)[:2],float(np.arctan2(nrm[1],nrm[0]))])
         b_now=np.array(p['base_pose_odom'])
+        if travel<BASE_FOLLOW_AFTER_M:
+            # the arm alone breaks the seal and starts the swing: the base holds (a base drive needs live mocap, and the
+            # cameras lose the robot's markers behind the outstretched arm: a dropout halted the pull at 49 N, 2026-11-18)
+            bp=b_now.copy()
         db=bp[:2]-b_now[:2]
         if np.linalg.norm(db)>.03:bp[:2]=b_now[:2]+.03*db/np.linalg.norm(db)  # the base: at most 3 cm a step
         dyaw=(bp[2]-b_now[2]+np.pi)%(2*np.pi)-np.pi;bp[2]=b_now[2]+float(np.clip(dyaw,-.06,.06))
@@ -741,6 +745,7 @@ PULL_MAX_N = 80.0      # force_pull: above this the lead shrinks (35/60 N didn't
 PULL_HOLD_N = 95.0     # force_pull: above this no advance (the arm's collision thresholds are 100 N)
 DIR_MIN_M = 0.03       # force_pull: the pull direction follows the handle's path only over at least this much of it
 YAW_STEP_DEG = 6.0     # force_pull: the wrist turns at most this much a step
+BASE_FOLLOW_AFTER_M = 0.12  # force_pull: the base holds until the handle has travelled this far
 BASE_BACK_M = 0.50     # force_pull: the base keeps this far back from the handle along the door's normal
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
