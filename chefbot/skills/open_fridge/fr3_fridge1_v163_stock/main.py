@@ -465,6 +465,14 @@ def seat(robot,h,n,lateral,R,base):
         p=move(robot,target,R,base,.5)
     robot.gripper_grasp(GRASP_FORCE_N,.1)
     p=move(robot,target,R,base,1,0)
+    global CAGED
+    if DOOR in ('left','right') and p['gripper_width_m']<.006:
+        # The lab fridge's handle ends up deeper than the pads: the fingers close fully in front of it and trap it,
+        # which holds for the pull (the pads couldn't pull it by squeezing anyway). v163 took the closed width for an
+        # empty hand and reopened (2026-11-18). Kept as a cage.
+        CAGED=True
+        robot.log('caged','the fingers closed fully: the handle taken as caged behind the pads','width',p['gripper_width_m'])
+        return p
     if p['gripper_width_m']<.006:
         robot.gripper_move(.08,.1)
         move(robot,target,R,base,.8,0)
@@ -532,6 +540,7 @@ ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach cou
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
 CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the robot's centreline are the handles' area
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
+CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
@@ -555,6 +564,8 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     INSERT_M = float(np.clip(insert_m, 0.0, 0.06))
     ARRIVE_M = float(np.clip(arrive_mm, 1.0, 15.0)) / 1000
     DOOR = str(door).lower()
+    global CAGED
+    CAGED = False
     if DOOR not in ('auto', 'left', 'right'):
         return {'ok': False, 'reason': f"door must be left, right or auto, not {door!r}"}
     robot.log('settings', {'force_n': GRASP_FORCE_N, 'insert_m': INSERT_M, 'arrive_m': ARRIVE_M, 'door': DOOR})
@@ -598,12 +609,12 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     p=seat(robot,h,n,lateral,R,base)
     robot.log('grasp',p)
     initial_recoveries=0
-    if p['gripper_width_m']<.006 and p['sim_time_s']<60:
+    if p['gripper_width_m']<.006 and p['sim_time_s']<60 and not CAGED:
         initial_recoveries=1
         robot.log('retry_empty_initial_grasp')
         recovered=recover(robot,h,n,R)
         if recovered is not None:p=recovered
-    if p['gripper_width_m']<.006:return {'ok':False,'reason':'empty grasp after seating retry'}
+    if p['gripper_width_m']<.006 and not CAGED:return {'ok':False,'reason':'empty grasp after seating retry'}
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
     F=np.array(p['flange_pose_odom'])
     start=F[:3,3]+.129*F[:3,2]
@@ -687,7 +698,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         if angle>88 and stalled>=5:
             robot.log('open_stop',angle,'stalled',stalled)
             break
-        if p['gripper_width_m']<.006:
+        if p['gripper_width_m']<.006 and not CAGED:
             robot.log('lost_grasp',k,angle)
             if attempts<2 and p['sim_time_s']<64 and angle<80:
                 attempts+=1
