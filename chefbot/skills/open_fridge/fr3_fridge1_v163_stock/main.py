@@ -299,8 +299,8 @@ def door_bar(robot,h,n,lat,front,side,region,door):
                 a=i+(j-i)//4;b=j-(j-i)//4
                 k=a+int(np.argmin(counts[a:b+1]))
                 for l2,h2 in ((bins[i],bins[k]),(bins[k+1],bins[j+1])):
-                    if .008<=h2-l2<=.055:runs.append((l2,h2))
-            elif .008<=hi-lo<=.055:runs.append((lo,hi))
+                    if MIN_BAR_M<=h2-l2<=.055:runs.append((l2,h2))
+            elif MIN_BAR_M<=hi-lo<=.055:runs.append((lo,hi))
             i=j+1
         else:i+=1
     if not runs:
@@ -334,7 +334,8 @@ def refine(robot,cam,h,n):
     door=float((edges[np.argmax(hist)]+edges[np.argmax(hist)+1])/2)
     if DOOR in ('left','right'):
         hh=door_bar(robot,h,n,lat,front,side,region,door)
-        if hh is not None:return hh
+        # no handle seen: keep the aim (v163's refinement here moved the hand 5 cm onto the wrong place, 2026-11-18)
+        return hh if hh is not None else h
     def components_at(panel):
         mask=(region&(front<panel-.025)).astype(np.uint8)
         mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
@@ -479,6 +480,7 @@ ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach cou
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
 CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the robot's centreline are the handles' area
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
+MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
 
@@ -514,9 +516,12 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),7)
     obs=observe(robot,['pole'])
     views=[]
-    for observation in [first,obs]:
+    # On the real robot the second pole view is blocked by the arm in its preparation pose (2026-11-18: its "bars"
+    # were the arm's edges and pulled the aim off and too deep): use the first view alone when it's there.
+    for observation in ([first] if first['cameras'].get('pole') is not None else [obs]):
         cam=observation['cameras'].get('pole')
         if cam is not None and not any(cam is v for v in views):views.append(cam)
+    robot.log('pole_views','first only' if len(views)==1 and first['cameras'].get('pole') is not None else 'after preparation')
     if not views:return {'ok':False,'reason':'pole camera unavailable before and after preparation'}
     for i,cam in enumerate(views):robot.save_image('initial_pole_'+str(i),cam['rgb'])
     h,n,lateral,side,radius=locate(robot,views)
@@ -525,6 +530,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     R=nearer_roll(robot,R,'grasp')  # (every later pose is R turned about the vertical: this choice carries through)
     base=np.array(obs['proprio']['base_pose_odom'])
     base[:2]=(h-.48*n)[:2]
+    robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
     p=move(robot,h-(.129+.12)*n,R,base,6)
     obs=observe(robot,['wrist'])
     for name,cam in obs['cameras'].items():robot.save_image('pregrasp_'+name,cam['rgb'])
