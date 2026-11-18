@@ -359,11 +359,26 @@ def door_bar(robot,h,n,lat,front,side,region,door):
         robot.log('door_bar','no bar-sized run','door_offset',door);return None
     lo,hi=max(runs,key=lambda r:r[0]+r[1]) if DOOR=='left' else min(runs,key=lambda r:r[0]+r[1])
     pts=out&(side>=lo)&(side<=hi)
-    xx=float(np.percentile(front[pts],30));yy=float((lo+hi)/2)
+    xx=float(np.percentile(front[pts],30))
+    # Where the hand goes, sideways: with its near finger in the seam beside the asked-for door's handle (2026-11-18:
+    # the Franka Hand's fingers close together, and one sweeping across the pair's other handle stops both, so the bar
+    # is caged only if that finger closes from the seam). The seam: the gap between this handle and its neighbour, if
+    # seen; else SEAM_GAP_M past the handle's edge. The finger's middle in it: the hand's centre OPEN_HALF_M + half the
+    # finger's thickness beyond. (lat points to the robot's left: the left door's handle is the leftmost run.)
+    sgn=1. if DOOR=='left' else -1.
+    edge=lo if DOOR=='left' else hi                       # the handle's edge toward the seam
+    nb=[r for r in runs if (r[1]<=lo if DOOR=='left' else r[0]>=hi)]
+    if nb:
+        other=max(nb,key=lambda r:r[1]) if DOOR=='left' else min(nb,key=lambda r:r[0])
+        seam=(edge+(other[1] if DOOR=='left' else other[0]))/2;gap=abs(edge-(other[1] if DOOR=='left' else other[0]))
+    else:
+        seam=edge-sgn*SEAM_GAP_M;gap=None
+    yy=float(seam+sgn*(OPEN_HALF_M+FINGER_T_M/2))
     if abs(xx)>REFINE_MAX_M:
         robot.log('door_bar','rejected: moves the bar',round(xx,3),'along the approach');xx=0.
     hh=h+xx*n+yy*lat
     robot.log('door_bar',DOOR,'runs_m',[[round(a,3),round(b,3)] for a,b in runs],'chosen',[round(lo,3),round(hi,3)],
+              'seam_m',round(float(seam),4),'seam_gap_m',None if gap is None else round(float(gap),4),'hand_at_m',round(yy,4),
               'delta',(hh-h).tolist(),'door_offset',door)
     return hh
 
@@ -483,7 +498,24 @@ def wait_closed(robot,target,R,base):
 def seat(robot,h,n,lateral,R,base):
     target=h-(.129-INSERT_M)*n  # the pads' middle INSERT_M past the bar's front face (v163: 0.012)
     # Correct lateral alignment while clear of the handle, then insert.
-    move(robot,target-.10*n,R,base,1.5)
+    p=move(robot,target-.10*n,R,base,1.5)
+    if DOOR in ('left','right'):
+        # a second, closer look before going in (the finger has to land in a seam ~1 cm wide): the wrist view's seam
+        # again from 10 cm out, the aim corrected sideways (at most CLOSE_LOOK_MAX_M)
+        for k in range(3):
+            obs=observe(robot,['wrist']);cam=obs['cameras'].get('wrist')
+            if cam is not None and cam['_step']>=p['step']:break
+            p=move(robot,target-.10*n,R,base,.3)
+        if cam is not None and cam['_step']>=p['step']:
+            robot.save_image('close_look_wrist',cam['rgb'])
+            h2=refine(robot,cam,h,n)
+            dl=float(np.dot(h2-h,lateral))
+            if abs(dl)<=CLOSE_LOOK_MAX_M:
+                target=target+dl*lateral
+                robot.log('close_look','aim corrected sideways by',round(dl,4))
+                p=move(robot,target-.10*n,R,base,.6)
+            else:robot.log('close_look','correction too large, ignored',round(dl,4))
+        else:robot.log('close_look','no fresh wrist frame')
     p=move(robot,target,R,base,2.5)
     # Blocked? try beside it. With a door asked for, only millimetres: a French pair's other handle is ~2.5 cm away and
     # v163's 15/30 mm steps walked onto it (2026-11-18); the wrist view has already centred the hand on the bar.
@@ -810,6 +842,9 @@ CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the appro
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 OPEN_HALF_M = 0.039   # half the open hand's width (0.078 m): the fingers' inner faces from the hand's centre line
+CLOSE_LOOK_MAX_M = 0.03  # seat(): the closer look may move the aim sideways at most this much
+FINGER_T_M = 0.010     # a stock Franka finger's thickness across the closing direction (its middle goes in the seam)
+SEAM_GAP_M = 0.004     # with the neighbouring handle unseen: the seam's middle this far past the handle's edge
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
 REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
