@@ -453,6 +453,20 @@ def bar_in_hand(robot):
                                   'nearest_along_m':round(float(np.min(along[zone|beyond])),3) if np.any(zone|beyond) else None}
 
 
+def wait_closed(robot,target,R,base):
+    """Hold the hand on target until the fingers stop moving (the width steady to 0.5 mm twice, at most ~2.5 s): the
+    real hand is still closing a second after the grasp is sent, and its status isn't reported, so v163's check one
+    second in saw a width over 6 mm, then the pull saw ~0 and took the grip for lost (2026-11-18)."""
+    p=move(robot,target,R,base,.5,0);last=p['gripper_width_m'];steady=0
+    for k in range(8):
+        p=move(robot,target,R,base,.25,0);w=p['gripper_width_m']
+        steady=steady+1 if abs(w-last)<.0005 else 0
+        last=w
+        if steady>=2:break
+    robot.log('gripper_settled','width',round(float(p['gripper_width_m']),4),'checks',k+1)
+    return p
+
+
 def seat(robot,h,n,lateral,R,base):
     target=h-(.129-INSERT_M)*n  # the pads' middle INSERT_M past the bar's front face (v163: 0.012)
     # Correct lateral alignment while clear of the handle, then insert.
@@ -485,7 +499,7 @@ def seat(robot,h,n,lateral,R,base):
         if short<ARRIVE_M:break
         p=move(robot,target,R,base,.5)
     robot.gripper_grasp(GRASP_FORCE_N,.1)
-    p=move(robot,target,R,base,1,0)
+    p=wait_closed(robot,target,R,base)
     global CAGED
     if DOOR in ('left','right') and p['gripper_width_m']<.006:
         # The lab fridge's handle ends up deeper than the pads: the fingers close fully in front of it and trap it,
@@ -504,7 +518,7 @@ def seat(robot,h,n,lateral,R,base):
         target=target+.015*n
         move(robot,target,R,base,1,0)
         robot.gripper_grasp(GRASP_FORCE_N,.1)
-        p=move(robot,target,R,base,1,0)
+        p=wait_closed(robot,target,R,base)
     return p
 
 
