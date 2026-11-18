@@ -432,6 +432,27 @@ def refine(robot,cam,h,n):
     return hh
 
 
+def bar_in_hand(robot):
+    """Is a bar inside the closed hand? The wrist camera's points between CAGE_NEAR_M from the flange and just short of
+    the fingertips along the approach, within 2.5 cm of the hand's centre line sideways, and 2.5-10 cm above or below it
+    (clear of the finger plates; a vertical handle runs on there). (caged, detail). No fresh wrist frame: (True, ...),
+    as the fingers closed fully on what the wrist view had centred them on."""
+    p=robot.proprio();F=np.array(p['flange_pose_odom'])
+    obs=observe(robot,['wrist']);cam=obs['cameras'].get('wrist')
+    if cam is None or cam.get('_step',-1)<p['step']:
+        return True,'no fresh wrist frame: taken as caged'
+    robot.save_image('cage_check_wrist',cam['rgb'])
+    xyz=cloud(cam);valid=cam['depth']>0
+    o=F[:3,3];az=F[:3,2]/np.linalg.norm(F[:3,2]);up=np.array([0.,0.,1.])
+    lat=np.cross(az,up);lat/=max(np.linalg.norm(lat),1e-6)
+    d=xyz-o;along=d@az;vert=d@up;side=d@lat
+    zone=valid&(along>CAGE_NEAR_M)&(along<TIP_M-.005)&(abs(side)<.025)&(abs(vert)>.025)&(abs(vert)<.10)
+    beyond=valid&(along>=TIP_M-.005)&(along<TIP_M+.15)&(abs(side)<.025)&(abs(vert)>.025)&(abs(vert)<.10)
+    n_in,n_out=int(np.sum(zone)),int(np.sum(beyond))
+    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,
+                                  'nearest_along_m':round(float(np.min(along[zone|beyond])),3) if np.any(zone|beyond) else None}
+
+
 def seat(robot,h,n,lateral,R,base):
     target=h-(.129-INSERT_M)*n  # the pads' middle INSERT_M past the bar's front face (v163: 0.012)
     # Correct lateral alignment while clear of the handle, then insert.
@@ -469,10 +490,14 @@ def seat(robot,h,n,lateral,R,base):
     if DOOR in ('left','right') and p['gripper_width_m']<.006:
         # The lab fridge's handle ends up deeper than the pads: the fingers close fully in front of it and trap it,
         # which holds for the pull (the pads couldn't pull it by squeezing anyway). v163 took the closed width for an
-        # empty hand and reopened (2026-11-18). Kept as a cage.
-        CAGED=True
-        robot.log('caged','the fingers closed fully: the handle taken as caged behind the pads','width',p['gripper_width_m'])
-        return p
+        # empty hand and reopened (2026-11-18). The wrist camera tells a cage from an empty hand: a caged bar runs on
+        # above and below the fingers nearer than the fingertips; with nothing there, those pixels see the door, beyond.
+        caged,detail=bar_in_hand(robot)
+        robot.log('cage_check',caged,detail)
+        if caged:
+            CAGED=True
+            robot.log('caged','the fingers closed fully with the handle in the hand','width',p['gripper_width_m'])
+            return p
     if p['gripper_width_m']<.006:
         robot.gripper_move(.08,.1)
         move(robot,target,R,base,.8,0)
@@ -540,6 +565,8 @@ ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach cou
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
 CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the robot's centreline are the handles' area
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
+CAGE_NEAR_M = 0.06    # bar_in_hand: the hand's inside starts this far out from the flange along the approach
+CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the hand is a bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
 MIN_BAR_M = 0.014     # with door= given: a handle in the wrist view is at least this wide (the lab fridge's: ~2 cm)
 TIP_M = 0.1395        # the stock fingertips, out from the flange along its z (robot.yaml hand_m): the wrist view keeps what is beyond them
