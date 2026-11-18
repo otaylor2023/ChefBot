@@ -571,6 +571,12 @@ def cage_outcome(robot,p,n,R,base,tries=2):
             robot.log('empty_grasp','no bar inside the hand');return p
         if len(detail.get('bars_left_m') or [])>=2:
             robot.log('not_caged','both handles in the hand: pulling would hold both doors');return p
+        w_now=float(p['gripper_width_m'])
+        if w_now>CAGE_MAX_WIDTH_M and detail.get('bar_along_m') is not None and detail['bar_along_m']<CAGED_ALONG_M:
+            # the bar is deep in the hand but the fingers stopped wide: blocked open (the Franka Hand's fingers move
+            # together: one stopped by the pair's other handle stops both), nothing in front of the bar, so it slides
+            # out (2026-11-18: 'caged' at 6.03 cm, the hand pulled away from the handle)
+            robot.log('not_caged','the fingers stopped wide: blocked open, the bar not trapped','width',w_now);return p
         if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
             CAGED=True
             global GRIP_ALONG_M
@@ -794,6 +800,7 @@ YAW_STEP_DEG = 6.0     # force_pull: the pull direction turns at most this much 
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
 PULL_MAX_S = 45.0      # force_pull: at most this long
+CAGE_MAX_WIDTH_M = 0.02  # caged only if the fingers closed narrower than this (a handle ~2 cm wide can't pass them)
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
