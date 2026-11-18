@@ -629,8 +629,8 @@ def force_pull(robot,p,n,R):
     Franka estimate of the external wrench). A door's handle only moves along its arc: pulled off it, the door pushes the
     hand sideways (toward its hinge). So each step the hand moves PULL_STEP_M along the pull direction plus, sideways, with
     the measured force (COMPLY_M_PER_N), and the pull direction follows where the handle really went. No hinge or radius
-    is assumed. Nothing turns: the wrist keeps its orientation (the caged bar turns in the fingers) and the base keeps
-    its heading, translating with the handle (the arm one posture on the base).
+    is assumed. The robot turns as one piece with the door about the caged handle (the hand and the base by the
+    door's measured turn, lagging it), the arm one posture on the base.
     Stops at OPEN_DEG of door turn (the turn of the pull direction), PULL_MAX_M of travel, PULL_MAX_S, or stuck."""
     F=np.array(p['flange_pose_odom']);z0=F[:3,2]/np.linalg.norm(F[:3,2])
     grip=GRIP_ALONG_M
@@ -689,15 +689,22 @@ def force_pull(robot,p,n,R):
         # radius at most MAX_HINGE_M): with the handle barely moving the direction swung to 86 deg on 4 cm, 2026-11-18
         angle=float(np.rad2deg(np.arccos(np.clip(np.dot(d,d0),-1,1))))
         angle=min(angle,float(np.rad2deg(travel/MIN_HINGE_M)))
-        # Nothing turns: a caged vertical bar rotates about its own axis inside the closed fingers as the door opens, so
-        # the wrist keeps its starting orientation (turning it to stay square to the door made the hand pivot round the
-        # bar, and the base, facing the door's estimated normal, swung with it: the door barely opened, 2026-11-18). The
-        # base keeps its heading and translates with the handle, so the arm holds one posture on the base throughout.
-        RR=R;zz=R[:,2]
+        # The robot turns as one piece with the door, about the caged handle: the hand and the base both by the door's
+        # turn so far (the turn of the handle's real path, ROBOT_TURN_FRACTION of it so the robot lags the door, from
+        # TURN_AFTER_M of travel on), the base keeping its offset from the handle in that turned frame, so the arm holds
+        # one posture on the base and the hand stays square to the door (2026-11-18: a hand kept facing the fridge hit
+        # its edge at ~50 deg; turning the wrist alone, toward an estimated normal, pivoted the hand round the bar).
+        # The caged bar turns in the fingers: a small mismatch between the robot's turn and the door's makes no force.
+        signed=float(np.arctan2(d0[0]*d[1]-d0[1]*d[0],np.dot(d0,d)))
+        turn=ROBOT_TURN_FRACTION*signed if travel>=TURN_AFTER_M else 0.
+        Rz=Rotation.from_euler('z',turn).as_matrix()
+        RR=Rz@R;zz=RR[:,2]
         b_now=np.array(p['base_pose_odom'])
-        bp=np.array([*(base0[:2]+(target-start)[:2]),base0[2]])
+        off=Rz@np.array([base0[0]-start[0],base0[1]-start[1],0.])
+        bp=np.array([target[0]+off[0],target[1]+off[1],base0[2]+turn])
         db=bp[:2]-b_now[:2]
         if np.linalg.norm(db)>.03:bp[:2]=b_now[:2]+.03*db/np.linalg.norm(db)  # the base: at most 3 cm a step
+        dyaw=(bp[2]-b_now[2]+np.pi)%(2*np.pi)-np.pi;bp[2]=b_now[2]+float(np.clip(dyaw,-.06,.06))  # and 3.4 deg
         robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'side_N',round(float(np.linalg.norm(side_f)),1),
                   'step_m',round(step,4),'travel_m',round(travel,3),'width',round(float(p['gripper_width_m']),4))
         if angle>=OPEN_DEG:why='open';break
@@ -781,6 +788,8 @@ PULL_SOFT_N = 55.0     # force_pull: above this resistance the lead grows more s
 PULL_MAX_N = 80.0      # force_pull: above this the lead shrinks (35/60 N didn't break the lab fridge's seal, 2026-11-18)
 PULL_HOLD_N = 95.0     # force_pull: above this no advance (the arm's collision thresholds are 100 N)
 DIR_MIN_M = 0.03       # force_pull: the pull direction follows the handle's path only over at least this much of it
+ROBOT_TURN_FRACTION = 0.8  # force_pull: the robot turns this much of the door's measured turn (lagging it)
+TURN_AFTER_M = 0.05    # force_pull: and only once the handle has travelled this far
 YAW_STEP_DEG = 6.0     # force_pull: the pull direction turns at most this much a step
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 0.90      # force_pull: at most this much handle travel
