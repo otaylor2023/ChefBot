@@ -145,13 +145,15 @@ class RobotLayer:
                 "base_in_contact": False, **self._wrench(s)}  # fmt: skip  (the real base senses no contact)
 
     def _wrench(self, s) -> dict:
-        """The external wrench on the end effector, where the hardware estimates one (the real FR3: Franka's own, from its
+        """The external wrench ON the end effector (what the world pushes it with), where the hardware estimates one (the real FR3: Franka's own, from its
         joint torque sensors, a few N at slow speeds; it reads a few N at rest: take a baseline before using it). As the
         arm base frame has it, and turned into odometry (the frame of flange_pose_odom). Force first, then torque."""
         w = getattr(s, "ee_wrench", None)
         if w is None:
             return {"ee_wrench_root": None, "ee_wrench_odom": None}
-        w = np.asarray(w, dtype=float)
+        # The sign: on the FR3 Franka's O_F_ext_hat_K is the wrench the hand exerts, not the one on it (tested
+        # 2026-11-18: pushing the hand toward the fridge, +x, read fx -10 N; pulling it back read +5..+12 N): negated here
+        w = -np.asarray(w, dtype=float)
         R = (np.linalg.inv(self.ctl.odom) @ self.ctl.root())[:3, :3]
         return {"ee_wrench_root": [float(v) for v in w], "ee_wrench_odom": [float(v) for v in (*(R @ w[:3]), *(R @ w[3:6]))]}
 
