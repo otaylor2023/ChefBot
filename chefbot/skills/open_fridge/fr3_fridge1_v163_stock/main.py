@@ -618,8 +618,10 @@ def force_pull(robot,p,n,R):
         moved=float(np.linalg.norm(actual[:2]-trail[-1][:2]))
         if resist>PULL_MAX_N:lead=max(PULL_STEP_M*.5,lead*.6)
         elif moved<.004:lead=min(PULL_LEAD_MAX_M,lead+(.006 if resist<PULL_SOFT_N else .003))  # pull harder, slower past soft
-        elif moved>.008:lead=max(PULL_STEP_M,lead*.9)
-        step=0. if resist>1.5*PULL_MAX_N else lead  # far over the limit (the door at its stop, a snag): hold
+        # moving: back to pulling speed at once (the lead that broke a seal would otherwise swing the door faster than
+        # the wrist and the pull direction may turn, into its stop)
+        elif moved>.008:lead=max(PULL_STEP_M,min(lead*.6,2.5*PULL_STEP_M))
+        step=0. if resist>PULL_HOLD_N else lead  # far over the limit (the door at its stop, a snag): hold
         # going with the door's sideways push: gentle and capped, or against a stiff door the correction overshoots and
         # grows each step (a simulated stiff door at its stop ran away)
         comply=COMPLY_M_PER_N*side_f
@@ -630,10 +632,20 @@ def force_pull(robot,p,n,R):
             trail.append(actual.copy());travel+=moved;stuck=0
         else:
             stuck+=1
-        if len(trail)>=4:  # the pull direction: where the handle really went over the last few steps
-            v=trail[-1]-trail[-4];v[2]=0.
-            if np.linalg.norm(v)>.012:d=.6*d+.4*v/np.linalg.norm(v);d/=np.linalg.norm(d)
+        # the pull direction: where the handle really went, from the newest point back to the latest one at least
+        # DIR_MIN_M behind it (however many steps that is), turning at most YAW_STEP_DEG a step
+        back=next((q for q in reversed(trail[:-1]) if np.linalg.norm((trail[-1]-q)[:2])>=DIR_MIN_M),None)
+        if back is not None:
+            v=trail[-1]-back;v[2]=0.
+            if np.linalg.norm(v)>0:
+                dn=.6*d+.4*v/np.linalg.norm(v);dn/=np.linalg.norm(dn)
+                turn_a=float(np.arctan2(d[0]*dn[1]-d[1]*dn[0],np.dot(d,dn)))
+                turn_a=float(np.clip(turn_a,-np.deg2rad(YAW_STEP_DEG),np.deg2rad(YAW_STEP_DEG)))
+                c,s_=np.cos(turn_a),np.sin(turn_a);d=np.array([c*d[0]-s_*d[1],s_*d[0]+c*d[1],0.])
+        # the door's turn: the turn of the pull direction, but never more than the handle's travel allows (an arc of
+        # radius at most MAX_HINGE_M): with the handle barely moving the direction swung to 86 deg on 4 cm, 2026-11-18
         angle=float(np.rad2deg(np.arccos(np.clip(np.dot(d,d0),-1,1))))
+        angle=min(angle,float(np.rad2deg(travel/MIN_HINGE_M)))
         # the wrist square to the door: the approach (flange z) along -d, turned about the vertical, rate-limited
         want=float(np.arctan2(-d[1],-d[0])-np.arctan2(z0[1],z0[0]));want=(want+np.pi)%(2*np.pi)-np.pi
         yaw_now+=float(np.clip(want-yaw_now,-np.deg2rad(YAW_STEP_DEG),np.deg2rad(YAW_STEP_DEG)))
@@ -724,8 +736,10 @@ PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path
 PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
 COMPLY_M_PER_N = 0.00025 # force_pull: how far the hand moves with the door's sideways push, per N
 COMPLY_MAX_M = 0.015   # force_pull: and at most this much a step
-PULL_SOFT_N = 35.0     # force_pull: above this resistance, smaller steps (the seal, the door's weight)
-PULL_MAX_N = 60.0      # force_pull: above this, no advance this step
+PULL_SOFT_N = 55.0     # force_pull: above this resistance the lead grows more slowly (the seal, the door's weight)
+PULL_MAX_N = 80.0      # force_pull: above this the lead shrinks (35/60 N didn't break the lab fridge's seal, 2026-11-18)
+PULL_HOLD_N = 95.0     # force_pull: above this no advance (the arm's collision thresholds are 100 N)
+DIR_MIN_M = 0.03       # force_pull: the pull direction follows the handle's path only over at least this much of it
 YAW_STEP_DEG = 6.0     # force_pull: the wrist turns at most this much a step
 BASE_BACK_M = 0.50     # force_pull: the base keeps this far back from the handle along the door's normal
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
