@@ -201,7 +201,10 @@ def dino_handle(robot, cam):
         pts = xyz[strip]
         if len(pts) < 20: continue
         lo, hi = np.percentile(pts[:, 2], [5, 95])
-        h = np.median(pts, axis=0); h[0] = np.percentile(pts[:, 0], 30); h[2] = float(np.clip(GRASP_Z_M, lo + .03, hi - .03))
+        # the bar's front: its nearest points (a box around both handles takes in the seam, through which the depth is
+        # deep inside the fridge: the nearer 30% put the handle 3-5 cm too deep and the fingers closed short, 2026-11-18)
+        front = np.percentile(pts[:, 0], 10); pts = pts[pts[:, 0] < front + .03]
+        h = np.median(pts, axis=0); h[0] = front; h[2] = float(np.clip(GRASP_Z_M, lo + .03, hi - .03))
         found.append({'box': [x0, y0, x1, y1], 'score': float(det['score']), 'label': det.get('label'), 'h': h.tolist(), 'pair': bool(pair),
                       'zrange': [float(lo), float(hi)]})
     img = cam['rgb'].copy()
