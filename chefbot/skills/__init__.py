@@ -40,7 +40,8 @@ HOST_INTERFACES = ("host-v1",)  # run in the agent's process on a session's host
 OFFERED_WITH = {"robot-api-v1": ("robot-api-v1",), "chefbot-v1": ("chefbot-v1", "host-v1")}  # a session's API: its skills'
 IMPORTED_INTERFACES = ("wholebody-v2",)  # agentic-skills-exploration's robot API: kept as lab starting points, never run
 KEYS = {"name", "version", "entry", "interface", "envs", "sandboxed", "robot", "needs", "description", "arm_only", "cameras",
-        "args", "speed", "models", "assumes", "privileged", "provenance", "imported_from"}  # fmt: skip
+        "args", "speed", "models", "assumes", "privileged", "provenance", "imported_from",
+        "real"}  # fmt: skip  (real: on the real robot, run_real's defaults: {map: DIR, start_at: PLACE})
 ARG_TYPES = {"string", "number", "integer", "boolean"}
 
 

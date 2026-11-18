@@ -52,3 +52,6 @@ args:
     default: auto
     doc: 'which door: left (hinged on its left: the left bar of a French pair), right, or auto (v163: the bar farther
       from the robot, its hinge on that side)'
+real:  # on the real robot (run_real's defaults; --no-start-at to start where the robot is)
+  map: maps/src_kitchen_work      # the base kept off its counters and fixtures
+  start_at: fridge_left           # the base driven here first, by mocap (marked facing the left door)

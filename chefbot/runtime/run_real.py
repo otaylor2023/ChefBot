@@ -59,6 +59,7 @@ def main() -> None:
                     "off its counters and fixtures and no faster than it can stop (a move into one stops the robot)")
     ap.add_argument("--start-at", metavar="PLACE", help="drive the base first to this place of --map's (places.yaml / marked.yaml; "
                     "mark one with python -m chefbot.environments.real.place mark NAME --map DIR), by mocap, within 1 cm / 1 deg")
+    ap.add_argument("--no-start-at", action="store_true", help="don't drive to the skill's start place (its manifest's real.start_at): start where the robot is")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
     ap.add_argument("--solver", help="the arm solver (embodiments/arm_solvers: qp, osc, legacy; default the robot's)")
@@ -86,6 +87,13 @@ def main() -> None:
         print(f"[run_real] note: {skill.path} was built for robot {skill.robot}; running it on {robot.name} (the real robot)")
     access = {**skill.access(), "confirm_moves": a.confirm}
     base = "hold" if (a.arm or access.get("arm_only")) else a.base_mode  # the base moves unless --arm (or an arm-only skill)
+    real = skill.manifest.get("real") or {}  # the skill's own defaults on the real robot: its map, the place it starts at
+    if a.map is None and real.get("map"):
+        a.map = str(REPO / real["map"]) if not Path(real["map"]).is_absolute() else real["map"]
+        print(f"[run_real] the skill's map: {a.map}")
+    if a.start_at is None and real.get("start_at") and not a.no_start_at and base != "hold":
+        a.start_at = real["start_at"]
+        print(f"[run_real] the skill starts at {a.start_at} (--no-start-at: where the robot is)")
     if a.arm and not access.get("arm_only"):
         print("[run_real] --arm: the base holds; act's base part is held where the base is")
         access["base_hold"] = True
