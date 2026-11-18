@@ -275,6 +275,10 @@ def refine(robot,cam,h,n):
     xyz=cloud(cam);lat=np.array([-n[1],n[0],0.])
     delta=xyz-h;front=delta@n;side=delta@lat
     region=(cam['depth']>0)&(abs(front)<.18)&(abs(side)<.10)&(abs(delta[:,:,2])<.09)
+    # The hand's own fingertips (~0.14 m out from the flange, beside the wrist camera) are in this view: a bar's mask
+    # touching them merged into one component and moved the bar 15 cm onto the fingers (2026-11-18). Keep only depth
+    # beyond them.
+    region&=cam['depth']>HAND_DEPTH_M
     values=front[region]
     if len(values)<100:return h
     # The broad door surface is the dominant depth mode; a handle is in front of it.
@@ -294,6 +298,7 @@ def refine(robot,cam,h,n):
             yy=float(np.median(side[good]));xx=float(np.percentile(front[good],30))
             width=float(np.percentile(side[good],90)-np.percentile(side[good],10))
             if width>.065:continue
+            if abs(xx)>REFINE_MAX_M:continue  # a correction, not a different object: the pole camera's estimate is good to cm
             score=abs(yy)+.15*abs(xx)+.02*max(0,.08-span)
             candidates.append((score,xx,yy,label))
         return candidates,mask
@@ -419,6 +424,8 @@ GRASP_FORCE_N = 40.0  # set by run(force_n=): the real Franka Hand only squeezes
 INSERT_M = 0.03       # set by run(insert_m=): how far past the bar's front face the pads' middle goes (v163: 0.012)
 ARRIVE_M = 0.004      # set by run(arrive_mm=): how close along the approach counts as seated before closing (v163: 0.012)
 DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v163: the outer bar, the hinge on its side)
+HAND_DEPTH_M = 0.16   # the wrist camera's points nearer than this are the hand's own fingers (tips ~0.14 m out)
+REFINE_MAX_M = 0.06   # the wrist refinement may move the bar at most this far along the approach
 
 
 def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float = 4.0, door: str = 'auto'):

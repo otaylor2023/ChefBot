@@ -29,7 +29,8 @@ description: 'fr3_fridge1_v163_grasp for the stock fingers: on the real robot (2
   and too shallow (the pads aimed 12 mm past the bar''s front face, and it closed once within 12 mm of that). Here
   the pads aim insert_m past the face (default 30 mm), the hand settles to within arrive_mm (default 4 mm) before
   closing, and door= picks the left or right door''s handle and its hinge side (default auto: v163''s outer bar).
-  Everything else unchanged.'
+  The wrist camera's refinement ignores the hand's own fingertips (nearer than 0.16 m) and moves the bar at most
+  6 cm (2026-11-18: a bar merged with the fingertips moved it 15 cm toward the robot). Everything else unchanged.'
 args:
   force_n:
     type: number
