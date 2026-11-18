@@ -175,6 +175,50 @@ def geometric_bar_boxes(robot,cam):
     return kept
 
 
+def dino_handle(robot, cam):
+    """The asked-for door's handle in the pole view by Grounding DINO (2026-11-18: the edge search took the shiny
+    doors' vertical reflections for handles). Tall narrow boxes only (the freezer's handle is horizontal), each placed in
+    3-D from the depth in its middle strip; the left door's handle is the one farthest to the robot's left (y), the right
+    door's the farthest right. The point: the bar's front (the nearer 30% of its depth), at GRASP_Z_M if the box spans
+    it. None: no handle found (the edge search is used)."""
+    try:
+        dets = robot.detect(cam['rgb'], ['vertical refrigerator door handle', 'door handle'], model='grounding-dino', threshold=.2)
+    except Exception as exc:  # noqa: BLE001  (no vision server: the edge search)
+        robot.log('dino_handle', 'detect failed', str(exc)[:160]); return None
+    xyz = cloud(cam); depth = cam['depth']; found = []
+    for det in dets:
+        x0, y0, x1, y1 = [int(round(v)) for v in det['box']]
+        x0, x1 = max(0, x0), min(depth.shape[1] - 1, x1); y0, y1 = max(0, y0), min(depth.shape[0] - 1, y1)
+        w, ht = x1 - x0, y1 - y0
+        if w < 4 or ht < 50 or ht < 1.8 * w: continue
+        mid = (x0 + x1) // 2; half = max(2, int(.25 * w))
+        near = depth[y0:y1, x0:x1]; dz = float(np.median(near[near > 0])) if np.any(near > 0) else 0.
+        pair = dz > 0 and w * dz / cam['K'][0, 0] > .04  # wider than one handle: both handles in one box (2026-11-18)
+        if pair:  # aim at the asked-for door's side of the box (image left is the robot's left)
+            mid = x0 + w // 4 if DOOR == 'left' else x1 - w // 4; half = max(2, w // 10)
+        strip = np.zeros(depth.shape, bool); strip[y0 + 3:y1 - 2, mid - half:mid + half + 1] = True
+        strip &= (depth > 0) & (xyz[:, :, 0] > .3) & (xyz[:, :, 0] < 1.1) & (abs(xyz[:, :, 1]) < .45)
+        pts = xyz[strip]
+        if len(pts) < 20: continue
+        lo, hi = np.percentile(pts[:, 2], [5, 95])
+        h = np.median(pts, axis=0); h[0] = np.percentile(pts[:, 0], 30); h[2] = float(np.clip(GRASP_Z_M, lo + .03, hi - .03))
+        found.append({'box': [x0, y0, x1, y1], 'score': float(det['score']), 'label': det.get('label'), 'h': h.tolist(), 'pair': bool(pair),
+                      'zrange': [float(lo), float(hi)]})
+    img = cam['rgb'].copy()
+    for f in found:
+        cv2.rectangle(img, tuple(f['box'][:2]), tuple(f['box'][2:]), (0, 255, 0), 2)
+    robot.save_image('dino_handles', img)
+    robot.log('dino_handle', 'detections', len(dets), 'tall', [[round(v, 3) for v in f['h']] + [round(f['score'], 2)] for f in found])
+    if not found: return None
+    # duplicates of one handle (two queries): merge boxes within 1.5 cm sideways, keeping the higher score
+    merged = []
+    for f in sorted(found, key=lambda f: -f['score']):
+        if all(abs(f['h'][1] - g['h'][1]) > .015 for g in merged): merged.append(f)
+    pick = max(merged, key=lambda f: f['h'][1]) if DOOR == 'left' else min(merged, key=lambda f: f['h'][1])
+    robot.log('dino_handle', DOOR, 'handles_y', sorted(round(f['h'][1], 3) for f in merged), 'chosen', [round(v, 3) for v in pick['h']])
+    return pick
+
+
 def locate(robot, cam):
     """Detect vertical bars, reject robot depth, and use the stated approach-side prior."""
     views=cam if isinstance(cam,list) else [cam]
@@ -237,7 +281,12 @@ def locate(robot, cam):
     paired=[c for c in groups if abs(c['h'][0]-h[0])<.08 and .025<abs(c['h'][1]-h[1])<.25
             and abs(c['h'][2]-h[2])<.25 and c['score']>.45*selected['score']]
     central=[c for c in candidates if abs(c['h'][1])<CENTRAL_Y_M]
-    if DOOR in ('left','right') and central:
+    dino=dino_handle(robot,views[0]) if DOOR in ('left','right') else None
+    if dino is not None:
+        selected=dict(selected,view=0,box=dino['box'],h=dino['h'],source='grounding-dino')
+        h=np.array(selected['h'])
+        robot.log('door_asked',DOOR,'dino',np.round(h,3).tolist())
+    elif DOOR in ('left','right') and central:
         # The door asked for: the pole camera only aims at the handles, the wrist camera picks the door's handle
         # (door_bar). The pole camera's bars on this shiny fridge are unreliable (2026-11-18: its best was the fridge's
         # side edge in one run, a stray edge 6 cm off the handles in another), but the robot is parked facing the

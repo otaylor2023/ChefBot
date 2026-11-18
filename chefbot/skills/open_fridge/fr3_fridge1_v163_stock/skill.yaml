@@ -7,7 +7,8 @@ envs:
 sandboxed: true
 robot: tidybot_fr3
 speed: normal
-models: {}
+models:
+  grounding-dino: {runs: vision_models}   # door= : the handles in the pole view
 assumes: the start rule of its lab's task, unless door= says which door
 privileged: false
 provenance:
