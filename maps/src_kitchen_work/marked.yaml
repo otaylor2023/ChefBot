@@ -20,13 +20,13 @@ island_south:
   note: 'the island''s south station 3 in closer to it: 0.374 m out from its edge
     (the built one 0.45; 2026-11-06)'
 fridge_left:
-  x: 2.9568
-  y: -1.3881
+  x: 2.9501
+  y: -1.4618
   yaw_deg: -4.72
   marked: '2026-11-18T15:09:44'
-  note: facing the left fridge door, 0.48 m back from its handle (open_fridge's stand-off; moved there 2026-11-18
-    from run 1118-163301's base, 4.9 cm back and 8.8 cm left of where the user parked it, so the skill needn't drive
-    the base before reaching)
+  note: facing the left fridge door, 0.48 m back from its handle (open_fridge's stand-off), where open_fridge's
+    base went before reaching on runs 1118-163822, -164203, -164703 (7.4 cm right of the 11-18 16:35 place,
+    itself 4.9 cm back of where the user parked it), so the skill needn't move the base before reaching
   as_marked:
     x: 2.9981
     y: -1.4797
