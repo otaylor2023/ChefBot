@@ -8,15 +8,16 @@
 D="$(cd "$(dirname "$0")" && pwd)"
 BIN="$D/build/chefbot_gripper_driver"
 [[ -x "$BIN" ]] || { echo "not built: $D/build.sh" >&2; exit 1; }
-sudo -n cpufreq-set -c 0 -g performance 2>/dev/null || true  # (launch.sh asked for sudo once; OpenSai's does the same)
+sudo -n cpufreq-set -c 2 -g performance 2>/dev/null || true  # (launch.sh asked for sudo once; OpenSai's does the same)
 RT=(); chrt -rr 99 true 2>/dev/null && RT=(chrt -rr 99)
 first=("$@")
 trap 'kill -INT "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' INT USR1
 trap 'kill -TERM "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM
 while true; do
-	# CPU 0 only: the arm driver runs on CPU 1 at the same real-time priority (launch_driver.sh), and sharing it with this
-	# busy loop starved the arm driver of its 1 kHz packets (2026-11-18: communication_constraints_violation, 3 starts)
-	"${RT[@]}" taskset 0x1 "$BIN" default_config.xml "${first[@]}" &
+	# CPU 2 only: not CPU 1, where the arm driver runs at the same real-time priority (launch_driver.sh: sharing it
+	# starved the arm driver of its 1 kHz packets, 2026-11-18, communication_constraints_violation, 3 starts), and not
+	# CPU 0, the kernel's housekeeping CPU (pinned there, the network and shells froze, 2026-11-18)
+	"${RT[@]}" taskset 0x4 "$BIN" default_config.xml "${first[@]}" &
 	child=$!
 	wait "$child"
 	rc=$?

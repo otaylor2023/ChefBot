@@ -274,6 +274,10 @@ int main(int argc, char** argv) {
           redis_exchange_data.desired_force = local_desired_force;
           redis_exchange_data.mode = local_mode;
         }
+        // 1 kHz is plenty: without a pause this thread spun on Redis round trips, at the driver's real-time priority
+        // 99, ~100% of a CPU; pinned to CPU 0 it starved the kernel's own work there, and the network and shells
+        // froze (2026-11-18)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
     } catch (...) {
       {
