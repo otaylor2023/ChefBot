@@ -189,7 +189,8 @@ start_base_driver() {  # ours (onboard/drivers/base), a part like the others; a 
 	BASE_PID=$!
 	PIDS+=("$BASE_PID")
 	NAMES[$BASE_PID]="the base driver"
-	wait_for_key "hb1::current_pose" "[" 15
+	BASE_T0=$SECONDS
+	[[ "${1:-}" == --no-wait ]] || wait_for_key "hb1::current_pose" "[" 15
 }
 
 stop_base_driver() {  # out of the watched parts first (its exit is ours), then until it has let go of the CAN bus
@@ -335,11 +336,39 @@ wait_for_key() {  # key, what must be in its value, timeout
 	done
 }
 
+if $ARM_DRIVER && pgrep -f "[s]ai_franka_robot_redis_driver" >/dev/null; then
+	echo "an arm driver is already running: stop it first (or pass --no-arm-driver)" >&2
+	exit 1
+fi
+# The parts that need no other part start first, together: the gripper (its homing ~10 s), the base driver, the
+# mocap publisher. The arm driver and then OpenSai (it holds the arm: after the driver) come up meanwhile; each part is
+# waited for before the onboard server, which needs them all. (They ran one after another: the base and mocap waited
+# for the gripper's homing.)
+if $ARM_DRIVER || $GRIPPER; then sudo -v; fi  # the arm's and the gripper's launchers set CPU governors with sudo
+pgrep -x redis-server >/dev/null || redis-server --daemonize yes >/dev/null
+if $GRIPPER; then
+	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting$($HOME_GRIPPER && $GRIPPER_OURS && echo ", homing the hand (~10 s: keep it empty)")..."
+	redis-cli DEL opensai::FrankaRobot::gripper::ready >/dev/null  # a stale "1" would look ready
+	GRIPPER_ARGS=(); if $HOME_GRIPPER && $GRIPPER_OURS; then GRIPPER_ARGS=(--home); fi
+	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}" ${GRIPPER_ARGS[@]+"${GRIPPER_ARGS[@]}"}) >"$LOGS/gripper.log" 2>&1 &
+	PIDS+=($!)
+	NAMES[$!]="the gripper driver"
+	GRIPPER_PID=$!
+fi
+if $BASE; then
+	echo "3) hb1 base driver (max vel $MAX_VEL_XY m/s, $MAX_VEL_YAW rad/s): starting..."
+	start_base_driver --no-wait
+fi
+if $MOCAP; then
+	echo "4) mocap publisher: starting..."
+	redis-cli DEL chefbot-tidy::tracking_valid >/dev/null  # a stale value from an earlier run would look live
+	bash "$(dirname "$0")/mocap.sh" --quiet 2>"$LOGS/mocap.log" &
+	PIDS+=($!)
+	NAMES[$!]="the mocap publisher"
+	MOCAP_PID=$! MOCAP_T0=$SECONDS
+fi
+
 if $ARM_DRIVER; then
-	if pgrep -f "[s]ai_franka_robot_redis_driver" >/dev/null; then
-		echo "an arm driver is already running: stop it first (or pass --no-arm-driver)" >&2
-		exit 1
-	fi
 	echo "0) Franka arm driver ($ARM_WHICH): starting..."
 	sudo -v  # its launcher sets the CPU governor with sudo: ask here, not in the background
 	pgrep -x redis-server >/dev/null || redis-server --daemonize yes >/dev/null
@@ -384,13 +413,6 @@ else
 fi
 
 if $GRIPPER; then
-	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting$($HOME_GRIPPER && $GRIPPER_OURS && echo ", homing the hand (~10 s: keep it empty)")..."
-	redis-cli DEL opensai::FrankaRobot::gripper::ready >/dev/null  # a stale "1" would look ready
-	GRIPPER_ARGS=(); if $HOME_GRIPPER && $GRIPPER_OURS; then GRIPPER_ARGS=(--home); fi
-	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}" ${GRIPPER_ARGS[@]+"${GRIPPER_ARGS[@]}"}) >"$LOGS/gripper.log" 2>&1 &
-	PIDS+=($!)
-	NAMES[$!]="the gripper driver"
-	GRIPPER_PID=$!
 	wait_for_key "opensai::FrankaRobot::gripper::ready" "1" 30
 	echo "2) Franka gripper driver: up"
 else
@@ -398,22 +420,16 @@ else
 fi
 
 if $BASE; then
-	echo "3) hb1 base driver (max vel $MAX_VEL_XY m/s, $MAX_VEL_YAW rad/s): starting..."
-	start_base_driver
+	wait_for_key "hb1::current_pose" "[" $((15 - (SECONDS - BASE_T0) > 1 ? 15 - (SECONDS - BASE_T0) : 1))
 	echo "3) hb1 base driver: up"
 else
 	echo "3) base driver skipped"
 fi
 
 if $MOCAP; then
-	echo "4) mocap publisher: starting..."
-	redis-cli DEL chefbot-tidy::tracking_valid >/dev/null  # a stale value from an earlier run would look live
-	bash "$(dirname "$0")/mocap.sh" --quiet 2>"$LOGS/mocap.log" &
-	PIDS+=($!)
-	NAMES[$!]="the mocap publisher"
-	deadline=$((SECONDS + 10))
+	deadline=$((MOCAP_T0 + 10))
 	until [[ -n "$(redis-cli GET chefbot-tidy::tracking_valid 2>/dev/null)" ]]; do
-		if ! kill -0 "${PIDS[-1]}" 2>/dev/null || (( SECONDS >= deadline )); then
+		if ! kill -0 "$MOCAP_PID" 2>/dev/null || (( SECONDS >= deadline )); then
 			echo "4) mocap publisher: NOT up (not localized; see $LOGS/mocap.log)" >&2
 			break
 		fi
