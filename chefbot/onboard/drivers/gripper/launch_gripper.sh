@@ -11,8 +11,8 @@ BIN="$D/build/chefbot_gripper_driver"
 sudo -n cpufreq-set -c 2 -g performance 2>/dev/null || true  # (launch.sh asked for sudo once; OpenSai's does the same)
 # Not real-time: the hand's commands take half a second and more, and at real-time priority 99 this driver starved the
 # arm driver and then the kernel (2026-11-18: "sched: RT throttling activated", the network and shells froze, the NUC
-# restarted three times). An ordinary process, a little ahead of the others.
-RT=(nice -n -5)
+# restarted three times). An ordinary process (a negative nice needs root).
+RT=()
 first=("$@")
 trap 'kill -INT "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' INT USR1
 trap 'kill -TERM "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM
