@@ -806,6 +806,40 @@ def base_then_arm(robot,pos,R,base,arm_seconds):
     return move(robot,pos,R,base,arm_seconds)
 
 
+READY_Q = (0.0, -1.34, 0.0, -2.01, 0.0, 1.62, 0.785)  # the robot's ready position (interface/workspace.py's READY)
+READY_SPEED = 0.3  # rad/s, the fastest joint, going there
+
+
+def release_and_ready(robot):
+    """After the pull: open the fingers and wait until they are open (wider than 7 cm, at most ~4 s), the hand held
+    where it is; back the hand 10 cm straight out of the handle (the base held); then the arm to the ready position by
+    its joints (a straight line in joint space), the base held."""
+    p=robot.proprio();F=np.array(p['flange_pose_odom']);b=np.array(p['base_pose_odom'])
+    robot.gripper_move(.08,.1)
+    for k in range(16):
+        p=move(robot,F[:3,3],F[:3,:3],b,.25,0)
+        if p['gripper_width_m']>=.07:break
+    opened=float(p['gripper_width_m'])
+    robot.log('released','width',round(opened,4),'waited_s',round(.25*(k+1),2))
+    if opened<.07:
+        robot.log('release','the fingers did not open: staying put');return {'open':False,'width_m':opened,'ready':False}
+    z=F[:3,2]/np.linalg.norm(F[:3,2])
+    p=move(robot,F[:3,3]-.10*z,F[:3,:3],b,1.5,0)  # out of the handle along the hand's approach
+    q0=np.array(p['arm_q'],dtype=float);q1=np.array(READY_Q)
+    far=float(np.abs(q1-q0).max())
+    if far>.01:
+        n=max(10,int(np.ceil(far/READY_SPEED*15)))
+        rows=[[*(q0+(q1-q0)*(k/n)).tolist(),0.0] for k in range(1,n+1)]+[[*q1.tolist(),0.0]]*15
+        r=robot.act_joints(rows)
+        for _ in range(6):  # the speed profile may move the joints slower than these rows: hold until there
+            if r['steps'][-1]['pos_error_m']<.01:break
+            r=robot.act_joints([[*q1.tolist(),0.0]]*15)
+        err=float(r['steps'][-1]['pos_error_m'])
+    else:err=far
+    robot.log('ready','within_deg',round(float(np.rad2deg(err)),1))
+    return {'open':True,'width_m':opened,'ready':bool(err<.02)}
+
+
 def let_go(robot,p,n,R):
     """Open the fingers and back the hand 8 cm straight out from the door."""
     F=np.array(p['flange_pose_odom']);robot.gripper_move(.08,.1)
@@ -1007,6 +1041,7 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
             out=force_pull(robot,p,n,R,side);out['attempts']=attempt+1
             if out['reason'].startswith('lost the handle') and attempt+1<GRASP_TRIES:
                 why=out['reason'];let_go(robot,robot.proprio(),n,R);continue
+            out['released']=release_and_ready(robot)
             return out
         break  # (door=auto, not caged: v163's pull below)
     # Follow the observed hand, allowing radial compliance, and identify the hinge radius.
