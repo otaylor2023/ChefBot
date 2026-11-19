@@ -723,11 +723,17 @@ def force_pull(robot,p,n,R,side=1):
         # run 1118-155805.)
         now_t=p['sim_time_s'];dt=float(np.clip(now_t-t_prev,.05,.5));t_prev=now_t
         ang_A=float(np.deg2rad(angle_of(A)))
+        rm=max(r_model,.2)
         if resist>PULL_HOLD_N:cmd=ang_A+.5*(cmd-ang_A)
         else:
             v=PULL_SPEED_MPS*float(np.clip((PULL_MAX_N-resist)/(PULL_MAX_N-PULL_SOFT_N),0.,1.))
-            cmd+=v*dt/max(r_model,.2)
-        cmd=float(np.clip(cmd,ang_A,ang_A+PULL_LEAD_MAX_M/max(r_model,.2)))
+            # the lead grows at most LEAD_GROW_M a step while the door holds (2026-11-18 16:23: it reached 10 cm in ~1 s
+            # on the seal; the seal let go, the arm lunged after the target and a joint's torque tripped Franka's
+            # reflex, tau_J_range_violation: the arm dropped)
+            cmd=cmd+v*dt/rm if moved>.004 else min(cmd+v*dt/rm,max(cmd,ang_A)+LEAD_GROW_M/rm)
+        # the door moving: the lead at most LEAD_MOVING_M (the door already follows; what's left over is a lunge)
+        cap=(LEAD_MOVING_M if moved>.004 else PULL_LEAD_MAX_M)/rm
+        cmd=float(np.clip(cmd,ang_A,ang_A+cap))
         step=(cmd-ang_A)*rr  # the lead (m)
         # the hinge from the handle's real path, once it has curved enough to say (a circle through the trail)
         if travel>=FIT_AFTER_M and len(trail)>=6 and steps%4==0:
@@ -925,6 +931,8 @@ BASE_TURN_RAD = 0.06   # force_pull: and its turn limit
 PULL_MIN_N = 15.0      # force_pull: while the door moves, the lead isn't cut back unless it resists more than this
 RADIAL_DEADBAND_N = 5.0 # force_pull: radial pushes below this are the estimate's bias, not the door: ignored
 PULL_MOVING_MAX_M = 0.02 # force_pull: while the door moves, the lead at most this (~8 cm/s: the pace the base kept up with)
+LEAD_GROW_M = 0.006     # force_pull: the lead grows at most this a step while the door doesn't move
+LEAD_MOVING_M = 0.04    # force_pull: and is at most this while the door moves (a seal letting go: no lunge)
 PULL_SPEED_MPS = 0.08   # force_pull: the target's speed along the door's arc while the door doesn't push back hard
 PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
 PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
