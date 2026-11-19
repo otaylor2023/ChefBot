@@ -24,7 +24,7 @@ while true; do
 	child=$!
 	wait "$child"
 	rc=$?
-	first=()
+	first=(--restart)  # a restart never homes (the hand may be holding something)
 	echo "=== [$(date +%H:%M:%S)] the gripper driver exited ($rc): starting it again in 2 s (no homing) ===" >&2
 	sleep 2
 done

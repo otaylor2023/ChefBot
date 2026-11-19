@@ -138,8 +138,10 @@ int main(int argc, char** argv) {
   GRIPPER_BUSY_KEY           = redis_prefix + config.robot_name + "::gripper::busy";
   GRIPPER_RESULT_KEY         = redis_prefix + config.robot_name + "::gripper::result";
   bool force_homing = false;
+  bool never_home = false;  // --restart: launch_gripper.sh restarting it mid-run
   for (int i = 2; i < argc; ++i) {
     if (std::string(argv[i]) == "--home") force_homing = true;
+    if (std::string(argv[i]) == "--restart") never_home = true;
   }
 
   // start redis client
@@ -328,6 +330,14 @@ int main(int argc, char** argv) {
     // Homed already (a restart of this driver), the fingers stay where they are.
     franka::GripperState gripper_state = gripper.readOnce();
     bool homed = false;
+    if (never_home && !(gripper_state.max_width > 0.0)) {
+      // A restart mid-run never homes: homing is a full open and close, and the hand may be holding something (2026-11-18:
+      // the hand dropped its connection during a pull, came back unhomed, and the restart homed it around the handle:
+      // its widest became 6.4 cm). Assume the stock hand's widest; the i key re-homes when the hand is empty.
+      std::cout << "the hand isn't homed, but this is a restart: NOT homing (assuming max width 0.078; press i in "
+                   "launch.sh to home it, the hand empty)" << std::endl;
+      gripper_state.max_width = 0.078;
+    }
     if (force_homing || !(gripper_state.max_width > 0.0)) {
       std::cout << "homing the gripper (max width " << gripper_state.max_width << ")" << std::endl;
       gripper.homing();
