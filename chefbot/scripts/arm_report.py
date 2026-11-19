@@ -39,6 +39,10 @@ def load(path: Path) -> dict:
     goal = [tuple(r["goal"]) if r.get("goal") else None for r in rows]
     w = np.array([r["w"] if r.get("w") is not None else np.nan for r in rows])
     f = np.array([r["f"] if r.get("f") else [np.nan] * 3 for r in rows])
+    fx = np.array([r["fx"][:3] if r.get("fx") else [np.nan] * 3 for r in rows])
+    if np.isfinite(fx).any():  # Franka's own estimate is there: use it (ours stays in the file)
+        print("force: Franka's estimate (O_F_ext_hat_K)")
+        f = fx
     return {"t": t, "q": q, "dq": dq, "goal": goal, "w": w, "f": f, "ctl": [r.get("ctl") for r in rows],
             "gm": [r.get("gm") for r in rows], "gf": [r.get("gf") for r in rows]}
 

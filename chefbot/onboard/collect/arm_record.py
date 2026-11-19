@@ -46,8 +46,14 @@ KEYS = {
     "gw": f"{G}::desired_width",
     "gf": f"{G}::desired_force",
     "gs": f"{G}::grasp_success",
+    # Franka's own estimates (ChefBot's arm driver build, onboard/drivers/franka, on the robot 2026-11-18; absent
+    # with OpenSai's driver): the wrench on the end effector in the arm base frame, and each joint's external torque
+    "fx": f"{S}::O_F_ext_hat_K",
+    "tx": f"{S}::tau_ext_hat_filtered",
+    "gb": f"{G}::busy",
+    "gr": f"{G}::result",
 }
-VECTORS = ("q", "dq", "tau", "g", "goal")
+VECTORS = ("q", "dq", "tau", "g", "goal", "fx", "tx")
 NUMBERS = ("w", "gw", "gf")
 
 # Franka's modified-DH parameters (chefbot/interface/fr3.py, copied: this file runs without chefbot)
@@ -148,7 +154,7 @@ def main() -> None:
                 n_read += 1
                 s = {k: _vec(raw[k]) for k in VECTORS}
                 s.update({k: _num(raw[k]) for k in NUMBERS})
-                s.update({"ctl": _txt(raw["ctl"]), "gm": _txt(raw["gm"]), "gs": _txt(raw["gs"])})
+                s.update({k: _txt(raw[k]) for k in ("ctl", "gm", "gs", "gb", "gr")})
                 if s["q"] and s["tau"] and s["g"] and len(s["q"]) == 7:
                     f, m = wrench(np.array(s["q"]), np.array(s["tau"]) - np.array(s["g"]), a.tips)
                     s["f"] = [round(float(x), 3) for x in f]
@@ -164,10 +170,10 @@ def main() -> None:
                 if not a.quiet and tr - last_status > 0.5:
                     last_status = tr
                     dq = max(abs(x) for x in s["dq"]) if s["dq"] else float("nan")
-                    f = s.get("f") or [float("nan")] * 3
+                    f = (s["fx"][:3] if s.get("fx") else None) or s.get("f") or [float("nan")] * 3
                     w = s["w"] if s["w"] is not None else float("nan")
                     sys.stderr.write(f"\r{tr - t0:7.1f} s  {s['ctl'] or '-':16s} |dq|max {dq:5.2f} rad/s  "
-                                     f"width {w * 1000:5.1f} mm  F tips x {f[0]:6.1f} y {f[1]:6.1f} z {f[2]:6.1f} N   ")
+                                     f"width {w * 1000:5.1f} mm  F{'(franka)' if s.get('fx') else '(ours)'} x {f[0]:6.1f} y {f[1]:6.1f} z {f[2]:6.1f} N   ")
                     sys.stderr.flush()
                 nxt += period
                 dt = nxt - time.monotonic()
