@@ -43,10 +43,14 @@ def observe(robot,names):
     return {'proprio':robot.proprio(),'cameras':cameras}
 
 
-def move(robot, pos, R, base, seconds, grip=0):
+def move(robot, pos, R, base, seconds, grip=0, frm=None):
+    """The flange to (pos, R) and the base to `base` over `seconds`, from where they are (or from `frm`, the last
+    command (pos, R, base): a stream of short moves then continues smoothly instead of restarting at the hand)."""
     p = robot.proprio()
     F = np.array(p['flange_pose_odom'])
     b0 = np.array(p['base_pose_odom'])
+    if frm is not None:
+        F = np.eye(4); F[:3, 3], F[:3, :3] = frm[0], frm[1]; b0 = np.asarray(frm[2], dtype=float)
     turn = Slerp([0, 1], Rotation.from_matrix([F[:3, :3], R]))
     grip = 1.0 if p.get('gripper_closed_cmd') else 0.0  # the row's gripper column follows the last command: a 0 after a grasp would open the hand
     rows = []
@@ -703,7 +707,7 @@ def force_pull(robot,p,n,R,side=1):
         return float(np.rad2deg(-side*np.arctan2(u0[0]*u[1]-u0[1]*u[0],np.dot(u0,u))))
     t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time'
     peak_resist=0.;steps=0;last_look=0;trail=[P0.copy()];prev=P0.copy()
-    cmd=0.;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
+    cmd=0.;recent=[];last_cmd=None;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
     while True:
         p,f=wrench(robot)
         if f is None:why='no force estimate';break
@@ -724,16 +728,21 @@ def force_pull(robot,p,n,R,side=1):
         now_t=p['sim_time_s'];dt=float(np.clip(now_t-t_prev,.05,.5));t_prev=now_t
         ang_A=float(np.deg2rad(angle_of(A)))
         rm=max(r_model,.2)
-        if resist>PULL_HOLD_N:cmd=ang_A+.5*(cmd-ang_A)
+        recent=(recent+[moved])[-3:];moving=sum(recent)>.01  # over the last 3 steps: a door that sticks and slips moves
+        lead_now=max(0.,(cmd-ang_A)*rm)
+        if resist>PULL_HOLD_N:new=.5*lead_now
         else:
             v=PULL_SPEED_MPS*float(np.clip((PULL_MAX_N-resist)/(PULL_MAX_N-PULL_SOFT_N),0.,1.))
-            # the lead grows at most LEAD_GROW_M a step while the door holds (2026-11-18 16:23: it reached 10 cm in ~1 s
-            # on the seal; the seal let go, the arm lunged after the target and a joint's torque tripped Franka's
-            # reflex, tau_J_range_violation: the arm dropped)
-            cmd=cmd+v*dt/rm if moved>.004 else min(cmd+v*dt/rm,max(cmd,ang_A)+LEAD_GROW_M/rm)
-        # the door moving: the lead at most LEAD_MOVING_M (the door already follows; what's left over is a lunge)
-        cap=(LEAD_MOVING_M if moved>.004 else PULL_LEAD_MAX_M)/rm
-        cmd=float(np.clip(cmd,ang_A,ang_A+cap))
+            if moved>LUNGE_STEP_M:new=min(lead_now+v*dt,LEAD_MOVING_M)  # letting go fast: no lunge (16:23, below)
+            elif moving:  # moving: toward LEAD_MOVING_M, eased (cut back every other step, the start was choppy: 16:33)
+                new=lead_now+v*dt
+                if new>LEAD_MOVING_M:new=max(LEAD_MOVING_M,lead_now-LEAD_EASE_M)
+            else:
+                # held: the lead grows at most LEAD_GROW_M a step (2026-11-18 16:23: it reached 10 cm in ~1 s on the
+                # seal; the seal let go, the arm lunged after the target and a joint's torque tripped Franka's
+                # reflex, tau_J_range_violation: the arm dropped)
+                new=min(lead_now+min(v*dt,LEAD_GROW_M),PULL_LEAD_MAX_M)
+        cmd=ang_A+max(0.,new)/rm
         step=(cmd-ang_A)*rr  # the lead (m)
         # the hinge from the handle's real path, once it has curved enough to say (a circle through the trail)
         if travel>=FIT_AFTER_M and len(trail)>=6 and steps%4==0:
@@ -787,7 +796,9 @@ def force_pull(robot,p,n,R,side=1):
         if p['sim_time_s']-t0>=PULL_MAX_S:why='time';break
         if stuck>=8 and (resist>=.85*PULL_MAX_N or step>=.95*PULL_LEAD_MAX_M):why='stuck: pulled hard and the door did not move';break
         if stuck>=24:why='stuck: the hand stopped moving';break
-        p=move(robot,Fpos,Rb,bp,.25,0)
+        # each step from the last command, not from where the hand is (that dropped the pull to 0 and built it up
+        # again four times a second: choppy)
+        p=move(robot,Fpos,Rb,bp,.25,0,frm=last_cmd);last_cmd=(Fpos.copy(),Rb.copy(),bp.copy())
     robot.log('force_pull_end',why,'angle',round(angle,1),'travel_m',round(travel,3))
     return {'ok':why=='open','reason':why,'estimated_angle_deg':round(angle,1),'travel_m':round(travel,3),
             'method':'arm pulls the caged handle along the door arc, the base backs up and turns with it'}
@@ -932,6 +943,8 @@ PULL_MIN_N = 15.0      # force_pull: while the door moves, the lead isn't cut ba
 RADIAL_DEADBAND_N = 5.0 # force_pull: radial pushes below this are the estimate's bias, not the door: ignored
 PULL_MOVING_MAX_M = 0.02 # force_pull: while the door moves, the lead at most this (~8 cm/s: the pace the base kept up with)
 LEAD_GROW_M = 0.006     # force_pull: the lead grows at most this a step while the door doesn't move
+LUNGE_STEP_M = 0.008    # force_pull: the handle moving this much in a step: the door let go, the lead cut at once
+LEAD_EASE_M = 0.010     # force_pull: else, moving, the lead eased back at most this a step
 LEAD_MOVING_M = 0.04    # force_pull: and is at most this while the door moves (a seal letting go: no lunge)
 PULL_SPEED_MPS = 0.08   # force_pull: the target's speed along the door's arc while the door doesn't push back hard
 PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
@@ -984,14 +997,15 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     first=observe(robot,['pole'])
     # Allow the ordinary preparation to recover an unavailable initial camera.
     initial=robot.proprio()
-    ready_R=Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
-    ready_R=nearer_roll(robot,ready_R,'ready')
-    move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),7)
+    # No preparation pose: the pole view above is taken where the robot starts (run_real put the arm at ready), and the
+    # approach below goes from there. (v163's pose 0.32 m out put the hand against the door from the start place,
+    # 2026-11-18.) The hand held where it is while the fingers open.
+    F0=np.array(initial['flange_pose_odom']);B0=np.array(initial['base_pose_odom'])
     # the fingers must open wide: a hand homed while something blocked its fingers takes that width as its widest and
     # never opens past it (2026-11-18: 6.03 cm all afternoon, its "open" commands cut to that by the driver)
     robot.gripper_move(.08,.1)
     for k in range(12):
-        pw=move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),.25)['gripper_width_m']
+        pw=move(robot,F0[:3,3],F0[:3,:3],B0,.25)['gripper_width_m']
         if pw>=.07:break
     robot.log('fingers_open','width',round(float(pw),4))
     if pw<.07:
