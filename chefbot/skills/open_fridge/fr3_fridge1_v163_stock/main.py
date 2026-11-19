@@ -707,7 +707,7 @@ def force_pull(robot,p,n,R,side=1):
         return float(np.rad2deg(-side*np.arctan2(u0[0]*u[1]-u0[1]*u[0],np.dot(u0,u))))
     t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time'
     peak_resist=0.;steps=0;last_look=0;trail=[P0.copy()];prev=P0.copy()
-    cmd=0.;recent=[];last_cmd=None;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
+    cmd=0.;recent=[];last_cmd=None;s_arm_prev=0.;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
     while True:
         p,f=wrench(robot)
         if f is None:why='no force estimate';break
@@ -733,7 +733,9 @@ def force_pull(robot,p,n,R,side=1):
         if resist>PULL_HOLD_N:new=.5*lead_now
         else:
             v=PULL_SPEED_MPS*float(np.clip((PULL_MAX_N-resist)/(PULL_MAX_N-PULL_SOFT_N),0.,1.))
-            if moved>LUNGE_STEP_M:new=min(lead_now+v*dt,LEAD_MOVING_M)  # letting go fast: no lunge (16:23, below)
+            # letting go fast: the door has its own momentum now: no lead, the arm only goes with it (16:23 and 16:38:
+            # a lead left after the seal let go, Franka's reflex stopped the arm)
+            if moved>LUNGE_STEP_M:new=min(lead_now,LEAD_RELEASED_M)
             elif moving:  # moving: toward LEAD_MOVING_M, eased (cut back every other step, the start was choppy: 16:33)
                 new=lead_now+v*dt
                 if new>LEAD_MOVING_M:new=max(LEAD_MOVING_M,lead_now-LEAD_EASE_M)
@@ -768,6 +770,7 @@ def force_pull(robot,p,n,R,side=1):
         # base goes round the arc with it, facing the handle; 2026-11-18 it turned the other way, +41 deg at 53, and backed off)
         yaw=base0[2]-side*np.deg2rad(ROBOT_TURN_FRACTION*angle)
         s_arm=min(ARM_STROKE_M,max(0.,float(F_in_base[0,3])-FLANGE_MIN_M),ARM_SHARE*travel+min(step,ARM_STROKE_M))
+        s_arm=s_arm_prev=min(s_arm,s_arm_prev+ARM_IN_STEP_M)  # the arm pulls in at most this a step (16:38: 10 -> 18 cm in two)
         g_plan=g0+s_arm*d_b
         c,s_=np.cos(yaw),np.sin(yaw)
         bp=np.array([T[0]-(c*g_plan[0]-s_*g_plan[1]),T[1]-(s_*g_plan[0]+c*g_plan[1]),yaw])
@@ -781,6 +784,17 @@ def force_pull(robot,p,n,R,side=1):
         if np.linalg.norm(e)>ARM_SLACK_M:g=g_plan+e*ARM_SLACK_M/np.linalg.norm(e)
         Rb=Bp[:3,:3]@F_in_base[:3,:3]                 # the hand turned with the base: square to the door
         Fpos=Bp[:3,:3]@g+np.r_[bp[:2],0.]-grip*Rb[:,2]
+        # The hand's command moves at most HAND_STEP_M and HAND_TURN_RAD a step from the last one, whatever the door does
+        # (a jump in the handle's position is never a jump in the command: 16:38, joint_velocity_violation); and is
+        # never more than HAND_BEHIND_M off the hand itself (a door swinging on carries the hand: the arm brakes it
+        # gently rather than hauling it back).
+        if last_cmd is not None:
+            dpos=Fpos-last_cmd[0];dn=float(np.linalg.norm(dpos))
+            if dn>HAND_STEP_M:Fpos=last_cmd[0]+dpos*HAND_STEP_M/dn
+            dr=Rotation.from_matrix(last_cmd[1].T@Rb).as_rotvec();da=float(np.linalg.norm(dr))
+            if da>HAND_TURN_RAD:Rb=last_cmd[1]@Rotation.from_rotvec(dr*HAND_TURN_RAD/da).as_matrix()
+        behind=-float(np.dot(Fpos-Fl[:3,3],t))  # how far the command trails the hand along the door's opening
+        if behind>HAND_BEHIND_M:Fpos=Fpos+(behind-HAND_BEHIND_M)*t
         robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'radial_N',round(f_r,1),
                   'lead_m',round(step,3),'arm_in_m',round(float(np.dot(g-g0,d_b)),3),'travel_m',round(travel,3),
                   'r_m',round(rr,3),'base_yaw_deg',round(float(np.rad2deg(b_now[2]-base0[2])),1),'base_xy',np.round(b_now[:2],3).tolist())
@@ -943,6 +957,11 @@ PULL_MIN_N = 15.0      # force_pull: while the door moves, the lead isn't cut ba
 RADIAL_DEADBAND_N = 5.0 # force_pull: radial pushes below this are the estimate's bias, not the door: ignored
 PULL_MOVING_MAX_M = 0.02 # force_pull: while the door moves, the lead at most this (~8 cm/s: the pace the base kept up with)
 LEAD_GROW_M = 0.006     # force_pull: the lead grows at most this a step while the door doesn't move
+LEAD_RELEASED_M = 0.01  # force_pull: the door let go: the lead at most this (the door's momentum does the rest)
+ARM_IN_STEP_M = 0.01    # force_pull: the arm pulls in at most this a step
+HAND_STEP_M = 0.025     # force_pull: the hand's command moves at most this a step (0.25 s: 10 cm/s)
+HAND_TURN_RAD = 0.07    # force_pull: and turns at most this (4 deg)
+HAND_BEHIND_M = 0.08    # force_pull: and never trails the hand (along the opening) by more than this
 LUNGE_STEP_M = 0.008    # force_pull: the handle moving this much in a step: the door let go, the lead cut at once
 LEAD_EASE_M = 0.010     # force_pull: else, moving, the lead eased back at most this a step
 LEAD_MOVING_M = 0.04    # force_pull: and is at most this while the door moves (a seal letting go: no lunge)
