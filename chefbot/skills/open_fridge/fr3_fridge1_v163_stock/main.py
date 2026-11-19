@@ -497,9 +497,11 @@ def wait_closed(robot,target,R,base):
     real hand is still closing a second after the grasp is sent, and its status isn't reported, so v163's check one
     second in saw a width over 6 mm, then the pull saw ~0 and took the grip for lost (2026-11-18)."""
     p=move(robot,target,R,base,.5,0);last=p['gripper_width_m'];steady=0
-    for k in range(8):
+    for k in range(12):
         p=move(robot,target,R,base,.25,0);w=p['gripper_width_m']
-        steady=steady+1 if abs(w-last)<.0005 else 0
+        # steady only counts once they've closed: fingers that haven't started moving are steady too (2026-11-18 17:37:
+        # the cage was checked on the still-open hand, 7.85 cm, and the fingers closed late, outside the handle)
+        steady=steady+1 if (abs(w-last)<.0005 and w<CLOSED_BELOW_M) else 0
         last=w
         if steady>=2:break
     robot.log('gripper_settled','width',round(float(p['gripper_width_m']),4),'checks',k+1)
