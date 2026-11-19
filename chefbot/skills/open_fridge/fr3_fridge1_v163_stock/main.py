@@ -962,7 +962,9 @@ ARM_IN_STEP_M = 0.01    # force_pull: the arm pulls in at most this a step
 HAND_STEP_M = 0.025     # force_pull: the hand's command moves at most this a step (0.25 s: 10 cm/s)
 HAND_TURN_RAD = 0.07    # force_pull: and turns at most this (4 deg)
 HAND_BEHIND_M = 0.08    # force_pull: and never trails the hand (along the opening) by more than this
-LUNGE_STEP_M = 0.008    # force_pull: the handle moving this much in a step: the door let go, the lead cut at once
+LUNGE_STEP_M = 0.02     # force_pull: the handle moving this much in a step (8 cm/s): the door let go, the lead cut at once
+                        # (0.008 fired on ordinary swinging, ~1.2 cm a step: the lead cut, the door stopped, rebuilt: the
+                        # arm rocked, run 1118-173235)
 LEAD_EASE_M = 0.010     # force_pull: else, moving, the lead eased back at most this a step
 LEAD_MOVING_M = 0.04    # force_pull: and is at most this while the door moves (a seal letting go: no lunge)
 PULL_SPEED_MPS = 0.08   # force_pull: the target's speed along the door's arc while the door doesn't push back hard
