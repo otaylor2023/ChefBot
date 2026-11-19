@@ -14,11 +14,13 @@
 # base.sh just 3) to 5) (--no-arm).
 #
 # Usage: chefbot/onboard/bringup/launch.sh [--no-arm] [--allow-arm] [--no-arm-driver] [--no-opensai] [--no-gripper]
-#        [--home-gripper] [--no-base] [--no-mocap] [--no-server]
+#        [--no-home-gripper] [--no-base] [--no-mocap] [--no-server]
 #   --no-arm-driver: one is already running, started by hand. --no-arm: no arm at all (no arm driver, OpenSai or
 #   gripper): refused while an arm driver runs (the server's halt would hold an arm someone else started) unless
-#   --allow-arm. --home-gripper: home the hand when the gripper starts (an open-close; empty the hand first): a hand
-#   homed while something blocked its fingers takes that width as its widest and never opens past it.
+#   --allow-arm. The gripper is homed when launch.sh starts it (an open-close that measures the
+#   hand's widest: empty the hand first; a hand homed while something blocked its fingers never opens past that
+#   width), not when its driver restarts with launch.sh running (what it holds stays held); the i key re-homes at any
+#   time. --no-home-gripper: don't home at the start (the hand keeps what it holds).
 # Paths and limits come from the environment, with these defaults:
 set -euo pipefail
 
@@ -37,7 +39,7 @@ print(c["vel"][0], c["vel"][2], c["accel"][0], c["accel"][2])') || true
 READY_TIMEOUT_S=90
 SERVER_PORT="${SERVER_PORT:-8765}"  # keep equal to onboard/config.yaml server.port
 
-ARM_DRIVER=true OPENSAI=true GRIPPER=true BASE=true MOCAP=true SERVER=true NO_ARM=false ALLOW_ARM=false HOME_GRIPPER=false
+ARM_DRIVER=true OPENSAI=true GRIPPER=true BASE=true MOCAP=true SERVER=true NO_ARM=false ALLOW_ARM=false HOME_GRIPPER=true
 for arg in "$@"; do
 	case "$arg" in
 		--no-arm) NO_ARM=true ARM_DRIVER=false OPENSAI=false GRIPPER=false ;;
@@ -45,7 +47,7 @@ for arg in "$@"; do
 		--no-arm-driver) ARM_DRIVER=false ;;
 		--no-opensai) OPENSAI=false ;;  # nothing holds the arm: it floats on the driver's zero torques
 		--no-gripper) GRIPPER=false ;;
-		--home-gripper) HOME_GRIPPER=true ;;
+		--no-home-gripper) HOME_GRIPPER=false ;;
 		--no-base) BASE=false ;;
 		--no-mocap) MOCAP=false ;;
 		--no-server) SERVER=false ;;
@@ -382,7 +384,7 @@ else
 fi
 
 if $GRIPPER; then
-	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting..."
+	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting$($HOME_GRIPPER && $GRIPPER_OURS && echo ", homing the hand (~10 s: keep it empty)")..."
 	redis-cli DEL opensai::FrankaRobot::gripper::ready >/dev/null  # a stale "1" would look ready
 	GRIPPER_ARGS=(); if $HOME_GRIPPER && $GRIPPER_OURS; then GRIPPER_ARGS=(--home); fi
 	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}" ${GRIPPER_ARGS[@]+"${GRIPPER_ARGS[@]}"}) >"$LOGS/gripper.log" 2>&1 &
