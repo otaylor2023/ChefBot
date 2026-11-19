@@ -566,11 +566,16 @@ def seat(robot,h,n,lateral,R,base):
                 F=np.array(p['flange_pose_odom']);up=np.array([0.,0.,1.]);az=F[:3,2]/np.linalg.norm(F[:3,2])
                 leftv=np.cross(up,az);leftv/=np.linalg.norm(leftv)
                 robot.log('two_bars_in_hand',bars,'seam_m',round(seam,3),'keeping',pick,'the far finger into the seam: shift_m',round(off,3))
-                back=F[:3,3]-.04*az
-                move(robot,back,R,base,.8)
-                move(robot,back+off*leftv,R,base,.8)
+                # out past the fingertips first, then across, then in, slowly: backed out only 4 cm (the bars ~7.5 cm
+                # deep in the fingers) the fingers were still round the handles and the 6.4 cm move across slammed into
+                # them, the hand never got there (2026-11-18 17:34, "it throws the gripper at the handle")
+                back=F[:3,3]-SHIFT_BACK_M*az
+                move(robot,back,R,base,1.2)
+                move(robot,back+off*leftv,R,base,1.6)
                 target=target+off*leftv
-                p=move(robot,target,R,base,1.6)
+                global AIM_CORRECTION
+                AIM_CORRECTION=AIM_CORRECTION+off*leftv  # and the next try starts from this aim
+                p=move(robot,target,R,base,2.2)
                 F=np.array(p['flange_pose_odom']);error=float(np.dot(target-F[:3,3],n))
                 robot.log('seat_after_shift','normal_error',error)
                 inside,detail=bar_in_hand(robot)
@@ -978,6 +983,8 @@ OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 1.00      # force_pull: at most this much handle travel
 PULL_MAX_S = 60.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
+SHIFT_BACK_M = 0.10     # seat: with both handles in the hand, how far out (past the fingertips) before moving across
+AIM_CORRECTION = np.zeros(3)  # the sideways correction a try's wrist view found, kept for the next try
 GRASP_TRIES = 3       # with door= given: grasps tried (each from the pre-grasp, re-aimed) before giving up
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
 CAGED = False         # set by seat(): the handle caged behind the closed pads (door= given), not squeezed
@@ -1048,11 +1055,13 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     R=nearer_roll(robot,R,'grasp')  # (every later pose is R turned about the vertical: this choice carries through)
     base=np.array(obs['proprio']['base_pose_odom'])
     base[:2]=(h-.48*n)[:2]
+    global AIM_CORRECTION
+    AIM_CORRECTION=np.zeros(3)
     h0=h.copy()
     for attempt in range(GRASP_TRIES):
         # Each try starts from the pre-grasp with the fingers open, a fresh wrist view re-aiming the hand: a missed or
         # pad-held handle (with door= given), or one that slipped out in the first pull, is grasped again.
-        CAGED=False;h=h0.copy()  # (re-aimed from DINO's point by this try's own wrist view)
+        CAGED=False;h=h0.copy()+AIM_CORRECTION  # (DINO's point, corrected by what an earlier try's wrist view saw)
         if attempt:robot.log('regrasp','attempt',attempt+1,'of',GRASP_TRIES,'why',why)
         robot.gripper_move(.08,.1)  # open before the approach (v163 opened only on a retry: a closed hand pushed on the bar)
         p=base_then_arm(robot,h-(.129+.12)*n,R,base,6)
