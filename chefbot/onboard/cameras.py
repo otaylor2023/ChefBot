@@ -23,12 +23,43 @@ class Camera:
         self._depth_scale = 0.001
         self._intrinsics: np.ndarray | None = None
         self.last_used = 0.0
+        self.failures = 0  # grabs failed in a row (reopened each time; the device reset after RESET_AFTER)
 
     @property
     def open(self) -> bool:
         return self._pipeline is not None
 
+    RESET_AFTER = 2
+
     def grab(self) -> dict:
+        """A frame; a stream that fails is closed so the next grab opens it again, and after RESET_AFTER failures in a
+        row the camera itself is reset (2026-11-18: the D405 stalled, "Frame didn't arrive within 5000", and every
+        retry waited on the same dead stream until the server restarted)."""
+        try:
+            frame = self._grab()
+        except Exception:
+            self.failures += 1
+            self.close()
+            if self.failures >= self.RESET_AFTER:
+                self.failures = 0
+                self._hardware_reset()
+            raise
+        self.failures = 0
+        return frame
+
+    def _hardware_reset(self) -> None:
+        import pyrealsense2 as rs
+
+        try:
+            for dev in rs.context().query_devices():
+                if dev.get_info(rs.camera_info.serial_number) == self.serial:
+                    dev.hardware_reset()  # it drops off USB and comes back in a few seconds
+                    time.sleep(3.0)
+                    return
+        except Exception:  # noqa: BLE001  (a reset that fails: the next grab tries again)
+            pass
+
+    def _grab(self) -> dict:
         import pyrealsense2 as rs  # only on the robot computer
 
         if self._pipeline is None:
@@ -54,8 +85,11 @@ class Camera:
 
     def close(self) -> None:
         if self._pipeline is not None:
-            self._pipeline.stop()
-            self._pipeline = None
+            pipeline, self._pipeline = self._pipeline, None
+            try:
+                pipeline.stop()
+            except Exception:  # noqa: BLE001  (a stalled pipeline may not stop cleanly: it's dropped either way)
+                pass
 
 
 class _Stream:
