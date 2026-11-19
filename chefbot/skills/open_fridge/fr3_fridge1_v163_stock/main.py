@@ -701,8 +701,9 @@ def force_pull(robot,p,n,R,side=1):
     def angle_of(A):  # the door's angle (deg, opening positive) from where the handle is
         u0=P0-H;u=A-H;u[2]=0.
         return float(np.rad2deg(-side*np.arctan2(u0[0]*u[1]-u0[1]*u[0],np.dot(u0,u))))
-    t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time';lead=PULL_STEP_M
+    t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time'
     peak_resist=0.;steps=0;last_look=0;trail=[P0.copy()];prev=P0.copy()
+    cmd=0.;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
     while True:
         p,f=wrench(robot)
         if f is None:why='no force estimate';break
@@ -715,11 +716,19 @@ def force_pull(robot,p,n,R,side=1):
         moved=float(np.linalg.norm(A-prev))
         if moved>.004:travel+=moved;trail.append(A.copy());prev=A.copy();stuck=0
         else:stuck+=1
-        if resist>PULL_MAX_N:lead=max(PULL_STEP_M*.5,lead*.6)
-        elif moved<.004:lead=min(PULL_LEAD_MAX_M,lead+(.006 if resist<PULL_SOFT_N else .003))
-        elif moved>.008 and resist>PULL_MIN_N:lead=max(PULL_STEP_M,min(lead*.6,2.5*PULL_STEP_M))
-        if moved>.004:lead=min(lead,PULL_MOVING_MAX_M)  # moving: no faster than the base can follow
-        step=0. if resist>PULL_HOLD_N else lead
+        # The pull: the target's door angle advances at PULL_SPEED_MPS along the arc, whatever the hand is doing, so it
+        # gets as far ahead of the handle as the door needs to be pulled (up to PULL_LEAD_MAX_M); past PULL_SOFT_N of
+        # resistance it slows, at PULL_MAX_N it stops, past PULL_HOLD_N it backs toward the handle. (Aiming a fixed
+        # 2-3 cm ahead of the handle each step, the arm's compliance against the door's ~20 N ate the lead: 0.8 cm/s,
+        # run 1118-155805.)
+        now_t=p['sim_time_s'];dt=float(np.clip(now_t-t_prev,.05,.5));t_prev=now_t
+        ang_A=float(np.deg2rad(angle_of(A)))
+        if resist>PULL_HOLD_N:cmd=ang_A+.5*(cmd-ang_A)
+        else:
+            v=PULL_SPEED_MPS*float(np.clip((PULL_MAX_N-resist)/(PULL_MAX_N-PULL_SOFT_N),0.,1.))
+            cmd+=v*dt/max(r_model,.2)
+        cmd=float(np.clip(cmd,ang_A,ang_A+PULL_LEAD_MAX_M/max(r_model,.2)))
+        step=(cmd-ang_A)*rr  # the lead (m)
         # the hinge from the handle's real path, once it has curved enough to say (a circle through the trail)
         if travel>=FIT_AFTER_M and len(trail)>=6 and steps%4==0:
             Q=np.array(trail)[:,:2];M=np.c_[2*Q,np.ones(len(Q))];b=(Q**2).sum(1)
@@ -730,7 +739,7 @@ def force_pull(robot,p,n,R,side=1):
                 robot.log('hinge_fit','radius',round(cr,3),'centre',np.round(c[:2],3).tolist(),'used',ok,'hinge',np.round(H[:2],3).tolist())
             except (np.linalg.LinAlgError,ValueError):pass
         # the target: ahead along the arc by the lead, kept on the circle, moved along the radius with the door's push
-        a_step=step/max(rr,.2)
+        a_step=cmd-ang_A
         # on the model's circle (r_model), not the handle's current radius: following that, a few N of the estimate's
         # bias walked the target 19 cm in toward the hinge over a pull (run 1118-154537: r 0.42 -> 0.24)
         f_eff=float(np.sign(f_r)*max(0.,abs(f_r)-RADIAL_DEADBAND_N))
@@ -770,7 +779,7 @@ def force_pull(robot,p,n,R,side=1):
         if angle>=OPEN_DEG:why='open';break
         if travel>=PULL_MAX_M:why='travel';break
         if p['sim_time_s']-t0>=PULL_MAX_S:why='time';break
-        if stuck>=8 and (resist>=.85*PULL_MAX_N or lead>=PULL_LEAD_MAX_M):why='stuck: pulled hard and the door did not move';break
+        if stuck>=8 and (resist>=.85*PULL_MAX_N or step>=.95*PULL_LEAD_MAX_M):why='stuck: pulled hard and the door did not move';break
         if stuck>=24:why='stuck: the hand stopped moving';break
         p=move(robot,Fpos,Rb,bp,.25,0)
     robot.log('force_pull_end',why,'angle',round(angle,1),'travel_m',round(travel,3))
@@ -882,6 +891,7 @@ BASE_TURN_RAD = 0.06   # force_pull: and its turn limit
 PULL_MIN_N = 15.0      # force_pull: while the door moves, the lead isn't cut back unless it resists more than this
 RADIAL_DEADBAND_N = 5.0 # force_pull: radial pushes below this are the estimate's bias, not the door: ignored
 PULL_MOVING_MAX_M = 0.02 # force_pull: while the door moves, the lead at most this (~8 cm/s: the pace the base kept up with)
+PULL_SPEED_MPS = 0.08   # force_pull: the target's speed along the door's arc while the door doesn't push back hard
 PULL_STEP_M = 0.008    # force_pull: how far the handle is pulled along its path each step (~4 steps/s)
 PULL_LEAD_MAX_M = 0.10  # force_pull: the longest lead (the target ahead of the handle) when the door holds
 PULL_SOFT_N = 55.0     # force_pull: above this resistance the lead grows more slowly (the seal, the door's weight)
@@ -890,7 +900,7 @@ PULL_HOLD_N = 95.0     # force_pull: above this no advance (the arm's collision 
 ROBOT_TURN_FRACTION = 0.8  # force_pull: the robot turns this much of the door's measured turn (lagging it)
 OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 1.00      # force_pull: at most this much handle travel
-PULL_MAX_S = 45.0      # force_pull: at most this long
+PULL_MAX_S = 60.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 GRASP_TRIES = 3       # with door= given: grasps tried (each from the pre-grasp, re-aimed) before giving up
 CAGE_PUSH_M = 0.025   # with door= given: how much deeper each retry pushes when the fingers stop on the bar
