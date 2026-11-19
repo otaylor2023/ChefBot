@@ -9,7 +9,10 @@ D="$(cd "$(dirname "$0")" && pwd)"
 BIN="$D/build/chefbot_gripper_driver"
 [[ -x "$BIN" ]] || { echo "not built: $D/build.sh" >&2; exit 1; }
 sudo -n cpufreq-set -c 2 -g performance 2>/dev/null || true  # (launch.sh asked for sudo once; OpenSai's does the same)
-RT=(); chrt -rr 99 true 2>/dev/null && RT=(chrt -rr 99)
+# Not real-time: the hand's commands take half a second and more, and at real-time priority 99 this driver starved the
+# arm driver and then the kernel (2026-11-18: "sched: RT throttling activated", the network and shells froze, the NUC
+# restarted three times). An ordinary process, a little ahead of the others.
+RT=(nice -n -5)
 first=("$@")
 trap 'kill -INT "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' INT USR1
 trap 'kill -TERM "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM
