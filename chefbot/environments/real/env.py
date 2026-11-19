@@ -91,6 +91,7 @@ class RealEnv(Env):
         open_timeout_s: float = 10.0,
         trackers: dict | None = None,
         require_arm: bool = True,
+        require_base: bool = True,
     ):
         """`cameras`: name -> {parent: "base" | "flange", T: 4x4 camera (OpenCV axes) in the parent}.
         `require_arm`: get_state refuses without joint readings (False: base-only runs, arm_q then None).
@@ -125,6 +126,8 @@ class RealEnv(Env):
         self._closed = threading.Event()
         self.halted: str | None = None  # why the server last held the robot
         self.require_arm = bool(require_arm)
+        # False: arm-only runs without a base driver (the base held, never commanded): its pose taken as (0, 0, 0)
+        self.require_base = bool(require_base)
         self.errors: list[str] = []
         self._gripper_closed: bool | None = None
         self._base_holding = False
@@ -136,7 +139,7 @@ class RealEnv(Env):
 
     @classmethod
     def from_config(cls, flange_to_control: np.ndarray, path: str | Path = CONFIG, url: str | None = None, flange_in_base=None,
-                    require_arm: bool = True) -> "RealEnv":  # fmt: skip
+                    require_arm: bool = True, require_base: bool = True) -> "RealEnv":  # fmt: skip
         c = load_config(path)
         cameras = {name: {"parent": m["parent"], "T": np.asarray(m["T"], dtype=float)} for name, m in (c.get("cameras") or {}).items()}
         trackers = {}
@@ -147,7 +150,8 @@ class RealEnv(Env):
 
                 trackers[name] = MountTracker(m["track"]["T_flange_card"], hand_card_points(), pose=cameras[name]["T"])
         return cls(url or c["url"], flange_to_control, cameras, flange_in_base, c["velocity_horizon_s"], c["heartbeat_s"],
-                   c["max_state_age_s"], trackers=trackers, require_arm=require_arm)  # fmt: skip
+                   c["max_state_age_s"], trackers=trackers, require_arm=require_arm,
+                   require_base=require_base)  # fmt: skip
 
     # -- state ------------------------------------------------------------------
 
@@ -187,6 +191,8 @@ class RealEnv(Env):
         if age > self.max_state_age_s:
             raise RuntimeError(f"the robot's state is {age:.2f} s old: lost the onboard server?")
         odom = s.get("odom_pose")
+        if odom is None and not self.require_base:
+            odom = (0.0, 0.0, 0.0)
         if odom is None:
             raise RuntimeError("the robot reports no base odometry: is the base driver up?")
         if s["arm_q"] is None and self.require_arm:
