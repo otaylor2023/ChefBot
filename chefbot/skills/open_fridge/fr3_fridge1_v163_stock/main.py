@@ -619,6 +619,10 @@ def cage_outcome(robot,p,n,R,base,tries=2):
             robot.log('empty_grasp','no bar inside the hand');return p
         if len(detail.get('bars_left_m') or [])>=2:
             robot.log('not_caged','both handles in the hand: pulling would hold both doors');return p
+        if float(p['gripper_width_m'])>=CLOSED_BELOW_M:
+            # the fingers never closed (still open wide): a bar deep in an open hand isn't caged (2026-11-18 17:37: caged
+            # at 7.85 cm, the gripper hadn't moved, and the pull started on nothing)
+            robot.log('not_caged','the fingers did not close','width',round(float(p['gripper_width_m']),4));return p
         if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
             CAGED=True
             global GRIP_ALONG_M
@@ -983,6 +987,7 @@ OPEN_DEG = 85.0        # force_pull: done when the door has turned this much
 PULL_MAX_M = 1.00      # force_pull: at most this much handle travel
 PULL_MAX_S = 60.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
+CLOSED_BELOW_M = 0.07    # cage: the fingers must have closed narrower than this (open is ~0.078)
 SHIFT_BACK_M = 0.10     # seat: with both handles in the hand, how far out (past the fingertips) before moving across
 AIM_CORRECTION = np.zeros(3)  # the sideways correction a try's wrist view found, kept for the next try
 GRASP_TRIES = 3       # with door= given: grasps tried (each from the pre-grasp, re-aimed) before giving up
