@@ -33,7 +33,7 @@
 #include "SaiFrankaDriverConfig.h"
 
 // - gripper
-std::string GRIPPER_MODE_KEY; // m for move and g for grasp
+std::string GRIPPER_MODE_KEY; // m for move, g for grasp, h to re-home (then open)
 std::string GRIPPER_MAX_WIDTH_KEY;
 std::string GRIPPER_CURRENT_WIDTH_KEY;
 std::string GRIPPER_DESIRED_WIDTH_KEY;
@@ -183,6 +183,7 @@ int main(int argc, char** argv) {
     std::string local_mode = "m";
     std::string local_grasp_success = "0";
     std::string last_grasp_success_written;
+    double last_max_width_written = -1.0;
     bool has_state = false;
     bool desired_width_write_requested = false;
     std::string local_error;
@@ -218,6 +219,10 @@ int main(int argc, char** argv) {
         }
 
         redis_client.setCommandIs(GRIPPER_CURRENT_WIDTH_KEY, std::to_string(local_current_width));
+        if(local_max_width != last_max_width_written) {  // a re-homing (mode "h") changes it
+          redis_client.setCommandIs(GRIPPER_MAX_WIDTH_KEY, std::to_string(local_max_width));
+          last_max_width_written = local_max_width;
+        }
         if(local_grasp_success != last_grasp_success_written) {
           redis_client.setCommandIs(GRIPPER_GRASP_SUCCESS_KEY, local_grasp_success);
           last_grasp_success_written = local_grasp_success;
@@ -509,6 +514,26 @@ int main(int argc, char** argv) {
           // std::lock_guard<std::mutex> lock(mtx);
           // flag_blocking_call_executed = true;                    
         }
+        else if (gripper_mode == "h") {
+          // Re-home (launch.sh's i key): the hand's open-close that measures its widest. A hand homed while something
+          // blocked its fingers takes that width as its widest, and every open is cut to it (2026-11-18: 6.03 cm).
+          // Empty the hand first. Then open to the new widest.
+          std::cout << "homing the gripper (asked; max width was " << gripper_max_width << ")" << std::endl;
+          gripper.homing();
+          franka::GripperState after = gripper.readOnce();
+          gripper_max_width = after.max_width;
+          gripper.move(gripper_max_width, 0.1);
+          after = gripper.readOnce();
+          {
+            std::unique_lock<std::shared_mutex> lock(redis_exchange_mutex);
+            redis_exchange_data.max_width = gripper_max_width;
+            redis_exchange_data.current_width = after.width;
+            redis_exchange_data.grasp_success = "0";
+          }
+          std::cout << "homed: max width " << gripper_max_width << ", fingers at " << after.width << std::endl;
+          result = "reached";
+          failed_flag = 0;
+        }
         else if (gripper_mode == "o") {
           bool move_successful = gripper.move(gripper_state.max_width, gripper_desired_speed);
           franka::GripperState after = gripper.readOnce();
@@ -527,7 +552,7 @@ int main(int argc, char** argv) {
           }
         } else 
         {
-          std::cout << "WARNING : gripper mode not regognized. Use g for grasp and m for move\n"<< std::endl;
+          std::cout << "WARNING : gripper mode not regognized. Use g for grasp, m for move, h to re-home\n"<< std::endl;
         }
        } catch (const franka::CommandException& ex) {
         // The hand refused this command: say so and drop it (no retry); the

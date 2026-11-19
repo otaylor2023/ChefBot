@@ -979,6 +979,16 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     ready_R=Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
     ready_R=nearer_roll(robot,ready_R,'ready')
     move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),7)
+    # the fingers must open wide: a hand homed while something blocked its fingers takes that width as its widest and
+    # never opens past it (2026-11-18: 6.03 cm all afternoon, its "open" commands cut to that by the driver)
+    robot.gripper_move(.08,.1)
+    for k in range(12):
+        pw=move(robot,np.array([.32,.18,.55]),ready_R,np.array(initial['base_pose_odom']),.25)['gripper_width_m']
+        if pw>=.07:break
+    robot.log('fingers_open','width',round(float(pw),4))
+    if pw<.07:
+        return {'ok':False,'reason':f'the fingers open only to {pw*100:.1f} cm (they need ~7.8): re-home the gripper with the '
+                'hand empty (launch.sh --home-gripper) and run again'}
     obs=observe(robot,['pole'])
     views=[]
     # On the real robot the second pole view is blocked by the arm in its preparation pose (2026-11-18: its "bars"

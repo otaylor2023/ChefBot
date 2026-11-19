@@ -14,10 +14,11 @@
 # base.sh just 3) to 5) (--no-arm).
 #
 # Usage: chefbot/onboard/bringup/launch.sh [--no-arm] [--allow-arm] [--no-arm-driver] [--no-opensai] [--no-gripper]
-#        [--no-base] [--no-mocap] [--no-server]
+#        [--home-gripper] [--no-base] [--no-mocap] [--no-server]
 #   --no-arm-driver: one is already running, started by hand. --no-arm: no arm at all (no arm driver, OpenSai or
 #   gripper): refused while an arm driver runs (the server's halt would hold an arm someone else started) unless
-#   --allow-arm.
+#   --allow-arm. --home-gripper: home the hand when the gripper starts (an open-close; empty the hand first): a hand
+#   homed while something blocked its fingers takes that width as its widest and never opens past it.
 # Paths and limits come from the environment, with these defaults:
 set -euo pipefail
 
@@ -36,7 +37,7 @@ print(c["vel"][0], c["vel"][2], c["accel"][0], c["accel"][2])') || true
 READY_TIMEOUT_S=90
 SERVER_PORT="${SERVER_PORT:-8765}"  # keep equal to onboard/config.yaml server.port
 
-ARM_DRIVER=true OPENSAI=true GRIPPER=true BASE=true MOCAP=true SERVER=true NO_ARM=false ALLOW_ARM=false
+ARM_DRIVER=true OPENSAI=true GRIPPER=true BASE=true MOCAP=true SERVER=true NO_ARM=false ALLOW_ARM=false HOME_GRIPPER=false
 for arg in "$@"; do
 	case "$arg" in
 		--no-arm) NO_ARM=true ARM_DRIVER=false OPENSAI=false GRIPPER=false ;;
@@ -44,6 +45,7 @@ for arg in "$@"; do
 		--no-arm-driver) ARM_DRIVER=false ;;
 		--no-opensai) OPENSAI=false ;;  # nothing holds the arm: it floats on the driver's zero torques
 		--no-gripper) GRIPPER=false ;;
+		--home-gripper) HOME_GRIPPER=true ;;
 		--no-base) BASE=false ;;
 		--no-mocap) MOCAP=false ;;
 		--no-server) SERVER=false ;;
@@ -255,7 +257,7 @@ live_check() {  # before ALL UP: each driver started is publishing (its values c
 GRIP_W="opensai::FrankaRobot::gripper::desired_width" GRIP_V="opensai::FrankaRobot::gripper::desired_speed"
 GRIP_F="opensai::FrankaRobot::gripper::desired_force" GRIP_MODE="opensai::FrankaRobot::gripper::mode"
 GRIP_NOW="opensai::FrankaRobot::gripper::current_width"
-gripper_key() {  # o open, c close gently (a 10 N grasp), [ / ] 1 cm narrower / wider: the hand's fingers don't
+gripper_key() {  # o open, c close gently (a 10 N grasp), [ / ] 1 cm narrower / wider, i re-home: the hand's fingers don't
 	# backdrive, so floating the arm can't free them; these move them instead (onboard/robot_io.py's keys and limits)
 	local now width
 	now="$(redis-cli --raw GET "$GRIP_NOW" 2>/dev/null)"
@@ -265,6 +267,12 @@ gripper_key() {  # o open, c close gently (a 10 N grasp), [ / ] 1 cm narrower / 
 		c) redis-cli SET "$GRIP_W" 0.0 >/dev/null; redis-cli SET "$GRIP_V" 0.05 >/dev/null; redis-cli SET "$GRIP_F" 10.0 >/dev/null
 		   redis-cli SET opensai::FrankaRobot::gripper::grasp_success pending >/dev/null; redis-cli SET "$GRIP_MODE" g >/dev/null
 		   echo "=== GRIPPER CLOSING (10 N grasp) ==="; return ;;
+		i) # re-home (the driver's mode h: an open-close that measures the hand's widest, then open): a hand homed
+		   # while something blocked its fingers never opens past that width. A hold at the current width first, so a
+		   # second i (the mode already h) is a change the driver sees.
+		   redis-cli SET "$GRIP_W" "$now" >/dev/null; redis-cli SET "$GRIP_MODE" m >/dev/null; sleep 0.3
+		   redis-cli SET "$GRIP_MODE" h >/dev/null
+		   echo "=== GRIPPER RE-HOMING (empty hand: it opens and closes fully, then opens; ~10 s) ==="; return ;;
 		"[") width="$(awk -v w="$now" 'BEGIN { w -= 0.01; if (w < 0) w = 0; printf "%.3f", w }')" ;;
 		"]") width="$(awk -v w="$now" 'BEGIN { w += 0.01; if (w > 0.08) w = 0.08; printf "%.3f", w }')" ;;
 	esac
@@ -281,7 +289,7 @@ watch_parts() {  # until a part exits (then say which, and stop everything); mea
 		keys=1
 		$OPENSAI && echo "keys: f floats the arm (move it by hand), h holds it where it is, r takes it to the ready position"
 		$BASE && echo "keys: g gives the base to the gamepad, b gives it back to its driver"
-		$GRIPPER && echo "keys: o opens the gripper, c closes it (gently), [ and ] move the fingers 1 cm closer / apart"
+		$GRIPPER && echo "keys: o opens the gripper, c closes it (gently), [ and ] move the fingers 1 cm closer / apart, i re-homes it (empty hand)"
 	fi
 	while true; do
 		for pid in "${PIDS[@]}"; do
@@ -307,6 +315,7 @@ watch_parts() {  # until a part exits (then say which, and stop everything); mea
 				b | B) $BASE && gamepad_stop ;;
 				o | O) $GRIPPER && gripper_key o ;;
 				c | C) $GRIPPER && gripper_key c ;;
+				i | I) $GRIPPER && gripper_key i ;;
 				"[") $GRIPPER && gripper_key "[" ;;
 				"]") $GRIPPER && gripper_key "]" ;;
 			esac
@@ -375,7 +384,8 @@ fi
 if $GRIPPER; then
 	echo "2) Franka gripper driver ($GRIPPER_WHICH): starting..."
 	redis-cli DEL opensai::FrankaRobot::gripper::ready >/dev/null  # a stale "1" would look ready
-	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}") >"$LOGS/gripper.log" 2>&1 &
+	GRIPPER_ARGS=(); if $HOME_GRIPPER && $GRIPPER_OURS; then GRIPPER_ARGS=(--home); fi
+	(cd "${GRIPPER_LAUNCH[0]}" && exec "${GRIPPER_LAUNCH[@]:1}" ${GRIPPER_ARGS[@]+"${GRIPPER_ARGS[@]}"}) >"$LOGS/gripper.log" 2>&1 &
 	PIDS+=($!)
 	NAMES[$!]="the gripper driver"
 	GRIPPER_PID=$!
