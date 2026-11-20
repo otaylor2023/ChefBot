@@ -79,9 +79,11 @@ class Arm:
         T = max(dist / speed, abs(yaw1 - yaw0) / yaw_speed, 0.05)
         hist, t0 = [], time.monotonic()
         nxt = t0
+        RAMP = 0.3  # s: the speed ramps up over this (a step start read as a 3.3 N touch, 2026-11-19 trials L, L2)
+        T += RAMP / 2
         while True:
             t = time.monotonic() - t0
-            s = min(t / T, 1.0)
+            s = min((t * t / (2 * RAMP) if t < RAMP else t - RAMP / 2) / (T - RAMP / 2), 1.0)
             w = self.wrench()
             if np.abs(w[:3]).max() > 25.0:
                 self.freeze()
@@ -91,7 +93,7 @@ class Arm:
                 hist.append((t, w))
                 old = [x for (tt, x) in hist if t - 0.35 <= tt <= t - 0.1]
                 low = detect_below_z is None or fk_jac(self.q_cmd)[0][2, 3] < detect_below_z
-                if t > 0.35 and old and low:
+                if t > RAMP + 0.45 and old and low:  # the baseline window wholly after the ramp
                     base = np.median(np.array(old), axis=0)
                     if f_al - float(base[:3] @ detect_dir) > thresh:
                         self.freeze()
@@ -107,7 +109,8 @@ class Arm:
             e_p = p - Fc[:3, 3]
             Rc = Fc[:3, :3]
             e_r = 0.5 * sum(np.cross(Rc[:, i], Rt[:, i]) for i in range(3))
-            v = np.r_[(p1 - p0) / T * (s < 1) + 20.0 * e_p, np.array([0, 0, (yaw1 - yaw0) / T * (s < 1)]) + 5.0 * e_r]
+            k = min(t / RAMP, 1.0) * (s < 1) / (T - RAMP / 2)
+            v = np.r_[(p1 - p0) * k + 20.0 * e_p, np.array([0, 0, (yaw1 - yaw0) * k]) + 5.0 * e_r]
             self.q_cmd = np.clip(self.q_cmd + J.T @ np.linalg.solve(J @ J.T + 1e-4 * np.eye(6), v) * self.dt,
                                  LIMITS[:, 0], LIMITS[:, 1])  # fmt: skip
             self.put(self.q_cmd)
