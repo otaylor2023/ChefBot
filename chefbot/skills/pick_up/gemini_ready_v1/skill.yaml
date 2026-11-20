@@ -20,6 +20,18 @@ args:
     type: number
     default: 20.0
     doc: the grasp's squeeze (N)
+  travel_mps:
+    type: number
+    default: 0.02
+    doc: the hand's speed to above the object and back (m/s; the speed profile still caps it)
+  descend_mps:
+    type: number
+    default: 0.02
+    doc: the hand's speed for the last 10 cm down and up (m/s)
+  weigh_s:
+    type: number
+    default: 0.0
+    doc: "> 0: hold still this long above the object before and after the grasp, at the same spot (for the weight)"
 models:
   gemini-robotics-er-2-preview:
     runs: api
