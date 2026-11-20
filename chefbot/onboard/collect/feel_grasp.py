@@ -69,7 +69,7 @@ class Arm:
         self.q_cmd = vec(self.r, Q_KEY)
         self.r.set(GOAL_KEY, json.dumps([float(x) for x in self.q_cmd]))
 
-    def move(self, p1, yaw1, speed, detect_dir=None, thresh=3.0, yaw_speed=0.8, detect_below_z=None):
+    def move(self, p1, yaw1, speed, detect_dir=None, thresh=3.0, yaw_speed=0.8, detect_below_z=None, fmax=25.0):
         """Goal along a straight line from the commanded pose to p1, the hand turned about the vertical to yaw1
         (radians, relative to its start), at speed. detect_dir: stop when the force along it rises `thresh` over
         its rolling baseline; returns {hit, wrench change at the touch, baseline} (the goal frozen at the arm)."""
@@ -86,7 +86,7 @@ class Arm:
             t = time.monotonic() - t0
             s = min((t * t / (2 * RAMP) if t < RAMP else t - RAMP / 2) / (T - RAMP / 2), 1.0)
             w = self.wrench()
-            if np.abs(w[:3]).max() > 25.0:
+            if np.abs(w[:3]).max() > fmax:
                 self.freeze()
                 return {"hit": True, "abort": True, "w": w.tolist()}
             if detect_dir is not None:
