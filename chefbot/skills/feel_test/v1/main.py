@@ -129,10 +129,12 @@ def _still(robot, p, R, max_s=6.0):
     return t
 
 
-def run(robot, object="cumin spice jar", counter_z=0.471, tips_above=0.015, speed_mps=0.06):
-    """The open hand lowered around the object (pointing down, fingers closing left-right), the fingertips
-    `tips_above` over the counter (counter_z: root frame, from today's touches; the camera reads it ~1.4 cm low).
-    Returns where vision put the object; the robot-side guarded_move.py then feels for its sides."""
+def run(robot, object="spoon's handle (the shaft), midway along it", counter_z=0.471, hover=0.05, speed_mps=0.06,
+        offset_x=0.0, offset_y=0.0, turn_deg=0.0):
+    """One look: Gemini's point, depth's center and long axis (as pick_up/gemini_ready_v1 finds them). Then the open
+    hand, pointing down, fingers across the long axis turned a further turn_deg, goes to that center plus
+    (offset_x, offset_y) (root frame), its fingertips `hover` over the counter (counter_z, from today's touches).
+    For the eyes-closed test: where vision put it is returned, for grading only."""
     robot.gripper_move(0.08, 0.05)
     cam = robot.observe(("wrist",))["cameras"]["wrist"]
     rgb = cam["rgb"]
@@ -151,33 +153,34 @@ def run(robot, object="cumin spice jar", counter_z=0.471, tips_above=0.015, spee
     around = _cloud(cam, u, v, 120)
     P = np.median(_cloud(cam, u, v, 4), 0)
     flat = np.linalg.norm(around[:, :2] - P[:2], axis=1)
-    ring = around[(flat > 0.07) & (flat < 0.15), 2]
+    ring = around[(flat > 0.07) & (flat < 0.15) & (around[:, 2] < P[2] + 0.005), 2]
     counts, edges = np.histogram(ring, bins=np.arange(ring.min(), ring.max() + 0.011, 0.01))
     k = int(np.argmax(counts))
     surface = float(np.median(ring[(ring >= edges[k]) & (ring <= edges[k + 1])]))
-    body = around[(flat < 0.06) & (around[:, 2] > surface + 0.01)]
+    body = around[(flat < 0.06) & (around[:, 2] > surface + 0.005)]
     if len(body) < 10:
         return {"ok": False, "reason": "nothing stands above the surface there"}
-    xy = body[:, :2]
-    center = np.median(xy, 0)
-    top = float(np.percentile(body[:, 2], 95))
-    width_y = float(np.percentile(xy[:, 1], 95) - np.percentile(xy[:, 1], 5))  # its extent along the closing axis
+    center = np.median(body[:, :2], 0)
+    near = body[np.linalg.norm(body[:, :2] - center, axis=1) < 0.05][:, :2]
+    evals, evecs = np.linalg.eigh(np.cov((near - near.mean(0)).T))
+    long_axis = evecs[:, 1]
+    want = np.array([-long_axis[1], long_axis[0]])  # the fingers close across it; at R_DOWN they close along root y
+    turn = math.atan2(want[1], want[0]) - math.pi / 2
+    turn = (turn + math.pi / 2) % math.pi - math.pi / 2
     p = robot.proprio()
-    to_root = _root_from_odom(p)
-    c_root = (to_root @ np.array([center[0], center[1], top, 1.0]))[:3]
-    robot.log(f"vision: center {np.round(c_root[:2], 4).tolist()} (root), top {c_root[2]:.3f}, "
-              f"{top - surface:.3f} tall over the camera's surface {surface:.3f}; extent along y {width_y * 1000:.0f} mm")
-    F0 = np.array(p["flange_pose_root"])
-    tips_z = counter_z + tips_above
-    above = np.array([c_root[0], c_root[1], max(c_root[2], tips_z) + 0.06 + TIPS])
-    down = np.array([c_root[0], c_root[1], tips_z + TIPS])
-    _line(robot, F0[:3, 3], above, R_DOWN, speed_mps)
-    _still(robot, above, R_DOWN)
-    _line(robot, above, down, R_DOWN, 0.02)
-    t = _still(robot, down, R_DOWN)
+    c_root = (_root_from_odom(p) @ np.array([center[0], center[1], 0.0, 1.0]))[:2]
+    total = turn + math.radians(turn_deg)
+    c, s_ = math.cos(total), math.sin(total)
+    R = np.array([[c, -s_, 0.0], [s_, c, 0.0], [0.0, 0.0, 1.0]]) @ R_DOWN
+    goal = np.array([c_root[0] + offset_x, c_root[1] + offset_y, counter_z + hover + TIPS])
+    robot.log(f"vision: shaft center {np.round(c_root, 4).tolist()} (root), long axis {np.round(long_axis, 2).tolist()}; "
+              f"hand to {np.round(goal, 4).tolist()} (offset {offset_x * 1000:.0f}, {offset_y * 1000:.0f} mm), turned "
+              f"{math.degrees(total):.0f} deg ({turn_deg:.0f} past across)")
+    F0 = np.array(robot.proprio()["flange_pose_root"])
+    _line(robot, F0[:3, 3], goal, R, speed_mps)
+    t = _still(robot, goal, R)
     fin = np.array(robot.proprio()["flange_pose_root"])[:3, 3]
-    off = float(np.linalg.norm(fin - down))
-    robot.log(f"around it: flange {np.round(fin, 4).tolist()} ({off * 1000:.1f} mm from the goal), still after {t:.1f} s")
-    return {"ok": off < 0.008, "reason": "around it" if off < 0.008 else f"stopped {off * 1000:.0f} mm short (on top of it?)",
-            "vision_center_root": np.round(c_root[:2], 4).tolist(), "vision_extent_y_m": round(width_y, 4),
-            "vision_top_root": round(float(c_root[2]), 4), "flange_root": np.round(fin, 4).tolist()}
+    return {"ok": True, "reason": "placed", "vision_center_root": np.round(c_root, 4).tolist(),
+            "long_axis": np.round(long_axis, 3).tolist(), "across_turn_deg": round(math.degrees(turn), 1),
+            "offset_m": [offset_x, offset_y], "turn_deg": turn_deg, "flange_root": np.round(fin, 4).tolist(),
+            "still_s": round(t, 1)}

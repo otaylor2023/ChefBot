@@ -6,16 +6,19 @@ envs: [real]
 sandboxed: true
 description: >-
   Feel test (2026-11-19, arm-probe): one wrist picture, Gemini points at the object, depth gives its rough center;
-  the open hand (pointing down, fingers closing left-right) is lowered around it, fingertips 1.5 cm over the counter.
-  The robot-side guarded_move.py then slides it sideways until a finger bumps the object, each way.
+  the open hand goes above it on purpose wrong (offset, wrist turn), fingertips `hover` over the counter; the
+  robot-side feel_grasp.py then finds it by touch alone.
 robot: tidybot_fr3
 arm_only: true
 cameras: [wrist]
 args:
-  object: {type: string, default: "cumin spice jar", doc: what to feel for}
+  object: {type: string, default: "spoon's handle (the shaft), midway along it", doc: what to look for}
   counter_z: {type: number, default: 0.471, doc: "the counter's height, root frame (m; from today's touches)"}
-  tips_above: {type: number, default: 0.015, doc: "fingertips this far over the counter (m)"}
+  hover: {type: number, default: 0.05, doc: "fingertips this far over the counter at the end (m)"}
   speed_mps: {type: number, default: 0.06, doc: the hand's travel speed}
+  offset_x: {type: number, default: 0.0, doc: "deliberate error, root x (m)"}
+  offset_y: {type: number, default: 0.0, doc: "deliberate error, root y (m)"}
+  turn_deg: {type: number, default: 0.0, doc: "deliberate wrist error past 'across the long axis' (deg)"}
 models:
   gemini-robotics-er-2-preview: {runs: api, provider: google, key: GEMINI_API_KEY}
 privileged: false
