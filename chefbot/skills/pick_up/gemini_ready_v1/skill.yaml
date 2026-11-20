@@ -32,6 +32,10 @@ args:
     type: boolean
     default: false
     doc: "true: after the lift (and its pictures), lower it back where it was, open, and rise (for repeated tests)"
+  fast:
+    type: boolean
+    default: false
+    doc: "the quick fixes (2026-11-19): pre-shaped gripper at 10 cm/s, fast descent to 2.5 cm over the grasp, settling on stillness, 6 cm/s lift"
   weigh_s:
     type: number
     default: 0.0

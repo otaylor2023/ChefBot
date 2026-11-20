@@ -48,6 +48,8 @@ def main() -> None:
     ap.add_argument("--base-speed", help="the base's speed profile (default --speed; only with --base, and refused over the robot's base cap)")
     ap.add_argument("--dry-run", action="store_true", help="send nothing to the arm or the gripper")
     ap.add_argument("--confirm", action="store_true", help="wait for Enter before each move")
+    ap.add_argument("--repeat", type=int, default=1, help="run the skill this many times on one connection (--ready before each; "
+                    "arm-probe 2026-11-19: a new process and connection per pick cost ~6 s)")
     ap.add_argument("--base", action="store_true", help="let the base move (default: it holds)")
     ap.add_argument("--ready", "--home", dest="ready", action="store_true", help="the arm to the ready position before the skill (--home: the same)")
     ap.add_argument("--flange-z-min", type=float, default=FLANGE_Z_MIN, help="the flange's height floor over the base, arm base frame (m)")
@@ -96,12 +98,20 @@ def main() -> None:
     limits = {**LIMITS, "model_usd": a.model_usd, "think_s": a.think_s, "control_steps": a.steps}
     print(f"[run_real] {skill.path} on the real robot ({robot.name}, speed {speed.name}) with {dict(a.arg)}; out {out}")
     try:
-        result = run_episode(host, None, 0, skill.dir, out, ledger, vision, access, interface=skill.interface, limits=limits,
-                             record=False, tag="real", args=dict(a.arg) or None)  # fmt: skip
+        for i in range(a.repeat):
+            o = out if a.repeat == 1 else out.with_name(f"{out.name}_{i + 1}")
+            if i > 0 and a.ready:
+                host.go_ready()
+            t0 = time.time()
+            result = run_episode(host, None, 0, skill.dir, o, ledger, vision, access, interface=skill.interface, limits=limits,
+                                 record=False, tag="real", args=dict(a.arg) or None)  # fmt: skip
+            keep = ("end", "returned", "steps", "robot_time_s", "think_s", "model_usd", "n_llm", "n_vision", "n_observe")
+            print(json.dumps({**{k: result[k] for k in keep}, "wall_s": round(time.time() - t0, 2), "run": o.name}, indent=1))
+            print(f"[run_real] files in {o}")
+            if "SafetyStop" in str(result.get("end", "")) or "halted" in str(result.get("end", "")):
+                break
     finally:
         host.close()
-    print(json.dumps({k: result[k] for k in ("end", "returned", "steps", "robot_time_s", "think_s", "model_usd", "n_llm", "n_vision", "n_observe")}, indent=1))
-    print(f"[run_real] files in {out}")
 
 
 if __name__ == "__main__":
