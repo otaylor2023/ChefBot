@@ -11,7 +11,7 @@ description: >-
   closed on nothing, ...).
 robot: tidybot_fr3
 arm_only: true
-cameras: [wrist]
+cameras: [wrist, pole]
 args:
   object:
     type: string
@@ -28,6 +28,10 @@ args:
     type: number
     default: 0.02
     doc: the hand's speed for the last 10 cm down and up (m/s)
+  put_back:
+    type: boolean
+    default: false
+    doc: "true: after the lift (and its pictures), lower it back where it was, open, and rise (for repeated tests)"
   weigh_s:
     type: number
     default: 0.0

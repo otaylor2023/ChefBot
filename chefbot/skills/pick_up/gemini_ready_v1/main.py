@@ -162,7 +162,7 @@ def _home(robot):
 
 
 def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, descend_mps: float = SPEED,
-        weigh_s: float = 0.0):
+        weigh_s: float = 0.0, put_back: bool = False):
     """travel_mps: to above the object and back up; descend_mps: the last 10 cm down. weigh_s > 0: hold still that long
     above the object before going down and again at the same spot after the grasp (the arm's force readings there,
     recorded on the robot, differ by the held object's weight)."""
@@ -246,6 +246,14 @@ def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, de
         return float(robot.proprio()["gripper_width_m"])
 
     F_grasp, F_above, F_lift = poses(R)
+    def snap(tag):
+        """Both cameras' pictures now (images/<n>_<tag>_<camera>.png in the run's folder)."""
+        try:
+            for name, cam in robot.observe(("wrist", "pole"))["cameras"].items():
+                robot.save_image(f"{tag}_{name}", cam["rgb"])
+        except Exception as e:  # noqa: BLE001  (a camera missing must not end the pick)
+            robot.log(f"pictures {tag}: {type(e).__name__}: {e}")
+
     def weigh(F, g, what):
         """Hold at F until the joints are still (under ~0.005 rad/s for 0.66 s; at most 6 s), then weigh_s more: the
         robot-side recording reads the force there. (A fixed short hold at speed was spent catching up, 2026-11-19.)"""
@@ -266,6 +274,8 @@ def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, de
     for attempt in range(2):  # the second: re-opened, back above it, the hand turned 90 deg (no new picture)
         _move(robot, F_above, F_grasp, 0.0, hold=15, speed=descend_mps)  # 1 s: the arm settles on the grasp pose
         w_open = float(robot.proprio()["gripper_width_m"])
+        if attempt == 0:
+            snap("pregrasp")
         robot.gripper_grasp(force_n, 0.05)
         w = wait_fingers(F_grasp, 1.0, w_open)
         tries.append({"turn_deg": round(math.degrees(turn), 1), "width_mm": round(w * 1000, 1)})
@@ -285,9 +295,22 @@ def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, de
     if weigh_s > 0:  # straight back up to the same spot: the same pose as the empty reading
         _move(robot, F_grasp, F_above, 1.0, speed=descend_mps)
         weigh(F_above, 1.0, "holding")
+        F_up = F_above
     else:
         _move(robot, F_grasp, F_lift, 1.0, hold=15, speed=descend_mps)
-    w = float(robot.proprio()["gripper_width_m"])
+        F_up = F_lift
+    snap("lifted")
+    w_lifted = float(robot.proprio()["gripper_width_m"])
+    if put_back:  # down to where it was taken, open, back up (empty, arriving from below as the holding reading did)
+        _move(robot, F_up, F_grasp, 1.0, speed=descend_mps)
+        w_now = float(robot.proprio()["gripper_width_m"])
+        robot.gripper_move(0.08, 0.05)
+        wait_fingers(F_grasp, 0.0, w_now)
+        _move(robot, F_grasp, F_above, 0.0, speed=descend_mps)
+        if weigh_s > 0:
+            weigh(F_above, 0.0, "empty again")
+        robot.log("put back")
+    w = w_lifted
     held = 0.004 < w < 0.075
     robot.log(f"after the lift: fingers {w * 1000:.1f} mm apart: {'held' if held else 'not held'}")
     return {"ok": held, "reason": "held" if held else ("closed on nothing" if w <= 0.004 else "didn't close"), "width_m": round(w, 4),
