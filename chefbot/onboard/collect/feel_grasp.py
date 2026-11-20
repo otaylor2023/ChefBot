@@ -53,10 +53,22 @@ class Arm:
     def flange(self):
         return fk_jac(vec(self.r, Q_KEY))[0]
 
+    BOX = None  # (xmin, xmax, ymin, ymax, zmin) for the flange, base frame: set in main; goals outside refused
+
     def put(self, q):
+        if self.BOX is not None:
+            p = fk_jac(q)[0][:3, 3]
+            x0, x1, y0, y1, z0 = self.BOX
+            if not (x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and p[2] >= z0):
+                self.freeze_raw()
+                raise SystemExit(f"STOP: goal outside the test box: flange {np.round(p, 3).tolist()} (box {self.BOX})")
         self.r.set(GOAL_KEY, json.dumps([float(x) for x in q]))
 
-    def move(self, p1, yaw1, speed, detect_dir=None, thresh=3.0, yaw_speed=0.8):
+    def freeze_raw(self):
+        self.q_cmd = vec(self.r, Q_KEY)
+        self.r.set(GOAL_KEY, json.dumps([float(x) for x in self.q_cmd]))
+
+    def move(self, p1, yaw1, speed, detect_dir=None, thresh=3.0, yaw_speed=0.8, detect_below_z=None):
         """Goal along a straight line from the commanded pose to p1, the hand turned about the vertical to yaw1
         (radians, relative to its start), at speed. detect_dir: stop when the force along it rises `thresh` over
         its rolling baseline; returns {hit, wrench change at the touch, baseline} (the goal frozen at the arm)."""
@@ -78,7 +90,8 @@ class Arm:
                 f_al = float(w[:3] @ detect_dir)
                 hist.append((t, w))
                 old = [x for (tt, x) in hist if t - 0.35 <= tt <= t - 0.1]
-                if t > 0.35 and old:
+                low = detect_below_z is None or fk_jac(self.q_cmd)[0][2, 3] < detect_below_z
+                if t > 0.35 and old and low:
                     base = np.median(np.array(old), axis=0)
                     if f_al - float(base[:3] @ detect_dir) > thresh:
                         self.freeze()
@@ -108,8 +121,7 @@ class Arm:
         return {"hit": False}
 
     def freeze(self):
-        self.q_cmd = vec(self.r, Q_KEY)
-        self.put(self.q_cmd)
+        self.freeze_raw()
 
     def settle(self, max_s=2.0):
         t0 = time.monotonic()
@@ -151,6 +163,7 @@ def main() -> None:
         sys.exit("refused: not on joint_controller, or the arm is moving")
     arm = Arm(r)
     arm.yaw = 0.0
+    arm.BOX = (0.30, 0.70, -0.25, 0.25, a.counter + a.tips - 0.007)
     F = arm.flange()
     if F[2, 2] > -0.97:
         sys.exit("refused: the hand isn't pointing down")
@@ -162,7 +175,8 @@ def main() -> None:
     for attempt in range(1, a.tries + 1):
         F = fk_jac(arm.q_cmd)[0]
         p = F[:3, 3]
-        h = arm.move(np.array([p[0], p[1], floor_flange_z]), arm.yaw, a.speed, detect_dir=down, thresh=a.thresh)
+        h = arm.move(np.array([p[0], p[1], floor_flange_z]), arm.yaw, a.speed, detect_dir=down, thresh=a.thresh,
+                     detect_below_z=a.counter + a.tips + 0.035)  # touches count only within 3.5 cm of the counter
         if not h["hit"] or h.get("abort"):
             arm.note("no touch" if not h["hit"] else "force abort", attempt=attempt)
             break
@@ -178,6 +192,10 @@ def main() -> None:
         up = Fh[:3, 3] + np.array([0, 0, 0.015])
         if above > 0.004:  # on top of something: correct and try again
             arm.move(up, arm.yaw, 0.04)
+            if np.linalg.norm(off) > 0.045:  # more than half the finger span: not a finger on the object
+                arm.note("bad reading: touch offset over 45 mm, stopping", off_mm=(off * 1000).round(1).tolist())
+                result = {"ok": False, "reason": "touch offset out of range", "attempts": attempt}
+                break
             if np.linalg.norm(off) > 0.012:
                 tgt = up + np.r_[off, 0.0]
                 arm.note("shift", by_mm=(off * 1000).round(1).tolist())
