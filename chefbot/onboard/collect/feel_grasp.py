@@ -26,6 +26,7 @@ import redis
 from guarded_move import CTL_KEY, DQ_KEY, F_KEY, GOAL_KEY, LIMITS, Q_KEY, fk_jac, vec
 
 G = "opensai::FrankaRobot::gripper"
+FINGER_M = 0.036  # a fingertip's middle from the hand's axis, open (78 mm between the pads, less ~3 mm of pad)
 
 
 def rz(a):
@@ -194,17 +195,19 @@ def main() -> None:
                  hand_xy=Fh[:2, 3].round(4).tolist(), yaw_deg=round(np.degrees(arm.yaw), 1))
         up = Fh[:3, 3] + np.array([0, 0, 0.015])
         if above > 0.004:  # on top of something: correct and try again
+            # Which finger: the twist's sign along the fingers' closing axis (its size is unreliable: Franka's moment
+            # estimate is off by ~1 N m against a 4 N touch, 2026-11-19 trial L3 read 18 mm for 39 and 391 mm along x).
+            # How far: the finger's own place, FINGER_M from the hand's axis.
+            closing = rz(arm.yaw) @ np.array([0.0, 1.0, 0.0])  # at R_DOWN the fingers close along base y
+            side = float(off @ closing[:2])
             arm.move(up, arm.yaw, 0.04)
-            if np.linalg.norm(off) > 0.045:  # more than half the finger span: not a finger on the object
-                arm.note("bad reading: touch offset over 45 mm, stopping", off_mm=(off * 1000).round(1).tolist())
-                result = {"ok": False, "reason": "touch offset out of range", "attempts": attempt}
-                break
-            if np.linalg.norm(off) > 0.012:
-                tgt = up + np.r_[off, 0.0]
-                arm.note("shift", by_mm=(off * 1000).round(1).tolist())
+            if abs(side) > 0.006:
+                tgt = up + closing * np.sign(side) * FINGER_M
+                arm.note("shift toward the finger that touched", side_mm=round(side * 1000, 1),
+                         by_mm=(closing * np.sign(side) * FINGER_M * 1000).round(1).tolist())
                 arm.move(tgt, arm.yaw, 0.04)
             else:
-                arm.note("turn the wrist 90 deg (touched on both fingers / centred but high)")
+                arm.note("turn the wrist 90 deg (touched centred but high: lying along it)", side_mm=round(side * 1000, 1))
                 arm.move(up, arm.yaw + np.pi / 2 * (1 if arm.yaw <= 0 else -1), 0.04)
             arm.settle(0.6)
             continue
