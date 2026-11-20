@@ -1,0 +1,25 @@
+name: touch_test
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+description: >-
+  A/B test of touch reflexes (2026-11-19, arm-probe): the hand pointing down over a clear spot on the counter in front,
+  then (mode laptop) straight down at `speed_mps`, one 15 Hz control step at a time, until the force from Franka's
+  estimate says it touched; it holds there, then goes back up. mode position: only to the start pose (the robot-side
+  script, onboard/collect/touch_robot.py, does the descent).
+robot: tidybot_fr3
+arm_only: true
+cameras: []
+args:
+  x: {type: number, default: 0.45, doc: "the spot, root frame (m, ahead of the arm)"}
+  y: {type: number, default: 0.12, doc: "the spot, root frame (m, left of the arm)"}
+  tips_z: {type: number, default: 0.545, doc: "start height of the fingertips, root frame (m; the counter is ~0.485)"}
+  speed_mps: {type: number, default: 0.03, doc: the descent speed}
+  thresh_n: {type: number, default: 4.0, doc: "contact: f_z this far below its moving baseline (N)"}
+  max_travel_m: {type: number, default: 0.09, doc: "never further down than this from the start"}
+  mode: {type: string, default: laptop, doc: "laptop (descend here) or position (start pose only)"}
+privileged: false
+provenance:
+  written: by hand, 2026-11-19 (Jack, arm-probe), for the laptop-vs-robot reflex comparison

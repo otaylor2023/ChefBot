@@ -418,7 +418,19 @@ class RealHost:
                 "base_pose_odom": list(self.ctl.base_in_odom()), "gripper_closed_cmd": bool(s.gripper_closed_cmd),
                 "gripper_closure": float(np.clip(1.0 - s.gripper_width / OPEN_WIDTH, 0.0, 1.0)), "gripper_width_m": float(s.gripper_width),
                 "arm_q": [float(v) for v in s.arm_q], "arm_q_cmd": None if q_cmd is None else [float(v) for v in q_cmd],
-                "base_in_contact": False}  # fmt: skip
+                "base_in_contact": False, **self._wrench()}  # fmt: skip
+
+    def _wrench(self) -> dict:
+        """Franka's external wrench estimate on the end effector (fx fy fz mx my mz, arm base frame; N, N m) and its
+        age, when the onboard server streams it (its ee_wrench_root, ChefBot's arm driver build; 2026-11-19 arm-probe)."""
+        try:
+            raw = self.raw_env.raw_state(timeout_s=0.5)
+        except Exception:  # noqa: BLE001
+            return {}
+        w = raw.get("ee_wrench_root")
+        if w is None:
+            return {}
+        return {"ee_wrench_root": [float(v) for v in w], "state_age_s": round(float(self.raw_env.state_age()), 4)}
 
     def hold_row(self) -> list[float]:
         p = self._proprio()
