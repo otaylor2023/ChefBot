@@ -176,6 +176,7 @@ def main() -> None:
     down = np.array([0.0, 0.0, -1.0])
     floor_flange_z = a.counter + a.tips - 0.006  # never commanded lower than 6 mm into the counter
     result = {"ok": False}
+    last_shift, tried_other = None, False
     for attempt in range(1, a.tries + 1):
         F = fk_jac(arm.q_cmd)[0]
         p = F[:3, 3]
@@ -202,7 +203,10 @@ def main() -> None:
             side = float(off @ closing[:2])
             arm.move(up, arm.yaw, 0.04)
             if abs(side) > 0.006:
-                tgt = up + closing * np.sign(side) * FINGER_M
+                # the twist's sign proved no better than a guess (trials L4 and R read the same sign): try that finger's
+                # side; if the fingers then close on nothing, the other side (below)
+                last_shift = closing * np.sign(side) * FINGER_M
+                tgt = up + last_shift
                 arm.note("shift toward the finger that touched", side_mm=round(side * 1000, 1),
                          by_mm=(closing * np.sign(side) * FINGER_M * 1000).round(1).tolist())
                 arm.move(tgt, arm.yaw, 0.04)
@@ -224,6 +228,15 @@ def main() -> None:
         arm.note("grasp", **g)
         if g["width"] < 0.004:
             arm.gripper("m", 0.08, 0.05, a.force)
+            if last_shift is not None and not tried_other:  # the object was under the other finger: go there
+                tried_other = True
+                F = fk_jac(arm.q_cmd)[0]
+                up = F[:3, 3] + np.array([0, 0, 0.015])
+                arm.move(up, arm.yaw, 0.04)
+                arm.note("closed on nothing: the other finger's side", by_mm=(-2 * last_shift * 1000).round(1).tolist())
+                arm.move(up - 2 * last_shift, arm.yaw, 0.04)
+                arm.settle(0.6)
+                continue
             arm.note("closed on nothing")
             result = {"ok": False, "reason": "closed on nothing", "attempts": attempt}
             break
