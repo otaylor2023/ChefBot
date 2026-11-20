@@ -246,10 +246,22 @@ def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, de
         return float(robot.proprio()["gripper_width_m"])
 
     F_grasp, F_above, F_lift = poses(R)
+    def weigh(F, g, what):
+        """Hold at F until the joints are still (under ~0.005 rad/s for 0.66 s; at most 6 s), then weigh_s more: the
+        robot-side recording reads the force there. (A fixed short hold at speed was spent catching up, 2026-11-19.)"""
+        q_prev, calm, waited = np.array(robot.proprio()["arm_q"]), 0, 0.0
+        while calm < 2 and waited < 6.0:
+            _move(robot, F, F, g, hold=5)
+            q = np.array(robot.proprio()["arm_q"])
+            calm = calm + 1 if np.abs(q - q_prev).max() < 0.0015 else 0
+            q_prev, waited = q, waited + 5 / HZ
+        robot.log(f"weigh {what}: still after {waited:.1f} s; holding {weigh_s:.1f} s")
+        _move(robot, F, F, g, hold=int(weigh_s * HZ))
+        robot.log(f"weigh {what}: done")
+
     _move(robot, F0, F_above, 0.0, speed=travel_mps)
     if weigh_s > 0:
-        robot.log("weigh: still above it, empty")
-        _move(robot, F_above, F_above, 0.0, hold=int(weigh_s * HZ))
+        weigh(F_above, 0.0, "empty")
     tries = []
     for attempt in range(2):  # the second: re-opened, back above it, the hand turned 90 deg (no new picture)
         _move(robot, F_above, F_grasp, 0.0, hold=15, speed=descend_mps)  # 1 s: the arm settles on the grasp pose
@@ -272,8 +284,7 @@ def run(robot, object: str, force_n: float = 20.0, travel_mps: float = SPEED, de
         F_grasp, F_above = F_grasp2, F_above2
     if weigh_s > 0:  # straight back up to the same spot: the same pose as the empty reading
         _move(robot, F_grasp, F_above, 1.0, speed=descend_mps)
-        robot.log("weigh: still above it, after the grasp")
-        _move(robot, F_above, F_above, 1.0, hold=int(weigh_s * HZ))
+        weigh(F_above, 1.0, "holding")
     else:
         _move(robot, F_grasp, F_lift, 1.0, hold=15, speed=descend_mps)
     w = float(robot.proprio()["gripper_width_m"])
