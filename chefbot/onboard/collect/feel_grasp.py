@@ -212,8 +212,14 @@ def main() -> None:
             arm.settle(0.6)
             continue
         # at the counter: the fingers are around something (or nothing)
+        # off the press first (the fingers still around it, not pushing on the counter), so the baseline has no press in
+        # it (trial L4 counted a 4.6 N press as 11.4 N of "weight")
+        Fh = fk_jac(arm.q_cmd)[0]
+        arm.move(arm.flange()[:3, 3] + np.array([0, 0, 0.003]), arm.yaw, 0.02)
         arm.settle(0.5)
+        time.sleep(0.2)
         w_before = np.mean([arm.wrench() for _ in range(25)], axis=0)
+        arm.note("baseline off the press", fz_n=round(float(w_before[2]), 3))
         g = arm.gripper("g", 0.0, 0.05, a.force)
         arm.note("grasp", **g)
         if g["width"] < 0.004:
