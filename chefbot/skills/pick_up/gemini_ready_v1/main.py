@@ -29,19 +29,33 @@ HOME_SPEED = 0.3  # rad/s, the fastest joint
 R_DOWN = np.array([[0.70739, -0.70683, 0.0], [-0.70683, -0.70739, 0.0], [0.0, 0.0, -1.0]])
 TIPS = 0.148  # m: the fingertips' ends from the flange (onboard/calibration/tcp.py touch, 2026-11-06)
 TIPS_CLEAR = 0.004  # m: the fingertips' ends kept this far above the surface
-# The fingers' closing direction at R_DOWN, in the root frame: forward / back (2026-11-19, seen on the robot: at R_DOWN
-# they closed along a spoon's shaft pointing at the robot). The hand turns about the vertical so they close across
+# The fingers' closing direction at R_DOWN, in the root frame. The hand turns about the vertical so they close across
 # the object's long axis (from its depth points), by the smaller turn (the closing axis has no front or back).
-CLOSE_AT_DOWN = np.array([1.0, 0.0])
+CLOSE_AT_DOWN = np.array([0.0, 1.0])  # the Franka Hand's fingers move along its y, the flange turned -45 deg: at
+# R_DOWN that is the root's y (left / right). (An earlier [1, 0] came from a run whose turn the quaternion bug undid.)
 
 
 def _quat_wxyz(R):
-    w = math.sqrt(max(0.0, 1.0 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
-    x = math.sqrt(max(0.0, 1.0 + R[0, 0] - R[1, 1] - R[2, 2])) / 2
-    y = math.sqrt(max(0.0, 1.0 - R[0, 0] + R[1, 1] - R[2, 2])) / 2
-    z = math.sqrt(max(0.0, 1.0 - R[0, 0] - R[1, 1] + R[2, 2])) / 2
-    x, y, z = math.copysign(x, R[2, 1] - R[1, 2]), math.copysign(y, R[0, 2] - R[2, 0]), math.copysign(z, R[1, 0] - R[0, 1])
-    return [w, x, y, z]
+    """Rotation matrix -> [w, x, y, z], by the largest of w, x, y, z (Shepperd). gemini_v1's own lost the signs at
+    180 deg (w = 0): every hand-straight-down pose is one, so the hand's turn about the vertical came out wrong
+    (2026-11-19: two picks asked for turns 84 deg apart got the same, along a spoon's shaft)."""
+    R = np.asarray(R, dtype=float)
+    t = np.trace(R)
+    k = int(np.argmax([t, R[0, 0], R[1, 1], R[2, 2]]))
+    if k == 0:
+        w = math.sqrt(max(1.0 + t, 0.0)) / 2
+        x, y, z = (R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w)
+    elif k == 1:
+        x = math.sqrt(max(1.0 + R[0, 0] - R[1, 1] - R[2, 2], 0.0)) / 2
+        w, y, z = (R[2, 1] - R[1, 2]) / (4 * x), (R[0, 1] + R[1, 0]) / (4 * x), (R[0, 2] + R[2, 0]) / (4 * x)
+    elif k == 2:
+        y = math.sqrt(max(1.0 - R[0, 0] + R[1, 1] - R[2, 2], 0.0)) / 2
+        w, x, z = (R[0, 2] - R[2, 0]) / (4 * y), (R[0, 1] + R[1, 0]) / (4 * y), (R[1, 2] + R[2, 1]) / (4 * y)
+    else:
+        z = math.sqrt(max(1.0 - R[0, 0] - R[1, 1] + R[2, 2], 0.0)) / 2
+        w, x, y = (R[1, 0] - R[0, 1]) / (4 * z), (R[0, 2] + R[2, 0]) / (4 * z), (R[1, 2] + R[2, 1]) / (4 * z)
+    q = [float(w), float(x), float(y), float(z)]
+    return q if q[0] >= 0 else [-v for v in q]
 
 
 def _root_from_odom(p):
@@ -204,31 +218,54 @@ def run(robot, object: str, force_n: float = 20.0):
     c, s_ = math.cos(turn), math.sin(turn)
     R = np.array([[c, -s_, 0.0], [s_, c, 0.0], [0.0, 0.0, 1.0]]) @ R_DOWN  # pointing down, turned about the vertical
     grasp_pad = (to_root @ np.array([center[0], center[1], pad_z, 1.0]))[:3]
-    F_grasp = np.eye(4)
-    F_grasp[:3, :3] = R
-    F_grasp[:3, 3] = grasp_pad - R[:, 2] * PAD
-    F_above = F_grasp.copy()
-    F_above[2, 3] += 0.10
-    F_lift = F_grasp.copy()
-    F_lift[2, 3] += 0.05
+    def poses(Rh):
+        Fg = np.eye(4)
+        Fg[:3, :3] = Rh
+        Fg[:3, 3] = grasp_pad - Rh[:, 2] * PAD
+        Fa, Fl = Fg.copy(), Fg.copy()
+        Fa[2, 3] += 0.10
+        Fl[2, 3] += 0.05
+        return Fg, Fa, Fl
+
+    def hold_at(F, g, n):
+        robot.act_arm([[*F[:3, 3].tolist(), *_quat_wxyz(F[:3, :3]), g]] * n)
+
+    def wait_fingers(F, g, w_from):
+        """The real gripper commands return at once (skill_api): hold at F until the width leaves w_from (the ChefBot
+        gripper driver reports it once a command ends; at most 4 s), then 0.3 s more."""
+        for _ in range(12):
+            hold_at(F, g, 5)
+            if abs(float(robot.proprio()["gripper_width_m"]) - w_from) > 0.002:
+                break
+        hold_at(F, g, 5)
+        return float(robot.proprio()["gripper_width_m"])
+
+    F_grasp, F_above, F_lift = poses(R)
     _move(robot, F0, F_above, 0.0)
-    _move(robot, F_above, F_grasp, 0.0, hold=15)  # 1 s: the arm settles on the grasp pose
-    g = robot.gripper_grasp(force_n, 0.05)
-    # The real gripper_grasp returns at once (skill_api): hold here until the fingers have stopped, then lift.
-    # 2026-11-19: lifting right away, the fingers closed 2.2 s later, 3 cm up, on nothing. The ChefBot gripper
-    # driver reports the width only once the grasp ends, so wait for it to leave fully open (at most 4 s).
-    w_open = float(robot.proprio()["gripper_width_m"])
-    for _ in range(12):  # 12 x 5 steps at 15 Hz = 4 s
-        robot.act_arm([[*F_grasp[:3, 3].tolist(), *_quat_wxyz(F_grasp[:3, :3]), 1.0]] * 5)
-        w = float(robot.proprio()["gripper_width_m"])
-        if abs(w - w_open) > 0.002:
+    tries = []
+    for attempt in range(2):  # the second: re-opened, back above it, the hand turned 90 deg (no new picture)
+        _move(robot, F_above, F_grasp, 0.0, hold=15)  # 1 s: the arm settles on the grasp pose
+        w_open = float(robot.proprio()["gripper_width_m"])
+        robot.gripper_grasp(force_n, 0.05)
+        w = wait_fingers(F_grasp, 1.0, w_open)
+        tries.append({"turn_deg": round(math.degrees(turn), 1), "width_mm": round(w * 1000, 1)})
+        robot.log(f"attempt {attempt + 1}: hand turned {math.degrees(turn):.0f} deg, fingers stopped at {w * 1000:.1f} mm")
+        if w > 0.004 or attempt == 1:
             break
-    robot.act_arm([[*F_grasp[:3, 3].tolist(), *_quat_wxyz(F_grasp[:3, :3]), 1.0]] * 5)  # and 0.3 s more
-    robot.log(f"grasp settled: width {float(robot.proprio()['gripper_width_m']) * 1000:.1f} mm (was {w_open * 1000:.1f})")
+        # closed on nothing: open, back up above it, turn the hand a quarter turn, try again
+        robot.gripper_move(0.08, 0.05)
+        wait_fingers(F_grasp, 0.0, w)
+        _move(robot, F_grasp, F_above, 0.0)
+        turn = (turn + math.pi) % math.pi - math.pi / 2  # +90 deg, kept within +-90
+        c, s_ = math.cos(turn), math.sin(turn)
+        R = np.array([[c, -s_, 0.0], [s_, c, 0.0], [0.0, 0.0, 1.0]]) @ R_DOWN
+        F_grasp2, F_above2, F_lift = poses(R)
+        _move(robot, F_above, F_above2, 0.0)
+        F_grasp, F_above = F_grasp2, F_above2
     _move(robot, F_grasp, F_lift, 1.0, hold=15)
     w = float(robot.proprio()["gripper_width_m"])
     held = 0.004 < w < 0.075
     robot.log(f"after the lift: fingers {w * 1000:.1f} mm apart: {'held' if held else 'not held'}")
     return {"ok": held, "reason": "held" if held else ("closed on nothing" if w <= 0.004 else "didn't close"), "width_m": round(w, 4),
             "point_px": [round(u), round(v)], "grasp_pad_odom": [round(float(center[0]), 3), round(float(center[1]), 3), round(pad_z, 3)],
-            "object_height_m": round(height, 3)}
+            "object_height_m": round(height, 3), "tries": tries}
