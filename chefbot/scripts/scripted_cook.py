@@ -228,13 +228,16 @@ class Driver:
                          before, self.world.clock.now() - waited, 0.0)
 
     def stir(self, container: str, seconds: float) -> None:
+        # From the pan, then from in front of the stove (to the pan, then to its burner), as pick does.
+        ways = [(container, container)] + ([("stove", container), ("stove", self.burner)] if self.burner else [])
         for _ in range(_TRIES):
-            if self.look(container, container) and self.call("align", id=container).success \
-                    and self.call("lower_into", id=container).success:
-                ok = self.call("stir", seconds=seconds).success
-                self.call("lift_out")
-                if ok:
-                    return
+            for where, stand in ways:
+                if self.look(where, container, "burner") and self.call("align", id=stand).success \
+                        and self.call("lower_into", id=container).success:
+                    ok = self.call("stir", seconds=seconds).success
+                    self.call("lift_out")
+                    if ok:
+                        return
         raise Failure("no_stir", container)
 
     def put_down(self, where: str) -> None:
@@ -332,7 +335,8 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, vide
     plan = {"goal": task.get("goal") or name, "steps": task.get("steps") or []}
     run_log.start(task=world.name, task_file=str(task_path), seed=seed, library=library.selected(),
                   agent={"name": "scripted", "harness": "scripted_cook"}, reference_plan=plan, models={},
-                  tools=[sc["function"]["name"] for sc in registry.schemas], git_commit=git_commit(REPO), **world.info)
+                  tools=[sc["function"]["name"] for sc in registry.schemas], git_commit=git_commit(REPO),
+                  map_dir=str(world.stack.map_dir) if world.stack is not None else None, **world.info)
     recorder = None
     if video:
         if world.stack is None:
