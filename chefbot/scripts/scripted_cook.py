@@ -9,8 +9,10 @@ the job's success rules pass on the end state.
 Each script is a list of macro steps (SCRIPTS below), expanded into the agent's own tools (go_to, detect, align,
 pick_up, place, turn_on, lower_into, stir, lift_out, pour) through the same ToolRegistry the agent uses, with a
 few retries where the agent would retry (an align or place that times out). Waiting skips sim time as the agent's
-wait does (the clock's sleep, robot idle). Writes <out>/<job>_<env>_s<seed>/result.json: every call, its result,
-the end state, the success verdict, wall time.
+wait does (the clock's sleep, robot idle). Writes <out>/<job>_<env>_s<seed>/: result.json (every call, its result,
+the end state, the success verdict, wall time) and the agent's run log files (run.jsonl, start.json, end.json, one
+turn per tool call), so run_view / run_viewer read it like an agent run; with --video also video.mp4 and
+video_marks.json (record_rollout.Recorder, as run_agent --video).
 
 Macros:
   ("move", obj, dest)          pick obj up, carry it to dest (an object, a fixture name, or "burner": any burner
@@ -75,8 +77,11 @@ ENV_SCRIPTS: dict[tuple[str, str], list[tuple]] = {
 
 
 class Driver:
-    def __init__(self, world, registry, log):
+    def __init__(self, world, registry, log, run_log=None, recorder=None):
         self.world, self.reg, self.log = world, registry, log
+        self.run_log, self.recorder = run_log, recorder   # the agent's run log format (run.jsonl), and its video
+        self.macro = ""   # the macro step being run: the "reasoning" of each call in the run log and the video
+        self.turn = 0
         self.calls: list[dict] = []
         self.burner: str | None = None
         self.held: str | None = None
@@ -85,9 +90,17 @@ class Driver:
 
     # -- one tool call --------------------------------------------------------------------------------------------
     def call(self, tool: str, **args):
+        self.turn += 1
+        text = f"{tool}({', '.join(f'{k}={json.dumps(v)}' for k, v in args.items())})"
+        before = self.run_log.world() if self.run_log else []
+        sim0 = self.world.clock.now()
+        if self.recorder is not None:
+            self.recorder.mark(self.turn)
+            self.recorder.caption = (f"> {text}", f"[script] {self.macro}")
         t = time.time()
         result = self.reg.dispatch(tool, args)
-        self.world.safety(self.world.clock.now())  # cooking and safety up to now, as the agent loop's bus does
+        events = [m for m, _ in self.world.safety(self.world.clock.now())]  # cooking and safety up to now
+        self._logged(tool, args, result, before, sim0, time.time() - t, events)
         rec = {"tool": tool, "args": args, "ok": bool(result.success), "error": result.error,
                "message": (result.message or "")[:200], "wall_s": round(time.time() - t, 1),
                "t": round(self.world.clock.now(), 1)}
@@ -95,6 +108,23 @@ class Driver:
         self.log(f"  {tool}({json.dumps(args)}) -> {'ok' if result.success else 'ERR ' + str(result.error)}"
                  f"  [{rec['wall_s']} s]" + ("" if result.success else f"  {rec['message'][:120]}"))
         return result
+
+    def _logged(self, tool, args, result, before, sim0, wall, events=()) -> None:
+        if self.recorder is not None:
+            took = result.data.get("took", "") if isinstance(result.data, dict) else ""
+            mark = "ok" if result.success else f"ERR {result.error}"
+            self.recorder.caption = (self.recorder.caption[0], f"{mark}  {(result.message or '')[:110]}"
+                                     + (f"   (took {took})" if took else ""))
+            self.recorder.hold(1.0)
+        if self.run_log is not None:
+            from chefbot.agent.logging.run_log import world_diff
+
+            self.run_log.action(self.turn, step=None, reasoning=f"[script] {self.macro}", tool=tool, args=args,
+                                result={"success": bool(result.success), "error": result.error, "message": result.message},
+                                data=result.data if isinstance(result.data, dict) else {},
+                                world_diff=world_diff(before, self.run_log.world()), plan_diff=[],
+                                events=list(events), duration_s=round(self.world.clock.now() - sim0, 2),
+                                wall_s=round(wall, 3), extra_calls=[])
 
     def state(self) -> list[str]:
         return (self.world.observer.observe().text or "").splitlines()
@@ -178,13 +208,24 @@ class Driver:
 
     def wait_for(self, pattern: str, max_s: float) -> None:
         waited = 0.0
+        before = self.run_log.world() if self.run_log else []
         while waited < max_s:
             if any(re.search(pattern, line) for line in self.state()):
-                return
+                break
             self.world.clock.sleep(10.0)
             self.world.safety(self.world.clock.now())
             waited += 10.0
-        raise Failure("not_done", f"{pattern} after {max_s} s")
+        else:
+            raise Failure("not_done", f"{pattern} after {max_s} s")
+        if self.run_log is not None or self.recorder is not None:  # one "wait" turn for the skipped time
+            from chefbot.interface.types import ToolResult
+
+            self.turn += 1
+            if self.recorder is not None:
+                self.recorder.mark(self.turn)
+                self.recorder.caption = (f"> wait({waited:.0f} s)", f"[script] {self.macro}")
+            self._logged("wait", {"timeout_s": waited}, ToolResult(True, None, f"waited {waited:.0f} s: {pattern}", {}),
+                         before, self.world.clock.now() - waited, 0.0)
 
     def stir(self, container: str, seconds: float) -> None:
         for _ in range(_TRIES):
@@ -238,6 +279,7 @@ class Driver:
     def run(self, script: list[tuple]) -> None:
         for step in script:
             self.log(f"{step}")
+            self.macro = " ".join(str(a) for a in step)
             op, *args = step
             if op == "move":
                 if self.held != self.name(args[0]):
@@ -267,7 +309,7 @@ class Failure(Exception):
         self.mode, self.what = mode, what
 
 
-def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False) -> dict:
+def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, video: bool = False) -> dict:
     from chefbot.agent.config import AgentConfig
     from chefbot.agent.tools.registry import ToolRegistry
     from chefbot.scripts.envs import ENVS
@@ -278,7 +320,29 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False) -> d
     world = ENVS[env](task_path, seed, "none")
     setup_s = time.time() - t0
     registry = ToolRegistry(world.robot, world.detector, world.world_map, AgentConfig.load())
-    driver = Driver(world, registry, log)
+    run_dir = out / f"{name}_{env}_s{seed}"
+    if run_dir.exists():
+        import shutil
+
+        shutil.rmtree(run_dir)
+    from chefbot.agent.logging.run_log import RunLog, git_commit
+
+    run_log = RunLog(run_dir, world.clock, world.observer, full_requests=False)
+    task = world.task
+    plan = {"goal": task.get("goal") or name, "steps": task.get("steps") or []}
+    run_log.start(task=world.name, task_file=str(task_path), seed=seed, library=library.selected(),
+                  agent={"name": "scripted", "harness": "scripted_cook"}, reference_plan=plan, models={},
+                  tools=[sc["function"]["name"] for sc in registry.schemas], git_commit=git_commit(REPO), **world.info)
+    recorder = None
+    if video:
+        if world.stack is None:
+            raise SystemExit("--video needs --env robocasa")
+        from chefbot.scripts.record_rollout import Recorder
+
+        recorder = Recorder(world.stack, registry, world.world_map, run_dir / "video.mp4", 2)
+        recorder.caption = (f"{name} (scripted, no LLM): {plan['goal']}", "")
+        recorder.hold(2.0)
+    driver = Driver(world, registry, log, run_log, recorder)
     failure = None
     t1 = time.time()
     try:
@@ -297,8 +361,18 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False) -> d
               "failure": failure, "setup_wall_s": round(setup_s, 1), "run_wall_s": round(run_s, 1),
               "sim_s": round(world.clock.now(), 1), "tool_calls": len(driver.calls),
               "tool_errors": sum(not c["ok"] for c in driver.calls), "end_state": state, "calls": driver.calls}
-    run_dir = out / f"{name}_{env}_s{seed}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    if recorder is not None:
+        recorder.caption = (f"{'finished' if not failure else 'failed: ' + failure['mode']}",
+                            f"ground truth: {'SUCCESS' if verdict['success'] else 'FAILURE'}")
+        recorder.hold(3.0)
+        recorder.close()
+    why = f"{failure['mode']} {failure['what']}" if failure else "every macro step done"
+    run_log.end(outcome="finished" if failure is None else "failed", summary=f"scripted run: {why}",
+                live_plan=plan, reference_plan=plan, edits=[],
+                totals={"turns": driver.turn, "tool_calls": len(driver.calls), "errors": result["tool_errors"],
+                        "cost_usd": 0.0, "wall_s": round(run_s, 2), "sim_s": round(world.clock.now(), 2)},
+                ground_truth=verdict, disturbances_applied=[])
+    run_log.close()
     (run_dir / "result.json").write_text(json.dumps(result, indent=1))
     log(f"{name}: {'SUCCESS' if verdict['success'] else 'FAILURE'}  missing={verdict.get('missing')} "
         f"forbidden={verdict.get('forbidden_present')}  setup {setup_s:.0f} s, run {run_s:.0f} s  -> {run_dir}")
@@ -314,6 +388,7 @@ def main(argv=None) -> int:
     ap.add_argument("--env", default="robocasa", choices=["symbolic", "robocasa"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path, default=REPO / "runs" / "scripted")
+    ap.add_argument("--video", action="store_true", help="record the robocasa run: <run>/video.mp4 (+ video_marks.json)")
     library.add_argument(ap)
     a = ap.parse_args(argv)
     if a.list:
@@ -329,13 +404,13 @@ def main(argv=None) -> int:
             import subprocess
 
             cmd = [sys.executable, "-m", "chefbot.scripts.scripted_cook", n, "--env", a.env, "--seed", str(a.seed),
-                   "--out", str(a.out), "--library", library.selected()]
+                   "--out", str(a.out), "--library", library.selected()] + (["--video"] if a.video else [])
             subprocess.run(cmd, cwd=REPO)
             path = a.out / f"{n}_{a.env}_s{a.seed}" / "result.json"
             rows.append(json.loads(path.read_text()) if path.exists() else {"job": n, "success": False,
                                                                            "failure": {"mode": "crash"}})
         else:
-            rows.append(run_job(n, a.env, a.seed, a.out))
+            rows.append(run_job(n, a.env, a.seed, a.out, video=a.video))
     print(f"\n{'job':26} {'ok':4} {'failure':28} {'calls':>5} {'errs':>4} {'run_s':>6} {'sim_s':>6}")
     for r in rows:
         f = r.get("failure") or {}
