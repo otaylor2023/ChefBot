@@ -102,7 +102,7 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
     return EnvRun(
         name, task, stack.robot, stack.detector, WorldMap.load(map_dir / SEMANTIC_MAP_FILE), RoboCasaClock(kitchen),
         RoboCasaObserver(kitchen), kitchen.safety, success, on_limit,
-        info={"env": "robocasa", "layout": layout, "style": style}, stack=stack, close=env.close,
+        info={"env": "robocasa", "layout": layout, "style": style, "map_dir": str(map_dir)}, stack=stack, close=env.close,
     )  # fmt: skip
 
 

@@ -10,6 +10,8 @@ The layout is Harbor's (0.18):
   <trial>/agent/trajectory.json                            ATIF-v1.7: one step per message, in order
   <trial>/agent/recording.mp4                              the sim video (Harbor's "recording")
   <trial>/agent/frames/tNNN.jpg                            the video frame at the end of turn N (in its observation)
+  <trial>/agent/maps/tNNN.jpg                              the kitchen map after turn N: belief vs truth (belief_map.py)
+  <trial>/artifacts/viewer.html                            run_viewer.py's page: trace, map and video in sync
   <trial>/verifier/reward.txt, test-stdout.txt, reward.json   the job's success check on the final kitchen
   <trial>/artifacts/kitchen_start.txt, kitchen_end.txt, plan_end.json
 
@@ -249,7 +251,34 @@ def frames(video: Path, marks: list[dict], out: Path, end_s: float | None) -> di
     return got
 
 
-def executor(S: Steps, d: dict, t_run: datetime, imgs: dict[int, str], model: str | None) -> None:
+def map_text(v: dict) -> str:
+    """The map's verdict on one turn: where the agent's belief and the true kitchen differ."""
+    bad = [r for r in v.get("diff") or [] if r["status"] != "ok"]
+    head = f"kitchen map after t{v['turn']}, the agent's belief ({(v.get('belief') or {}).get('source') or 'none'}) vs the truth: "
+    if not bad:
+        return head + "they agree"
+    return head + f"{len(bad)} differ\n" + "\n".join(f"  {r['obj']}: {r['status']} (believes {r['belief'] or 'nothing'}, "
+                                                    f"truly {r['truth'] or 'not there'})" for r in bad)
+
+
+def maps(run: Path, out: Path) -> tuple[dict, dict[int, dict]]:
+    """run_viewer's data for the run, and per turn its map (belief vs truth) with a jpg of it in out/."""
+    from chefbot.scripts.belief_map import render_png
+    from chefbot.scripts.run_viewer import run_data
+
+    data = run_data(run)
+    got = {}
+    for v in data["turns"]:
+        f = out / f"t{v['turn']:03d}.jpg"
+        try:
+            ok = render_png(data["layout"], data["box"], v, f)
+        except Exception:  # a map image is a nicety: the text and extra.map still say it
+            ok = None
+        got[v["turn"]] = {"view": v, "img": f"maps/{f.name}" if ok else None}
+    return data, got
+
+
+def executor(S: Steps, d: dict, t_run: datetime, imgs: dict[int, str], model: str | None, mapped: dict | None = None) -> None:
     if d.get("system"):
         S.add("system", d["system"], extra={"stage": "executor", "tools": d.get("tools")})
     marks = {m["turn"]: m["s"] for m in d.get("marks") or []}
@@ -278,9 +307,13 @@ def executor(S: Steps, d: dict, t_run: datetime, imgs: dict[int, str], model: st
             parts.append(f"event: {json.dumps(e, ensure_ascii=False)}")
         parts.append(f"kitchen after t{n} (the true state; '+' changed this turn, '-' gone):\n"
                      + kitchen_text(t.get("world") or [], t.get("world_diff") or []))
+        m = (mapped or {}).get(n) or {}
+        if m.get("view"):
+            parts.append(map_text(m["view"]))
         text = "\n\n".join(p for p in parts if p)
-        content = [{"type": "text", "text": text}, {"type": "image", "source": {"media_type": "image/jpeg", "path": imgs[n]}}] \
-            if n in imgs else text
+        pics = [p for p in (imgs.get(n), m.get("img")) if p]
+        content = [{"type": "text", "text": text}] + [{"type": "image", "source": {"media_type": "image/jpeg", "path": p}}
+                                                      for p in pics] if pics else text
         active = next((s for s in t.get("plan") or [] if s["status"] == "active"), None)
         S.add("agent", t.get("reasoning") or q.get("reply") or "", at=t_run + timedelta(seconds=float(t.get("t") or 0)),
               model_name=model, tool_calls=[{"tool_call_id": cid, "function_name": t["tool"], "arguments": t.get("args") or {}}],
@@ -290,7 +323,8 @@ def executor(S: Steps, d: dict, t_run: datetime, imgs: dict[int, str], model: st
                      "task_state": q.get("state"), "kitchen": t.get("world"), "world_diff": t.get("world_diff"),
                      "plan": t.get("plan"), "pose": t.get("pose"), "success_check": t.get("goal"),
                      "checks": t.get("checks"), "video_s": marks.get(n), "duration_s": t.get("duration_s"),
-                     "data": t.get("data")})
+                     "data": t.get("data"),
+                     "map": {k: (m.get("view") or {}).get(k) for k in ("belief", "truth", "diff", "placed")} if m else None})
 
 
 def cook_dir_for(run: Path) -> Path | None:
@@ -391,6 +425,11 @@ def export(run: Path, jobs: Path) -> Path:
             shutil.copy2(video, rec)
     tt = d.get("totals") or {}
     imgs = frames(video, d.get("marks") or [], tdir / "agent" / "frames", None)
+    try:
+        vdata, mapped = maps(run, tdir / "agent" / "maps")
+    except Exception as exc:  # an old run the map cannot read: the trajectory without it
+        vdata, mapped = None, {}
+        print(f"  (no map for {run.name}: {type(exc).__name__}: {exc})")
 
     S = Steps(t_find)
     preparation(S, origin)
@@ -401,7 +440,7 @@ def export(run: Path, jobs: Path) -> Path:
         if not c.get("turn"):
             planner_call(S, c, model, first=True)
     _number_plan(S, 0)
-    executor(S, d, t_run, imgs, model)
+    executor(S, d, t_run, imgs, model, mapped)
     if d.get("summary"):
         S.add("agent", d["summary"], model_name=model, extra={"stage": "end", "outcome": d.get("outcome")})
     code = attach_code(S.steps, cook_dir_for(run))
@@ -433,6 +472,11 @@ def export(run: Path, jobs: Path) -> Path:
         f"missing: {gt.get('missing')}\nforbidden present: {gt.get('forbidden_present')}\n\nRESULT: {'PASS' if reward else 'FAIL'}\n")
     (tdir / "artifacts" / "kitchen_start.txt").write_text("\n".join(d.get("world_start") or []) + "\n")
     (tdir / "artifacts" / "kitchen_end.txt").write_text("\n".join(d.get("world_end") or []) + "\n")
+    if vdata is not None:  # the synced trace / map / video page, next to the trial (run_viewer.py)
+        from chefbot.scripts.run_viewer import page_html
+
+        vdata.update(video="../agent/recording.mp4" if rec.exists() else None, index=None)
+        (tdir / "artifacts" / "viewer.html").write_text(page_html(vdata))
     (tdir / "artifacts" / "plan_end.json").write_text(json.dumps([s for s in (d["turns"][-1].get("plan") or [])], indent=1))
     (tdir / "trial.log").write_text((run / "conversation.html").exists() and f"ChefBot run {run}\nsee conversation.html and report.html there\n" or f"ChefBot run {run}\n")
 

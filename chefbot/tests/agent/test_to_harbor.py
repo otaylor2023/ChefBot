@@ -15,7 +15,11 @@ def test_a_run_becomes_a_harbor_trial_with_the_kitchen_in_each_step(tmp_path):
     turn = [s for s in traj["steps"] if (s.get("extra") or {}).get("turn") == 2][0]
     assert turn["tool_calls"][0]["function_name"] == "place"
     obs = turn["observation"]["results"][0]
-    assert obs["source_call_id"] == turn["tool_calls"][0]["tool_call_id"] and "+ egg: on plate" in obs["content"]
+    text = obs["content"] if isinstance(obs["content"], str) else obs["content"][0]["text"]
+    assert obs["source_call_id"] == turn["tool_calls"][0]["tool_call_id"] and "+ egg: on plate" in text
+    # the kitchen map after the turn: the agent's belief against the truth, as text, an image and extra.map
+    assert "the agent's belief" in text and turn["extra"]["map"]["diff"]
+    assert any(c.get("type") == "image" and c["source"]["path"].startswith("maps/") for c in obs["content"] if isinstance(c, dict))
     assert turn["extra"]["success_check"]["success"] is True and turn["extra"]["kitchen"][1] == "egg: on plate"
     assert (tdir / "verifier" / "reward.txt").read_text() == "1\n"
     res = json.loads((tdir / "result.json").read_text())
