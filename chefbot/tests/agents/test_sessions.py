@@ -22,7 +22,7 @@ def test_the_default_session():
     s = Session.open(agents.load("kitchen_planner"), env="symbolic")
     assert s.interface == "robot-api-v1"
     assert sorted(x.name for x in s.skills) == sorted(ROBOT_SKILLS)
-    assert len(s.tools) == 16
+    assert len(s.tools) == 18  # 16 + recall_lessons, note_lesson (offered in a run only with a lessons file)
 
 
 def test_run_agent_logs_its_session(tmp_path):
@@ -62,7 +62,7 @@ def test_its_registry_names_and_describes_its_skills(tmp_path):
 def test_a_chefbot_v1_session_would_offer_only_the_tools_that_need_no_robot_api(tmp_path):
     d = _copy(tmp_path, lambda m: m.update(interfaces=["robot-api-v1", "chefbot-v1"]))
     s = Session.open(agents.load(str(d)), "mujoco_kitchen", "chefbot-v1")
-    assert s.tools == PLAN_AND_TIME  # no detect, nearby, wait, get_status, stop
+    assert s.tools == PLAN_AND_TIME + ("recall_lessons", "note_lesson")  # no detect, nearby, wait, get_status, stop
     assert s.skills == []  # its registry has no chefbot-v1 skill
 
 

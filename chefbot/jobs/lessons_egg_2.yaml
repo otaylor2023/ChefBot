@@ -1,0 +1,20 @@
+# Lessons across runs, episode 2 of 3 (see lessons_egg_1.yaml): the egg from the fridge, fried in the pan on a burner.
+name: lessons_egg_2
+goal: "A fried egg in the pan, the burner off, the fridge closed"
+prompt: "Fry the egg from the fridge in the pan, then turn the burner off."
+limits: {max_turns: 60}
+steps:
+  - {id: s1, goal: "Get the egg from the fridge into the pan and close the fridge", done_when: "egg: inside pan; fridge: closed"}
+  - {id: s2, goal: "Fry the egg until it is set", done_when: "egg: cook state = set", depends_on: [s1],
+     hint: "turn on the burner under the pan; about 3 minutes, overcooked after about 6"}
+  - {id: s3, goal: "Turn the burner off", done_when: "every burner: off", depends_on: [s2]}
+symbolic:
+  objects:
+    - {name: egg, in: fridge}
+    - {name: pan, on: burner_1}
+    - {name: bowl, on: counter_2}
+  affordances:
+    - {skill: place, object: egg, where: pan, error: timeout, message: "the arm did not reach its target"}
+  success:
+    require: ["egg: inside pan", "egg: cook state = set"]
+    forbid: ["burner_\\w+: on", "overcooked", "fridge: open"]

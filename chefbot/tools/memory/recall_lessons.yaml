@@ -1,0 +1,14 @@
+name: recall_lessons
+description: >-
+  Look up what past runs taught (offered when the run has a lessons file): how often a skill failed on a kind of
+  object or place, with which error, and what made it work; notes written with note_lesson; how past runs of this
+  task went. query: the things or the skill you are about to work with ("egg fridge", "place spoon"); empty for the
+  most useful lessons.
+parameters:
+  query:
+    type: string
+entry: memory.recall_lessons
+needs: []
+interfaces:
+- robot-api-v1
+- chefbot-v1

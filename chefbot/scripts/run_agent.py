@@ -61,11 +61,13 @@ def run(
     user=None,
     memory: Path | None = None,
     narrate: bool = False,
+    lessons: Path | None = None,
 ) -> dict:
     """env_options: the real robot's (--env real): dry_run, confirm, url, speed, model_usd; env (a stand-in for
     RealEnv, for tests). plan_from: "job" (the task file's plan) or "prompt" (the planner plans from the request:
     `prompt`, else the task file's `prompt:`; request_replan then calls the planner again). user(question) -> answer:
-    who answers the planner's questions (None: nobody). narrate: the planner and the executor say what they are doing
+    who answers the planner's questions (None: nobody). lessons: the lessons file (agent/memory/lessons.py), loaded
+    at the start if it exists and this run merged into it at the end. narrate: the planner and the executor say what they are doing
     and why before each call (prompts narrate.md, planner_narrate.md; scripts/chat.py)."""
     from chefbot.agents.session import Session
     from chefbot.scripts.envs import ENVS
@@ -108,6 +110,12 @@ def run(
 
         section = world.task.get(env) if isinstance(world.task.get(env), dict) else {}
         vocab = Vocabulary.build(world.world_map, Timing.load(section.get("timing") or world.task.get("timing")))
+    live_lessons = None
+    if lessons is not None:  # lessons across runs: per (skill, object kind, place kind), notes, how runs went
+        from chefbot.agent.memory.lessons import LiveLessons, kitchen_key
+
+        section = world.task.get(env) if isinstance(world.task.get(env), dict) else {}
+        live_lessons = LiveLessons.open(lessons, world.name, kitchen_key(env, world.info.get("layout"), section.get("kitchen")))
     tools = world.task.get("tools") or {}  # a task can withhold tools: {exclude: [...], only: [...]}
     holder: dict = {}
     planning = None
@@ -137,7 +145,7 @@ def run(
             tools_exclude=tuple(tools.get("exclude") or ()), tools_only=tuple(tools["only"]) if tools.get("only") else None,
             prompts_dir=agent_def.prompts_dir, agent_tools=run_session.tools,
             robot_skills=[s for s in run_session.skills if s.interface == "robot-api-v1"], skill_tools=skill_tools,
-            reload=(lambda: None) if planning is not None else None, narrate=narrate,
+            reload=(lambda: None) if planning is not None else None, narrate=narrate, lessons=live_lessons,
         )  # fmt: skip
         holder["session"] = session
         if planning is not None:
@@ -154,6 +162,8 @@ def run(
     session.log.start(
         task=world.name, task_file=str(task_path), seed=seed, library=library.selected(), agent={"name": agent_def.name, "harness": agent_def.harness_name},
         session=run_session.describe(), memory={"path": str(memory) if memory else None, "loaded": remembered},
+        lessons={"path": str(lessons), "kitchen": live_lessons.run.kitchen, "keys": len(live_lessons.store.stats),
+                 "runs": len(live_lessons.store.runs)} if live_lessons is not None else None,
         reference_plan=plan.to_dict(), models={"agent": config.model, "judge": config.judge_model},
         tools=[s["function"]["name"] for s in session.registry.schemas],
         config=config.__dict__, git_commit=git_commit(REPO), **world.info,
@@ -206,6 +216,7 @@ def run(
 
     runner = harness.AgentRunner(session, llm, on_limit=world.on_limit, before_turn=before_turn, after_action=after_action,
                          before_action=before_action)  # fmt: skip
+    outcome = ("crashed", "")
     try:
         outcome = runner.run()
         from chefbot.agent.logging.run_log import read_timeline
@@ -224,6 +235,8 @@ def run(
             for gone in session.registry.tools.missing():
                 world.world_map.remove(gone)
             world.world_map.save(memory)
+        if live_lessons is not None:  # what this run taught, for the next ones (its own outcome, never ground truth)
+            live_lessons.close(outcome[0], outcome[1], session.turn)
     end_path = run_dir / "end.json"
     end = json.loads(end_path.read_text())
     end["ground_truth"] = verdict
@@ -273,6 +286,11 @@ class Planning:
         s = self.holder["session"]
         return s, s.task_state.kitchen_text(), skills_text(s.registry.schemas, self.EXECUTOR_ONLY)
 
+    def _lessons(self, s, kitchen: str, more: str = "") -> str:
+        """What past runs taught about the request's things and the kitchen's (run_agent --lessons; empty: none)."""
+        lessons = s.task_state.lessons
+        return lessons.planner_text(f"{self.request} {kitchen} {more}") if lessons is not None else ""
+
     def _log(self, kind: str, result, reason: str | None = None) -> None:
         s = self.holder["session"]
         s.totals.cost_usd += result.cost_usd
@@ -285,7 +303,7 @@ class Planning:
 
     def first_plan(self, session) -> Plan | None:
         s, kitchen, skills = self._context()
-        result = self.planner.plan(self.request, kitchen, skills)
+        result = self.planner.plan(self.request, kitchen, skills, self._lessons(s, kitchen))
         self._log("plan", result)
         if result.plan is None:
             s.plan_tools.outcome = ("refused", f"the planner can't plan it: {result.refused}")
@@ -296,7 +314,7 @@ class Planning:
     def operator(self, reason: str) -> str:
         """request_replan's answer: the planner's new plan ("reload"), or it says the request can't be done ("abort")."""
         s, kitchen, skills = self._context()
-        result = self.planner.replan(self.request, reason, s.store.live, kitchen, skills)
+        result = self.planner.replan(self.request, reason, s.store.live, kitchen, skills, self._lessons(s, kitchen, reason))
         self._log("replan", result, reason)
         if result.plan is None:
             return "abort"
@@ -359,6 +377,9 @@ def main() -> int:
     parser.add_argument("--prompt", help="the user's request (with --plan-from prompt)")
     parser.add_argument("--narrate", action="store_true", help="the planner and the executor say what they do and why before each call")
     parser.add_argument("--memory", type=Path, help="the kitchen memory: loaded at the start if it exists, saved at the end")
+    parser.add_argument("--lessons", type=Path,
+                        help="the lessons file (JSON): what past runs taught, per skill and kind of object and place;"
+                             " loaded at the start if it exists, this run merged in at the end (one file per env)")
     parser.add_argument("--no-user", action="store_true", help="nobody answers the planner's questions (an ablation)")
     parser.add_argument("--window", type=int, help="calls kept verbatim in the executor's context (the agent's loop.window_n)")
     parser.add_argument("--interface", choices=INTERFACES, help="the robot API of the session (default: the agent's first)")
@@ -383,7 +404,7 @@ def main() -> int:
                  env=args.env, video=args.video, agent=args.agent, interface=args.interface,
                  env_options={"dry_run": args.dry_run, "confirm": args.confirm, "url": args.url, "speed": args.speed,
                               "arm_speed": args.arm_speed, "base_speed": args.base_speed, "objects": args.objects},
-                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
+                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, lessons=args.lessons, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
     if args.quiet:
         print(json.dumps({k: v for k, v in result.items() if k != "summary_text"}, default=str))
     if result["success"] is None:  # not judged (the real robot): the agent's own word

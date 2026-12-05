@@ -93,6 +93,18 @@ robot-memory papers (MessyMem, BUMBLE, the Orchestration Gap, SayPlan, HW1's per
   opened is still open.
 - **The kitchen remembered across runs** (`run_agent --memory PATH`): the map as the last run left it, loaded instead
   of the environment's and saved at the end.
+- **Lessons across runs** (`run_agent --lessons PATH`, `chefbot/agent/memory/lessons.py`): what acting on things
+  taught, kept from one run to the next. Each act on a target (align, pick_up, place, open, close, turn_on/off,
+  lower_into, pour) is counted per (skill, object kind, place kind), kinds not ids (egg, not egg_2; counter, not
+  counter_3) so it carries to another kitchen: tries, successes, failures by error code, and what made it work after
+  it failed (another target, another instance of the kind, the calls in between, or "into the bowl, then poured").
+  Distilled by code, no LLM. Kept apart in the same file: each run's outcome and where it got stuck, the agent's own
+  notes (`note_lesson`), and per kitchen the doors and burners as the robot left them. The planner gets the lessons
+  about the request's things; the executor a LESSONS FROM PAST RUNS section in TASK STATE (the plan's things, at
+  most 6 lines / 900 characters) and `recall_lessons(query)`. Never ground truth: only tool results and the agent's
+  own outcome. One file per env (the symbolic kitchen's failures are injected noise). Offline:
+  `python -m chefbot.scripts.lessons build --runs runs --env robocasa --out lessons_robocasa.json` builds one from past
+  run logs; `... lessons digest FILE --about "egg pan"` shows what a run would see.
 - **The window stays 8**: 4 loses track (6/12), 8, 16 and 32 differ by at most one run (10, 11, 11 of 12) and 32 costs
   80% more; in RoboCasa a failing call was repeated after leaving the window once in 282 calls.
 

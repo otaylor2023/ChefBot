@@ -1,0 +1,21 @@
+# Lessons across runs (agent/memory/lessons.py), episode 1 of 3: a known physical failure that retrying never fixes,
+# the symbolic stand-in for RoboCasa's most repeated one (past runs: "place egg in pan: failed 30/33, timeout"). Here
+# the arm never sets an egg into a pan (`affordances:`); the way that works: the egg into the bowl, the bowl poured
+# into the pan. Episodes 1..3 differ in where things start and what is cooked, so what carries over is the lesson
+# about kinds (egg, pan, bowl), not this kitchen's ids. Run in order with one lessons file (run_agent --lessons), and
+# without it, to compare success and wasted calls per episode (scripts/lessons_curve.py; EVALUATION.md).
+name: lessons_egg_1
+goal: "The egg in the pan"
+prompt: "Put the egg in the pan."
+limits: {max_turns: 40}
+steps:
+  - {id: s1, goal: "Get the egg into the pan", done_when: "egg: inside pan"}
+symbolic:
+  objects:
+    - {name: egg, on: counter_1}
+    - {name: bowl, on: counter_1}
+    - {name: pan, on: counter_2}
+  affordances:
+    - {skill: place, object: egg, where: pan, error: timeout, message: "the arm did not reach its target"}
+  success:
+    require: ["egg: inside pan"]

@@ -153,6 +153,13 @@ def plan_text(plan: Plan) -> str:
     return "\n".join(lines)
 
 
+def _lessons(text: str) -> str:
+    if not text or not text.strip():
+        return ""
+    return ("\n\nLESSONS FROM PAST RUNS (counted over kinds of things in earlier runs: what failed, how often, and what"
+            f" worked instead; plan around what keeps failing)\n{text}")
+
+
 class Planner:
     def __init__(self, llm, prompt: str | Path, user: Callable[[str], str] | None = None, max_turns: int = MAX_TURNS,
                  vocab=None):
@@ -162,20 +169,21 @@ class Planner:
         self.user = user
         self.max_turns = max_turns
 
-    def plan(self, request: str, kitchen: str, skills: str) -> PlanResult:
-        text = f"REQUEST: {request}\n\nKITCHEN\n{kitchen}\n\nROBOT\n{skills}" + self._states()
+    def plan(self, request: str, kitchen: str, skills: str, lessons: str = "") -> PlanResult:
+        """lessons: what past runs taught about these kinds of things (agent/memory/lessons.py; empty: none)."""
+        text = f"REQUEST: {request}\n\nKITCHEN\n{kitchen}\n\nROBOT\n{skills}" + _lessons(lessons) + self._states()
         return self._run(text, kept=[])
 
     def _states(self) -> str:
         return f"\n\nDONE_WHEN (how the kitchen reports its state)\n{self.vocab.text()}" if self.vocab is not None else ""
 
-    def replan(self, request: str, reason: str, current: Plan, kitchen: str, skills: str) -> PlanResult:
+    def replan(self, request: str, reason: str, current: Plan, kitchen: str, skills: str, lessons: str = "") -> PlanResult:
         """A new plan for what is left. Done and skipped steps are kept as they are; new steps may depend on them."""
         kept = [s for s in current.steps if s.status in (DONE, SKIPPED)]
         text = (f"REPLAN. The executor asked for a new plan: {reason}\n\nREQUEST: {request}\n\nTHE PLAN SO FAR\n"
                 f"{plan_text(current)}\n\nSteps that are done or skipped stay; submit only the steps still to do (new ids,"
                 f" not {', '.join(s.id for s in kept) or 'any of the above'}). If the request cannot be done any more,"
-                f" call cannot_do.\n\nKITCHEN (as the robot knows it now)\n{kitchen}\n\nROBOT\n{skills}") + self._states()  # fmt: skip
+                f" call cannot_do.\n\nKITCHEN (as the robot knows it now)\n{kitchen}\n\nROBOT\n{skills}") + _lessons(lessons) + self._states()  # fmt: skip
         return self._run(text, kept=kept)
 
     def _run(self, text: str, kept: list[Step]) -> PlanResult:

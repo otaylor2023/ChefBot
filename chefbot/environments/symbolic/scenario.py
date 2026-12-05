@@ -8,6 +8,8 @@ disturbances, and how ground truth decides success.
         - {name: egg, in: fridge}
         - {name: pan, on: counter_2}
       failures: {grasp: 0.2, place: 0.0, nav: 0.0, detect_miss: 0.1}
+      affordances:                                             # always fail, for a known reason (robot.py)
+        - {skill: place, object: egg, where: pan, error: timeout, message: "the arm did not reach its target"}
       disturbances:
         - {at: start, do: remove, object: egg}                 # after the map is built: the map is stale
         - {at: 200, do: move, object: plate, to: {on: counter_2}}
@@ -86,6 +88,7 @@ class Scenario:
         pose = Pose2D(float(start.get("x", 3.0)), float(start.get("y", 2.0)), math.radians(float(start.get("yaw_deg", -90))))
         rates = Rates.for_run(spec.get("failures"), noise)
         robot = SymbolicRobot(world, pose, rates, np.random.default_rng(seed))
+        robot.affordances = [dict(a) for a in spec.get("affordances") or []]
         scenario = cls(
             task.get("name", Path(path).stem), task, world, robot, SymbolicDetector(robot), SymbolicObserver(world),
             SymbolicClock(world), world.map_dict(), [Disturbance(dict(d)) for d in spec.get("disturbances") or []],
