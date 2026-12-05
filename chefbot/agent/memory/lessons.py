@@ -58,12 +58,17 @@ def kind_of(name: str | None) -> str:
     return label_of(str(name)).removesuffix(" handle").strip().lower()
 
 
+def _base(where: str) -> str:
+    """"pan on burner" -> "pan"."""
+    return where.split(" on ", 1)[0]
+
+
 def phrase(skill: str, obj: str, where: str) -> str:
     """A key in words: "pick_up egg from fridge", "place spoon on counter", "open fridge"."""
     if skill == "pick_up":
         return f"pick_up {obj}" + (f" from {where}" if where else "")
     if skill in PUT:
-        prep = {"place": "in" if where in _CONTAINERS else "on", "lower_into": "into", "pour": "into"}[skill]
+        prep = {"place": "in" if _base(where) in _CONTAINERS else "on", "lower_into": "into", "pour": "into"}[skill]
         return f"{skill} {obj or 'something'} {prep} {where}"
     if skill == "align":
         return f"align to {obj}" + (f" ({'in' if where in _CONTAINERS else 'on'} {where})" if where else "")
@@ -103,6 +108,7 @@ class RunLessons:
     _calls: list[str] = field(default_factory=list)
     _contents: dict[str, list[str]] = field(default_factory=dict)  # container -> what you put in it (for pour)
     _via: dict[str, list] = field(default_factory=dict)  # container -> (failed key, fix) a later pour may complete
+    _provisional: dict[str, list] = field(default_factory=dict)  # object -> (pending, fix): put elsewhere after a failure
     _running: tuple | None = None  # a motion call still running when its tool returned: (tool, args, object)
 
     def seed_where(self, where: dict[str, str]) -> None:
@@ -133,6 +139,7 @@ class RunLessons:
             self._count(tool, str(target), result)
         if result.success:
             if tool == "pick_up" and target:
+                self._picked_again(str(target))
                 self._held = str(target)
                 self._where.pop(str(target), None)
             elif tool == "place" and target and self._held:
@@ -152,7 +159,7 @@ class RunLessons:
 
     def _count(self, tool: str, target: str, result: ToolResult) -> None:
         if tool in PUT:
-            obj, where = kind_of(self._held), kind_of(target)
+            obj, where = kind_of(self._held), self._place_kind(target)
         else:
             obj, where = kind_of(target), kind_of(self._where.get(target))
             if tool in ("open", "close", "turn_on", "turn_off"):
@@ -177,22 +184,45 @@ class RunLessons:
                 fix = ("after " + ", ".join(dict.fromkeys(between))) if between else "retrying"
             fixes = self.stats[pending.key]["fixes"]
             fixes[fix] = fixes.get(fix, 0) + 1
-            if tool == "place" and pending.key[2] != key[2] and key[2] in _CONTAINERS:  # it may go on by a pour
-                self._via.setdefault(target, []).append((pending.key, fix))
+            if tool == "place" and pending.key[2] != key[2]:
+                # Put down somewhere else: the fix holds unless it is picked up again (parked, not done), and a pour
+                # from a container may still take it where it failed to go.
+                self._provisional.setdefault(str(self._held), []).append((pending, fix))
+                if _base(key[2]) in _CONTAINERS:
+                    self._via.setdefault(target, []).append((pending.key, fix))
+
+    def _place_kind(self, target: str) -> str:
+        """Where a put goes, by kind: "counter"; an object with what it stands on: "pan on burner" (the egg goes into
+        a pan on the counter but not into one on a burner, in RoboCasa)."""
+        holder = self._where.get(target)
+        return f"{kind_of(target)} on {kind_of(holder)}" if holder else kind_of(target)
+
+    def _picked_again(self, obj: str) -> None:
+        """`obj` was put down elsewhere after a failure and is picked up again: that was parking it, not a fix."""
+        for pending, fix in self._provisional.pop(obj, []):
+            fixes = self.stats[pending.key]["fixes"]
+            fixes[fix] = fixes.get(fix, 0) - 1
+            if fixes[fix] <= 0:
+                del fixes[fix]
+            who = (pending.key[0], pending.key[1])
+            self._pending.setdefault(who, {})[pending.key] = _Pending(pending.key, pending.target, len(self._calls))
+            for container, entries in self._via.items():
+                self._via[container] = [e for e in entries if e[0] != pending.key]
 
     def _poured(self, container: str, target: str) -> None:
         """What was put in `container` is now in `target`: a place into a `target` that failed for it worked this way."""
-        where = kind_of(target)
+        where = _base(self._place_kind(target))
         for obj in self._contents.pop(container, []):
             self._where[obj] = target
+            self._provisional.pop(obj, None)
         for key, first in self._via.pop(container, []):
-            if key[2] != where:
+            if _base(key[2]) != where:
                 continue
             fixes = self.stats[key]["fixes"]
             fixes[first] -= 1  # it was the way there, not the fix
             if fixes[first] <= 0:
                 del fixes[first]
-            fix = f"place {key[1]} in {kind_of(container)}, then pour it into the {where}"
+            fix = f"place {key[1]} in {kind_of(container)}, then pour it into the {key[2]}"
             fixes[fix] = fixes.get(fix, 0) + 1
 
     def end(self, outcome: str, summary: str = "", turns: int = 0) -> None:

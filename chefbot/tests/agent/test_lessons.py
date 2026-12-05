@@ -75,6 +75,22 @@ def test_a_bowl_and_a_pour_is_how_the_egg_got_into_the_pan():
     assert run.stats[("place", "egg", "pan")]["fixes"] == {"place egg in bowl, then pour it into the pan": 1}
 
 
+def test_parked_is_not_a_fix_the_pan_on_the_counter_is():
+    run = RunLessons()
+    run.seed_where({"egg": "counter_1", "pan": "counter_1"})
+    run.observe("pick_up", {"id": "pan"}, OK)
+    run.observe("place", {"id": "burner_3"}, OK)
+    run.observe("pick_up", {"id": "egg"}, OK)
+    run.observe("place", {"id": "pan"}, fail("timeout"))
+    run.observe("place", {"id": "bowl"}, OK)  # parked
+    assert run.stats[("place", "egg", "pan on burner")]["fixes"] == {"place egg in bowl": 1}
+    run.observe("pick_up", {"id": "pan"}, OK)
+    run.observe("place", {"id": "counter_1"}, OK)
+    run.observe("pick_up", {"id": "egg"}, OK)  # out of the bowl again: that was parking
+    run.observe("place", {"id": "pan"}, OK)
+    assert run.stats[("place", "egg", "pan on burner")]["fixes"] == {"place egg in pan on counter": 1}
+
+
 def _store_with_two_runs(tmp_path) -> Path:
     path = tmp_path / "lessons.json"
     for task in ("a", "b"):
@@ -136,7 +152,7 @@ def test_lessons_from_a_past_run_log(tmp_path):
     run = replay(d)
     assert run.kitchen == "robocasa:2" and run.outcome == "finished"
     assert run.stats[("pick_up", "egg", "counter")]["ok"] == 1
-    assert run.stats[("place", "egg", "pan")]["fixes"] == {"after align": 1}
+    assert run.stats[("place", "egg", "pan on counter")]["fixes"] == {"after align": 1}  # the pan's own place, too
     store, used = build([d, d], env="robocasa")  # the same run twice (a copy) counts once
     assert used == 1 and store.runs[0]["date"] == "2026-11-27"
     assert build([d], env="symbolic")[1] == 0
@@ -194,13 +210,13 @@ def test_a_run_writes_its_lessons_and_the_next_one_sees_them(tmp_path):
     start = json.loads((Path(r1["run_dir"]) / "start.json").read_text())
     assert {"recall_lessons", "note_lesson"} <= set(start["tools"]) and start["lessons"]["keys"] == 0
     store = LessonStore.load(path)
-    assert store.stats[("place", "egg", "pan")]["fixes"] == {"place egg in bowl, then pour it into the pan": 1}
+    assert store.stats[("place", "egg", "pan on counter")]["fixes"] == {"place egg in bowl, then pour it into the pan on counter": 1}
     assert store.notes[0]["text"] == "an egg goes into a pan by a bowl" and store.runs[0]["outcome"] == "finished"
 
     llm2, _ = _run(tmp_path / "b", "lessons_egg_3", [("recall_lessons", {"query": "egg pan"}), ("finish", {"summary": "x", "abandon": True})],
                    lessons=path)  # fmt: skip
     section = llm2.sent[0].split("LESSONS FROM PAST RUNS", 1)[1].split("\n\n", 1)[0]
-    assert "place egg in pan: failed 2/2 (timeout x2); worked: place egg in bowl, then pour it into the pan" in section
+    assert "place egg in pan on counter: failed 2/2 (timeout x2); worked: place egg in bowl, then pour it into the pan on counter" in section
     assert len(LessonStore.load(path).runs) == 2
 
 

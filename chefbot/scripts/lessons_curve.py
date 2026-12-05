@@ -27,7 +27,7 @@ from chefbot.scripts import run_agent
 
 REPO = Path(__file__).resolve().parents[2]
 EPISODES = ("lessons_egg_1", "lessons_egg_2", "lessons_egg_3")
-_FAILING = re.compile(r"place egg in pan: failed (\d+)/(\d+)")
+_FAILING = re.compile(r"place egg in pan[\w ]*: failed (\d+)/(\d+)")
 
 
 class ScriptedAgent:
