@@ -1,0 +1,25 @@
+# Smoke test of the benchmark (expected about $3, hard cap $5): two recipes, the kitchen every past run was in
+# (layout 2) and one the agent has never cooked in (layout 7, RoboCasa test split), one seed; on layout 7 also the
+# hidden-ingredient variant started from an explored map (explore_sim first: scripted, free).
+#   python -m chefbot.scripts.bench run chefbot/bench/specs/smoke.yaml --dry-run      # free
+#   python -m chefbot.scripts.bench run chefbot/bench/specs/smoke.yaml                # paid
+name: smoke
+recipes: [fried_sausage, tomato_egg_fridge]
+scenes:
+  - {layout: 2, style: 2}
+  - {layout: 7, style: 7}
+  - {layout: 7, style: 7, hidden: fridge}
+seeds: [0]
+conditions:
+  given_map: {}
+  explore: {map: explore}
+exclude:                        # given_map on the plain scenes, explore on the hidden one: 6 runs
+  - {condition: explore, hidden: null}
+  - {condition: given_map, hidden: fridge}
+plan_from: prompt
+noise: "off"
+per_run_cost: 1.2
+max_total_cost: 5.0
+parallel: 2
+pass_k: [1]
+history: [../../ChefBot/runs]   # the main checkout's runs, from a worktree (left out where not there)
