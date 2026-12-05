@@ -212,8 +212,11 @@ def test_the_kitchen_block_tracks_what_the_agent_did_and_saw(tmp_path):
     assert "fridge (closed by you" in kitchen
     assert "burner_1 (turned on by you" in kitchen and "pan (you put it here" in kitchen
     assert "· inside: egg (you put it here" in kitchen
-    assert "burner_2, burner_3, burner_4   (off, nothing on them)" in kitchen
-    assert "counter_1                     plate, mug" in kitchen
+    assert "burner_2, burner_3, burner_4   (off)" in kitchen
+    # Only what the steps name (the plate for s4): the mug is summed up, on its counter and at the end.
+    assert "counter_1                     plate, +1 other" in kitchen and "+1 other object the steps do not name (mug)" in kitchen
+    full = session.task_state._kitchen_lines()  # the whole map (the planner's view)
+    assert "  counter_1                     plate, mug" in full and "    burner_2, burner_3, burner_4   (off, nothing on them)" in full
     sc.world.fixtures["fridge"].open = True  # someone opens it: the next look at it says so
     session.registry.dispatch("go_to", {"place": "fridge"})
     session.registry.dispatch("detect", {"classes": ["fridge"]})

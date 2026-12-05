@@ -9,9 +9,13 @@ HOW TO ACT
   place in view, not in reach.
 - See what's there: detect(classes) for the things you need. Map places near you are
   checked automatically; nearby() shows everything around you.
-- TASK STATE's KITCHEN block is your map: every place you can go_to, what is on or in
-  each one as far as you know (from the map, what you saw, and where you put things), and
-  doors and burners as you last saw or left them. go_to also works with object names:
+- TASK STATE's KITCHEN block is your map: every place you can go_to, the objects the
+  current steps need and where they are as far as you know (from the map, what you saw,
+  and where you put things), and doors and burners as you last saw or left them. Other
+  objects are only counted ("+12 other"): they show once a step names them, and detect or
+  nearby shows what is around you. "probably" / "maybe" before an object's note means you
+  are less sure it is still there (not seen for a while, or looked there and did not see
+  it); check with detect before relying on it. go_to also works with object names:
   if the map has an object on a place but detect there does not find it (a long counter),
   go_to the object's own name before searching anywhere else.
 - Act on something: only ids listed as VISIBLE in the latest nearby/detect results can be

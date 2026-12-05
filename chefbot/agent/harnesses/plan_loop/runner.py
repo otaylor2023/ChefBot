@@ -134,7 +134,8 @@ class AgentSession:
             config.clear_move_m, config.clear_turn_deg,
         ))  # fmt: skip
         task_state = TaskState(store, bus, perception, registry.tools, robot, world_map, clock, time_tools,
-                               offered={s["function"]["name"] for s in registry.schemas})  # fmt: skip
+                               offered={s["function"]["name"] for s in registry.schemas},
+                               kitchen_view=config.kitchen_view, kitchen_max_chars=config.kitchen_max_chars)  # fmt: skip
         prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir, narrate)
         context = ContextBuilder(prompt, config.window_n)
         session = cls(registry, store, bus, time_tools, plan_tools, perception, task_state, context, robot, clock, log, config)
@@ -206,6 +207,7 @@ class AgentRunner:
         events = s.bus.drain()
         for event in events:
             s.log.event(s.turn, event)
+        self._log_belief()
         messages = s.context.build(s.task_state.render(events))
         tools = s.registry.schemas
         try:
@@ -296,6 +298,18 @@ class AgentRunner:
         else:
             s.totals.errors += 1
             self._count_error(f"{call.name}: {result.error}")
+
+    def _log_belief(self) -> None:
+        """The object map as the agent believes it (name, where, source, confidence), into the run log as a
+        `belief` record whenever it changed since the last one (for the trace viewer)."""
+        view = getattr(self.s.registry.tools, "belief_view", None)
+        if view is None:
+            return
+        rows = view()
+        key = [(r["name"], r["in"], r["source"], r["band"], r["misses"]) for r in rows]
+        if key != getattr(self, "_belief_key", None):
+            self._belief_key = key
+            self.s.log.record("belief", self.s.turn, t=round(self.s.clock.now(), 1), objects=rows)
 
     # -- limits -------------------------------------------------------------
 

@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-YOU, SEEN, MAP = "you", "seen", "map"
+YOU, SEEN, MAP, TOLD = "you", "seen", "map", "told"
 
 
 @dataclass
 class Fact:
     value: str  # a state ("open", "on") or, for an object, where it is (a map name or detection id)
-    source: str  # YOU (a tool you called), SEEN (a detection), MAP (as mapped)
+    source: str  # YOU (a tool you called), SEEN (a detection), MAP (as mapped), TOLD (someone said so)
     t: float  # run time it was learned
 
 
