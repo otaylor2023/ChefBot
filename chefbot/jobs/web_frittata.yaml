@@ -1,0 +1,76 @@
+# Frittata (Egg-based dish) from the web: https://www.giallozafferano.com/recipes/frittata-egg-dish.html
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_133051_frittata: no hand-written plan (run it with --plan-from prompt).
+name: web_frittata
+goal: web frittata from the web, one portion with this kitchen's cheese, egg, served on the plate; burners off, fridge closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nFrittata (Egg-based dish)\n\nIngredients\n\
+  - Eggs medium 8\n- Pecorino cheese to be grated 0.1 lb\n- Parmigiano Reggiano PDO cheese to be grated 0.1 lb\n- Fine salt\
+  \ to taste\n- Black pepper to taste\n- Extra virgin olive oil to grease the pan 1 tsp\n\nInstructions\n1. To prepare the\
+  \ frittata , crack the eggs and place them in a large bowl 1 , then beat them lightly with a fork (or whisk) 2 . Pour in\
+  \ the grated Parmesan and Pecorino cheese 3 , then add salt and pepper to taste.\n2. Place a 12-inch (30 cm) non-stick pan\
+  \ over the heat and heat the oil for a few moments 4 . Add the beaten eggs 5 and let them cook over low heat for 8 minutes,\
+  \ covering the pan with a flat lid 6 ; move the pan occasionally to keep the frittata from sticking to the bottom.\n3. Once\
+  \ the required time has elapsed, flip the frittata: place the serving plate on the pan 7 and turn it upside down, keeping\
+  \ the plate and pan tightly together so that the frittata does not slip out: now you will find yourself with the cooked\
+  \ part of the frittata facing upwards, so slide the frittata inside the pan 8 , so that the other side can cook for another\
+  \ 8 minutes, this time without the lid. Once ready, serve the frittata hot 9 .\n\nIts steps, as extracted:\n  s1. Crack\
+  \ the eggs and place them in a large bowl\n  s2. Beat them lightly with a fork (or whisk)  [after s1]\n  s3. Pecorino cheese\
+  \ to be grated 0.1 lb  [needs a person: skip it]\n  s4. Parmigiano Reggiano PDO cheese to be grated 0.1 lb  [needs a person:\
+  \ skip it]\n  s5. Pour in the grated Parmesan and Pecorino cheese  [after s2, s3, s4]\n  s6. Then add salt and pepper to\
+  \ taste  [after s5]  [needs a person: skip it]\n  s7. Put the non-stick pan on a burner and turn it on\n  s8. Heat the oil\
+  \ for a few moments\n  s9. Add the beaten eggs  [after s6, s8]\n  s10. Covering the pan with a flat lid  [after s7]  [needs\
+  \ a person: skip it]\n  s11. Let them cook over low heat for 8 minutes  [after s10, s9]\n  s12. [inferred] lid must be removed\
+  \ to flip the frittata; second side is cooked without the lid  [after s10, s11]  [needs a person: skip it]\n  s13. Place\
+  \ the serving plate on the pan 7 and turn it upside down  [after s11]\n  s14. Slide the frittata inside the pan  [after\
+  \ s13]\n  s15. The other side can cook for another 8 minutes  [after s12, s14]\n\nIn this kitchen: Eggs medium -> egg, Pecorino\
+  \ cheese -> cheese, Parmigiano Reggiano PDO cheese -> cheese, egg cracker (to crack the eggs) -> egg cracker, large bowl\
+  \ -> bowl, fork (or whisk) -> whisk, 12-inch non-stick pan -> pan, serving plate -> plate. Left out (not in this kitchen;\
+  \ skip those steps): Fine salt, Black pepper, Extra virgin olive oil, flat lid. One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://www.giallozafferano.com/recipes/frittata-egg-dish.html
+  swapped:
+  - Eggs medium -> egg
+  - Pecorino cheese -> cheese
+  - Parmigiano Reggiano PDO cheese -> cheese
+  - egg cracker (to crack the eggs) -> egg cracker
+  - large bowl -> bowl
+  - fork (or whisk) -> whisk
+  - 12-inch non-stick pan -> pan
+  - serving plate -> plate
+  left_out:
+  - Fine salt
+  - Black pepper
+  - Extra virgin olive oil
+  - flat lid
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: cheese
+    in: fridge
+  - name: egg
+    in: fridge
+  - name: pan
+    'on': counter_2
+  - name: egg_cracker
+    kind: egg cracker
+    'on': counter_1
+  - name: whisk
+    kind: whisk
+    'on': counter_1
+  - name: bowl
+    'on': counter_1
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - 'cheese: on plate'
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - 'cheese: cook state = cooked'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

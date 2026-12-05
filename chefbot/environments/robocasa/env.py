@@ -68,6 +68,24 @@ def _release_gl_context() -> None:
         EGL.eglMakeCurrent(display, EGL.EGL_NO_SURFACE, EGL.EGL_NO_SURFACE, EGL.EGL_NO_CONTEXT)
 
 
+def _use_cgl_on_macos() -> None:
+    """On macOS robosuite always renders through GLFW, whose glfwInit sets up NSApplication; since macOS 26 that traps
+    (SIGTRAP in NSUpdateCycleInitialize) off the main thread, and our cameras render on the render thread. MuJoCo's
+    CGL context is headless and works on any thread: give robosuite that one instead."""
+    import platform
+
+    if platform.system() != "Darwin":
+        return
+    import robosuite.renderers.context.glfw_context as glfw_context
+    from mujoco.cgl import GLContext as CGLContext
+
+    class _CGL(CGLContext):
+        def __init__(self, max_width, max_height, device_id=0):
+            super().__init__(max_width, max_height)
+
+    glfw_context.GLFWGLContext = _CGL
+
+
 class RoboCasaEnv(Env):
     """A RoboCasa kitchen with the default mobile Franka (PandaOmron), and the
     gripper the config names (envs/robocasa/gripper.py).
@@ -86,6 +104,7 @@ class RoboCasaEnv(Env):
         # context stays bound to the thread that last used it, and the robot
         # layer (motion thread), the detector and recorders all ask for images.
         self._render_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="render") if render else None
+        _use_cgl_on_macos()
         controller_config = load_composite_controller_config(robot=cfg.robot)
         # The arm takes absolute joint position targets; robosuite turns them
         # into torques (PD plus gravity compensation) at the physics rate.
@@ -394,9 +413,28 @@ class RoboCasaEnv(Env):
 
     def close(self) -> None:
         if self._render_thread is not None:
+            # free the GL context on the thread it is current on: freed later, on the main thread, CGL segfaults
+            self._render_thread.submit(self._free_render_context).result()
             self._render_thread.shutdown()
         with self.lock:
             self.suite.close()
+
+    def _free_render_context(self) -> None:
+        """robosuite frees its contexts in __del__, on whatever thread drops the last reference: free them here, on
+        the render thread, and leave no-op stand-ins for __del__."""
+
+        class _Freed:
+            def free(self):
+                pass
+
+        with self.lock:
+            for ctx in {id(c): c for c in [self.suite.sim._render_context_offscreen,
+                                           *getattr(self.suite.sim, "_render_contexts", [])] if c is not None}.values():
+                for name in ("con", "gl_ctx"):
+                    obj = getattr(ctx, name, None)
+                    if obj is not None and not isinstance(obj, _Freed):
+                        obj.free()
+                        setattr(ctx, name, _Freed())
 
     # -- internals ------------------------------------------------------------
 

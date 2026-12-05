@@ -58,6 +58,9 @@ MOTION AND WAITING
   showing "TIMER ... WENT OFF" on its step until the step is done), deal with it before
   anything else: food keeps cooking and overcooks. If you are holding something, put it
   down nearby first; then turn the heat off or take the food out.
+- A step with a deadline ("deadline: too late once tomato: heat >= 3:00") must be done before that holds: food
+  that shares the pan keeps heating meanwhile. Do it before detours. A "DEADLINE SOON" event means finish it now
+  or turn the heat off until you can; "DEADLINE PASSED" means turn the heat off at once.
 
 THE PLAN
 - TASK STATE shows the plan. Step statuses:

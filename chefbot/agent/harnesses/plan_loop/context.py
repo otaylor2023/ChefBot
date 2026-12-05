@@ -201,6 +201,8 @@ class TaskState:
                 detail.append(f"the check refused complete {len(refusals)}x for this step")
         if step.hint and step.status in (PENDING, ACTIVE):
             detail.append(f"hint: {step.hint}")
+        if getattr(step, "deadline", None) and step.status not in (DONE, SKIPPED, FAILED):
+            detail.append(f"deadline: too late once {step.deadline} (you are warned before it)")
         extras = []
         if step.status in (WAITING, ACTIVE, PAUSING):
             since = self._since(step.id, step.status)

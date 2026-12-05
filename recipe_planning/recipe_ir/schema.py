@@ -13,7 +13,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
-VERB_TABLE = yaml.safe_load(Path(__file__).with_name("verbs.yaml").read_text())
+from .library import verbs_path  # this package's verbs.yaml, or the CHEFBOT_LIBRARY one
+
+VERB_TABLE = yaml.safe_load(verbs_path().read_text())
 VERB_NAMES = tuple(VERB_TABLE["verbs"]) + ("other",)
 VerbName = Literal[VERB_NAMES]  # type: ignore[valid-type]
 

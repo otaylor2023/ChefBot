@@ -18,41 +18,29 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from chefbot import library
+
 KITCHENS = Path(__file__).resolve().parent / "kitchens"
 
-# What a place accepts, by kind. Fixtures and objects not listed accept anything.
-COOKWARE = {"pan", "pot", "kettle"}
-FOOD = {"egg", "cracked egg", "bread", "bacon", "pancake", "sausage", "tomato", "onion", "cheese", "butter", "milk",
-        "water", "rice", "pasta", "steak", "hot dog", "corn", "potato", "mushroom", "carrot", "broccoli", "fish",
-        "chicken breast", "pork chop"}  # fmt: skip
+# The kinds of things, what holds what, and the timings come from the library (chefbot/libraries/<name>/
+# kitchen_symbolic.yaml and timing.yaml; --library or CHEFBOT_LIBRARY, default jack).
+_KITCHEN = library.load().kitchen("symbolic")
+COOKWARE = _KITCHEN.group("cookware")
+FOOD = _KITCHEN.group("food")
 # Handheld tools: an egg cracker holds an egg and cracks it into what it is over when
 # squeezed; an electric whisk runs while squeezed and beats what it is lowered into.
-CRACKER, WHISK = "egg cracker", "whisk"
-SHELL, TRASH = "eggshell", "trash can"  # cracking leaves the shell in the cracker; it goes to the trash (or scraps)
-UTENSILS = {"spoon", "wooden spoon", "spatula"}  # stirred by hand (stir): mixes in a bowl, scrambles in a hot pan
-LOWER_TARGETS = {"bowl", "pan", "pot", "mug", "plate"}  # containers a tool can be lowered into / over  # containers a tool can be lowered into / over
-ACCEPTS = {
-    "burner": COOKWARE,
-    "toaster": {"bread"},
-    "pot": FOOD,
-    "plate": FOOD | {"fork", "knife", SHELL},
-    "bowl": FOOD | {SHELL},
-    "pan": FOOD | {SHELL},
-    CRACKER: {"egg"},
-    TRASH: None,  # anything
-    "bowl": FOOD,
-    "mug": {"water", "milk", "coffee"},
-    "sink": None,  # anything
-}
-CONTAINERS = {"fridge", "cabinet", "microwave", "drawer", "toaster", "pan", "pot", "bowl", "mug", "kettle", "sink",
-              CRACKER, TRASH}  # fmt: skip
-OPENABLE = {"fridge", "cabinet", "microwave", "drawer", "oven"}
-POWERED = {"toaster", "microwave", "kettle", "coffee_machine", "oven"}
-UNPICKABLE = {"counter", "table", "stove", "burner", "fridge", "cabinet", "sink", "microwave", "toaster",
-              "oven", "drawer", "coffee_machine", "shelf"}  # fmt: skip
+CRACKER, WHISK = _KITCHEN.one("cracker"), _KITCHEN.one("whisk")
+SHELL, TRASH = _KITCHEN.one("shell"), _KITCHEN.one("trash")  # cracking leaves the shell in the cracker; it goes to the trash (or scraps)
+UTENSILS = _KITCHEN.group("utensils")  # stirred by hand (stir): mixes in a bowl, scrambles in a hot pan
+LOWER_TARGETS = _KITCHEN.group("lower_targets")  # containers a tool can be lowered into / over
+ACCEPTS = _KITCHEN.accepts()  # what a place accepts, by kind (None: anything); places not listed accept anything
+CONTAINERS = _KITCHEN.group("containers")
+OPENABLE = _KITCHEN.group("openable")
+POWERED = _KITCHEN.group("powered")
+UNPICKABLE = _KITCHEN.group("unpickable")
 SLOT = 0.25  # m between objects on a surface
 
-TIMING_PATH = Path(__file__).resolve().parent / "timing.yaml"
+TIMING_PATH = library.load().timing_path  # the library's timing.yaml
 NOISE_PATH = Path(__file__).resolve().parent / "noise.yaml"
 
 
@@ -89,7 +77,7 @@ class Timing:
         return stage
 
 
-SPOILED = {"overcooked", "burnt"}
+SPOILED = set(_KITCHEN.spoiled)
 
 
 @dataclass

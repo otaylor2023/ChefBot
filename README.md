@@ -356,7 +356,7 @@ trigger (an egg cracker cracks the egg into what it is over; an electric whisk
 runs while squeezed), `stir` with a spoon (mixes in a bowl, scrambles eggs in
 a hot pan), `pour` the held container's contents.
 
-**Time** in the symbolic kitchen is semi-realistic (`environments/symbolic/timing.yaml`;
+**Time** in the symbolic kitchen is semi-realistic (`libraries/<name>/timing.yaml`, `libraries/jack/` by default;
 a task can override it under `symbolic: {timing: ...}`): the robot drives at
 0.35 m/s, a pick takes ~25 s, a look ~2 s; an egg fries in ~3 min, toast in
 ~2.5. Tool results say how long each call took. Long tasks raise their own run

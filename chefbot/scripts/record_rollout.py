@@ -72,6 +72,8 @@ class Recorder:
         self._fps = stack.env.config.control_freq
         self._path = path
         self._ticks = 0
+        self.frames = 0                                # frames written so far: marks place a turn in the video
+        self.marks: list[dict] = []                    # {"turn", "s"}: where each turn starts (run_view.py seeks there)
         self._trail: list[tuple[float, float]] = []
         self.caption = ("", "")
 
@@ -101,6 +103,7 @@ class Recorder:
     def capture(self, repeat: int = 1) -> None:
         """Add the current view to the video `repeat` times. Returns once it is written."""
         done = threading.Event()
+        self.frames += repeat
         self._jobs.put((repeat, done))
         done.wait()
         if self._error is not None:
@@ -109,9 +112,14 @@ class Recorder:
     def hold(self, seconds: float) -> None:
         self.capture(repeat=max(1, round(seconds * self._fps / self._speed)))
 
+    def mark(self, turn: int) -> None:
+        """Note that `turn` starts at this point of the video."""
+        self.marks.append({"turn": turn, "s": round(self.frames / self._fps, 3)})
+
     def close(self) -> None:
         self._jobs.put(None)
         self._worker.join()
+        self._path.with_name("video_marks.json").write_text(json.dumps({"fps": self._fps, "marks": self.marks}))
 
     def _render_loop(self) -> None:
         self._renderer = mujoco.Renderer(self._env.model, VIEW_H, VIEW_W)

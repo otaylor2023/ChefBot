@@ -1,0 +1,35 @@
+# Uova in purgatorio (eggs in purgatory), the Italian dish of eggs cooked in tomato, with NO hand-written plan
+# (no steps:): only the planner plans it (--plan-from prompt, or the chat). The prompt is the recipe as a person would
+# type it, so the run shows how the planner decomposes a recipe into steps. Kept to what the kitchen and the skills can
+# do: no cutting, no oil or seasoning (the sim does not model them), one tomato and one egg. The tomato goes in first
+# and softens, then the egg cooks in it until set; both served on the plate, the kitchen left off and closed.
+name: uova_in_purgatorio
+goal: "Uova in purgatorio: the tomato cooked in the pan first, then the egg cooked in it until set, both served on the plate; burners off, fridge closed"
+prompt: >-
+  Make me uova in purgatorio. Recipe: put the pan on the stove and cook the tomato in it, stirring with the wooden
+  spoon, until it is soft (about 2 minutes). Then add the egg to the pan with the tomato and cook until the white is
+  set, about 3 minutes. Serve everything on the plate. Turn off the stove when you are done.
+user: "one portion, served on the plate; no oil or salt needed"
+limits: {max_turns: 200, max_llm_cost_usd: 4.0}
+symbolic:
+  objects:
+    - {name: tomato, on: counter_2}
+    - {name: egg, in: fridge}
+    - {name: pan, on: counter_2}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: tomato, model: tomato/tomato_0, surface: counter}
+    - {category: egg, model: aigen_objs/egg/egg_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["tomato: on plate", "egg: on plate", "egg: cook state = set", "tomato: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]

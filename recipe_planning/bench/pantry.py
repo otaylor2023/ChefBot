@@ -79,7 +79,7 @@ def main(argv=None):
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--n", type=int, default=80)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--skills", default="chefbot_sim")
+    ap.add_argument("--skills", default=None, help="skills profile name or path (default: the CHEFBOT_LIBRARY one, else chefbot_sim)")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     corpus = load_corpus(Path(a.corpus))

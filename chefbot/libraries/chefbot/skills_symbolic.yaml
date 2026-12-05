@@ -1,0 +1,35 @@
+# What the robot can do per recipe verb in the SYMBOLIC kitchen, checked against the code on 28 Nov 2026
+# (chefbot/environments/symbolic/world.py, robot.py). Started from Jack's chefbot_sim.yaml, split per kitchen.
+# status: supported (a task does it) | partial (a narrow case, see note) | unsupported (no tool, or no state to show it)
+# A verb rated supported or partial must leave a state this kitchen represents (kitchen_symbolic.yaml), or the
+# library refuses to load.
+name: chefbot_symbolic
+version: 1
+verbs:
+  heat:      {status: supported, primitives: [pick, place, turn_on], note: "pan onto a burner, burner on (no heat level)"}
+  turn_off:  {status: supported, primitives: [turn_off], note: "burner off"}
+  transfer:  {status: supported, primitives: [pick, pour, place], note: "pour from a held container, or move a whole item"}
+  mix:       {status: supported, primitives: [pick, lower_into, stir, lift_out], note: "spoon stir in a pan or bowl"}
+  wait:      {status: supported, primitives: [wait, set_timer]}
+  cool:      {status: unsupported, note: "the robot can wait, but the kitchen has no cooled state"}
+  cook:      {status: partial, primitives: [stir, wait, watch], note: "stovetop pan only; doneness comes from simulator state, not vision"}
+  cook/scramble: {status: supported, primitives: [lower_into, stir, wait, watch], note: "scrambled_eggs task"}
+  cook/fry:  {status: supported, primitives: [wait, watch], note: "fried_egg / fried_sausage tasks"}
+  crack:     {status: supported, primitives: [pick, place, squeeze, release], note: "eggs, with the egg-cracker gadget"}
+  beat:      {status: supported, primitives: [pick, lower_into, squeeze, release], note: "the whisk gadget, or a spoon stirred in a bowl"}
+  melt:      {status: unsupported, note: "butter in a hot pan heats, but the kitchen has no melted state"}
+  bake:      {status: unsupported, note: "oven doors open/close; no oven power or bake task"}
+  preheat:   {status: unsupported, note: "no oven power"}
+  cover:     {status: unsupported, note: "no lid objects"}
+  uncover:   {status: unsupported}
+  cut:       {status: unsupported, note: "no knife skill"}
+  knead:     {status: unsupported}
+  shape:     {status: unsupported}
+  blend:     {status: unsupported}
+  measure:   {status: unsupported, note: "no quantity sensing"}
+  season:    {status: unsupported, note: "no shaker/sprinkle skill"}
+  portion:   {status: unsupported}
+  drain:     {status: unsupported}
+  garnish:   {status: unsupported, note: "no sprinkle skill"}
+  prepare_container: {status: unsupported}
+  other:     {status: unsupported, note: "verb outside the vocabulary"}

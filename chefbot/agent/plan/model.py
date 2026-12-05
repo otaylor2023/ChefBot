@@ -26,6 +26,7 @@ class Step:
     log: str | None = None  # one line, written when the step ends or pauses
     added_because: str | None = None  # set for steps added mid-run
     reason: str | None = None  # why it failed or was skipped
+    deadline: str | None = None  # a grounded condition that means "too late" (conditions.py): watched while not done
 
 
 @dataclass
@@ -58,6 +59,7 @@ class Plan:
                     log=s.get("log"),
                     added_because=s.get("added_because"),
                     reason=s.get("reason"),
+                    deadline=s.get("deadline"),
                 )
             )
         ids = [s.id for s in steps]

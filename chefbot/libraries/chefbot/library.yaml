@@ -1,0 +1,17 @@
+# Ours to change: starts as jack with its own copy of the verbs, skills split per kitchen and checked against the
+# code, and strict coherence. See chefbot/libraries/jack/library.yaml for what each entry means.
+name: chefbot
+description: >-
+  The library we extend: own copy of the Recipe IR verbs, skills rated per kitchen from the current code, strict
+  coherence (a verb the robot can do must leave a state the kitchen shows).
+strict: true
+recipe:
+  verbs: verbs.yaml
+skills:
+  recipe: skills_symbolic.yaml     # the feasibility report recipe_planning writes rates the symbolic kitchen
+  symbolic: skills_symbolic.yaml
+  robocasa: skills_robocasa.yaml
+kitchens:
+  symbolic: kitchen_symbolic.yaml
+  robocasa: kitchen_robocasa.yaml
+timing: timing.yaml

@@ -1,0 +1,52 @@
+# Uova al tegamino from the web: https://www.misya.info/ricetta/uova-al-tegamino.htm
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_221918_prepare_for_me_uova_al_tegamino: no hand-written plan (run it with --plan-from prompt).
+name: web_prepare_for_me_uova_al_tegamino
+goal: web prepare for me uova al tegamino from the web, one portion with this kitchen's butter, egg, served on the plate;
+  burners off, fridge closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nEggs in a Pan\n\nIngredients\n- 4 eggs\n\
+  - butter\n- salt\n- pepper (optional)\n\nInstructions\n1. Crack the eggs and separate the yolks from the whites, setting\
+  \ the yolks aside. Melt the butter (but you can also use olive oil, depending on your personal taste and what you have at\
+  \ home) in the pan (or in the small pans, in my case) and let it heat up, then add the egg whites, season with salt and\
+  \ pepper and cook with the lid on.\n2. When the egg white starts to turn golden at the edges, add the yolks in the center,\
+  \ cover with the lid again and cook for just 1-2 minutes, so that the yolk does not set too much.\n3. The pan-fried eggs\
+  \ are ready: adjust the salt and pepper and serve.\n\nIts steps, as extracted:\n  s1. Crack the eggs\n  s2. Setting the\
+  \ yolks aside  [after s1]  [needs a person: skip it]\n  s3. Separate the yolks from the whites  [after s1]  [needs a person:\
+  \ skip it]\n  s4. Put the pan on a burner and turn it on\n  s5. Melt the butter  [after s4]\n  s6. Add the egg whites  [after\
+  \ s3, s4, s5]\n  s7. Season with salt and pepper  [after s6]  [needs a person: skip it]\n  s8. With the lid on  [after s4,\
+  \ s5, s6]  [needs a person: skip it]\n  s9. Cook with the lid on  [after s7, s8]\n  s10. [inferred] yolks are added after\
+  \ the lid is removed; 'cover with the lid again' implies it was taken off  [after s8, s9]  [needs a person: skip it]\n \
+  \ s11. Add the yolks in the center  [after s10, s2, s9]\n  s12. Cover with the lid again  [after s10, s11]  [needs a person:\
+  \ skip it]\n  s13. Cook for just 1-2 minutes  [after s11, s12]\n  s14. Adjust the salt and pepper  [after s13]  [needs a\
+  \ person: skip it]\n\nIn this kitchen: eggs -> egg. Left out (not in this kitchen; skip those steps): salt, pepper, lid.\
+  \ One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://www.misya.info/ricetta/uova-al-tegamino.htm
+  swapped:
+  - eggs -> egg
+  left_out:
+  - salt
+  - pepper
+  - lid
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: butter
+    in: fridge
+  - name: egg
+    in: fridge
+  - name: pan
+    'on': counter_2
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

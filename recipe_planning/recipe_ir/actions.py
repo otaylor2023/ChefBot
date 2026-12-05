@@ -186,7 +186,11 @@ def instructions(v: Validation) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ robot feasibility (swappable)
-def load_skills(name_or_path: str = "chefbot_sim") -> dict:
+def load_skills(name_or_path: str | None = None) -> dict:
+    """A skills profile by name (skills/<name>.yaml) or path; None: the CHEFBOT_LIBRARY one, else chefbot_sim."""
+    if name_or_path is None:
+        from .library import skills_path
+        return yaml.safe_load(skills_path().read_text())
     p = Path(name_or_path)
     if not p.suffix:
         p = SKILLS_DIR / f"{name_or_path}.yaml"

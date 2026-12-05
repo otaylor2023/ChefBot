@@ -33,6 +33,8 @@ _STEP = {
         "done_when": {"type": "string", "description": "A checkable fact about the kitchen when the step is done."},
         "depends_on": {"type": "array", "items": {"type": "string"}, "description": "Ids of steps that must be done first."},
         "hint": {"type": "string", "description": "Optional: timing, what to watch, how to do it."},
+        "deadline": {"type": "string", "description": "Optional: when it is too late for this step, in done_when's words "
+                     "(e.g. \"tomato: heat >= 3:00\": the egg must be in the pan before the tomato has had 3:00 of heat)."},
     },
     "required": ["id", "goal", "done_when"],
 }
@@ -70,8 +72,11 @@ class PlanResult:
                 "rejected": self.rejected, "turns": self.turns, "cost_usd": round(self.cost_usd, 5)}  # fmt: skip
 
 
-def check_plan(goal: str, steps: list[dict], kept: list[Step] = ()) -> list[str]:
-    """The problems with a submitted plan (empty: accepted). `kept`: steps already done (a replan keeps them)."""
+def check_plan(goal: str, steps: list[dict], kept: list[Step] = (), vocab=None) -> list[str]:
+    """The problems with a submitted plan (empty: accepted). `kept`: steps already done (a replan keeps them).
+    `vocab` (conditions.Vocabulary): every done_when must be grounded, in the kitchen's own words and states."""
+    from chefbot.agent.plan.conditions import deadline_problems, validate
+
     problems = []
     if not isinstance(goal, str) or not goal.strip():
         problems.append("the plan has no goal")
@@ -92,6 +97,11 @@ def check_plan(goal: str, steps: list[dict], kept: list[Step] = ()) -> list[str]
             problems.append(f"{sid or i + 1}: no done_when")
         elif _ROBOT_ACTION.search(dw):
             problems.append(f"{sid}: done_when must be a fact about the kitchen, not the robot's action: {dw!r}")
+        elif vocab is not None:
+            problems += [f"{sid}: {p}" for p in validate(dw, vocab)]
+        dl = str(s.get("deadline") or "").strip()
+        if dl and vocab is not None:
+            problems += [f"{sid}: deadline: {p}" for p in validate(dl, vocab, avoid=True) + deadline_problems(dw, dl, vocab)]
         for d in s.get("depends_on") or []:
             if d not in ids and d not in known:
                 problems.append(f"{sid}: depends on {d!r}, which is not a step")
@@ -144,15 +154,20 @@ def plan_text(plan: Plan) -> str:
 
 
 class Planner:
-    def __init__(self, llm, prompt: str | Path, user: Callable[[str], str] | None = None, max_turns: int = MAX_TURNS):
+    def __init__(self, llm, prompt: str | Path, user: Callable[[str], str] | None = None, max_turns: int = MAX_TURNS,
+                 vocab=None):
         self.llm = llm
+        self.vocab = vocab  # conditions.Vocabulary: done_when must be grounded (checked by code in the run)
         self.prompt = Path(prompt).read_text() if isinstance(prompt, Path) or str(prompt).endswith(".md") else str(prompt)
         self.user = user
         self.max_turns = max_turns
 
     def plan(self, request: str, kitchen: str, skills: str) -> PlanResult:
-        text = f"REQUEST: {request}\n\nKITCHEN\n{kitchen}\n\nROBOT\n{skills}"
+        text = f"REQUEST: {request}\n\nKITCHEN\n{kitchen}\n\nROBOT\n{skills}" + self._states()
         return self._run(text, kept=[])
+
+    def _states(self) -> str:
+        return f"\n\nDONE_WHEN (how the kitchen reports its state)\n{self.vocab.text()}" if self.vocab is not None else ""
 
     def replan(self, request: str, reason: str, current: Plan, kitchen: str, skills: str) -> PlanResult:
         """A new plan for what is left. Done and skipped steps are kept as they are; new steps may depend on them."""
@@ -160,7 +175,7 @@ class Planner:
         text = (f"REPLAN. The executor asked for a new plan: {reason}\n\nREQUEST: {request}\n\nTHE PLAN SO FAR\n"
                 f"{plan_text(current)}\n\nSteps that are done or skipped stay; submit only the steps still to do (new ids,"
                 f" not {', '.join(s.id for s in kept) or 'any of the above'}). If the request cannot be done any more,"
-                f" call cannot_do.\n\nKITCHEN (as the robot knows it now)\n{kitchen}\n\nROBOT\n{skills}")  # fmt: skip
+                f" call cannot_do.\n\nKITCHEN (as the robot knows it now)\n{kitchen}\n\nROBOT\n{skills}") + self._states()  # fmt: skip
         return self._run(text, kept=kept)
 
     def _run(self, text: str, kept: list[Step]) -> PlanResult:
@@ -206,12 +221,13 @@ class Planner:
         if name == "submit_plan":
             steps = args.get("steps") or []
             steps = [s for s in steps if isinstance(s, dict)]
-            problems = check_plan(args.get("goal", ""), steps, kept)
+            problems = check_plan(args.get("goal", ""), steps, kept, self.vocab)
             if problems:
                 result.rejected.append(problems)
                 return "The plan was not accepted:\n- " + "\n- ".join(problems) + "\nFix these and submit again."
             new = [Step(id=str(s["id"]).strip(), goal=str(s["goal"]).strip(), done_when=str(s["done_when"]).strip(),
-                        depends_on=[str(d) for d in s.get("depends_on") or []], hint=s.get("hint") or None, status=PENDING)
+                        depends_on=[str(d) for d in s.get("depends_on") or []], hint=s.get("hint") or None, status=PENDING,
+                        deadline=str(s.get("deadline") or "").strip() or None)
                    for s in steps]  # fmt: skip
             result.plan = Plan(str(args["goal"]).strip(), list(kept) + new)
             return "Accepted."

@@ -8,6 +8,8 @@ WHAT YOU GET
   and from what it has seen), doors and burners. Objects inside closed things (fridge, cabinets) are listed when the
   map has them there; they may still have moved.
 - ROBOT: the robot's skills, one line each. The executor works out how to use them; plan what they can bring about.
+- DONE_WHEN: how the kitchen reports its state (the words a done_when may use) and each food's cook stages with the
+  seconds of heat each takes. Plan cooking times from these.
 - When you are asked to REPLAN: the executor's reason, the plan so far with each step's status, and what it has
   learned about the kitchen since.
 
@@ -35,15 +37,26 @@ A GOOD PLAN
 - Steps are things that change the kitchen, at the level of "put the pan on a burner", "fry the sausage until it is
   cooked", "serve the sausage on the plate". Not single tool calls (no "go to the stove", "detect the pan"): the
   executor finds things and moves the robot itself.
-- Every step has a done_when: a fact about the kitchen that anyone looking at it could check, in the words of the
-  state: "the pan is on a burner", "the egg is inside the pan", "the sausage is cooked", "every burner is off",
-  "the fridge is closed". Never about the robot's actions ("I placed the pan", "the robot picked up the egg").
+- Every step has a done_when: a fact about the kitchen in the kitchen's OWN words, which code checks against the
+  kitchen's state (DONE_WHEN below lists the format and each food's stages). Clauses joined by "; ":
+  "pan: on burner", "egg: inside pan", "egg: cook state = set", "every burner: off", "fridge: closed",
+  "not egg: inside fridge". Never about the robot's actions ("I placed the pan"), and never a word the kitchen
+  doesn't report: a recipe's "until soft", "until golden", "until the sauce thickens" becomes the cook stage (or the
+  "heat >= m:ss") it means, and the recipe's words go in the hint. A plan with a done_when the kitchen can't check
+  comes back to you with what is allowed.
 - depends_on lists the steps that must be done first. A step that cannot start before another is done depends on it;
   steps that don't need each other don't (the executor can then do them in any order or while food cooks).
 - Cooking: a step for the heat (turn the burner on under the pan as part of the cooking step), a step that waits for
   the food to be cooked, and a step that turns the burner off. Give a hint with the cooking time if you know a
   typical one ("about 4 minutes; burns after about 8") and tell the executor to set a timer and/or watch the step.
   Food left on a lit burner burns; a burner left on with nothing on it is unsafe: plan the burner off.
+- Timing: get every ingredient out (of the fridge, the cabinets) and within reach, and do every preparation that
+  needs no heat (cracking, beating), BEFORE the heat goes on: the step that turns the burner on depends on the
+  fetching and preparing steps. Butter or anything else waiting in a hot pan burns while the robot works elsewhere. When a second food joins a pan where another is already
+  cooking, give the adding step a deadline from DONE_WHEN's times: the first food's spoil time minus the second's done
+  time, minus 30 s to spare (tomato burnt after 6:00, egg set after 3:00: "deadline": "tomato: heat >= 2:30").
+- Only heat changes food here. A recipe's soak, rest, marinate or chill step changes nothing the kitchen reports:
+  leave it out (no timer, no wait for it).
 - Leave the kitchen as it should be: doors the robot opens closed again (a step "the fridge is closed" when the
   plan takes something out of it).
 - Use only what the KITCHEN lists. Name things as KITCHEN names them ("counter_1", "plate", "burner").
@@ -61,11 +74,12 @@ WHEN TO ASK, WHEN TO REFUSE
 EXAMPLE
 REQUEST: "Can you fry me an egg?"   KITCHEN: fridge (egg inside), stove (burners), counter_1 (pan, plate)
 submit_plan(goal="A fried egg, served on the plate", steps=[
-  {id: "s1", goal: "Put the pan on a burner", done_when: "the pan is on a burner"},
-  {id: "s2", goal: "Get the egg out of the fridge", done_when: "the egg is out of the fridge"},
-  {id: "s3", goal: "Put the egg in the pan", done_when: "the egg is inside the pan", depends_on: ["s1", "s2"]},
-  {id: "s4", goal: "Fry the egg until it is cooked", done_when: "the egg is cooked", depends_on: ["s3"],
-   hint: "turn on the burner under the pan; about 3 minutes; set a timer and watch this step"},
-  {id: "s5", goal: "Turn off the burner", done_when: "every burner is off", depends_on: ["s4"]},
-  {id: "s6", goal: "Serve the egg on the plate", done_when: "the egg is on the plate", depends_on: ["s4"]},
-  {id: "s7", goal: "Close the fridge", done_when: "the fridge is closed", depends_on: ["s2"]}])
+  {id: "s1", goal: "Put the pan on a burner", done_when: "pan: on burner"},
+  {id: "s2", goal: "Get the egg out of the fridge", done_when: "not egg: inside fridge"},
+  {id: "s3", goal: "Put the egg in the pan", done_when: "egg: inside pan", depends_on: ["s1", "s2"]},
+  {id: "s4", goal: "Fry the egg until the white is set", done_when: "egg: inside pan; egg: cook state = set",
+   depends_on: ["s3"], hint: "turn on the burner under the pan; set after 3:00 of heat, overcooked after 6:00; set a
+   timer and watch this step"},
+  {id: "s5", goal: "Turn off the burner", done_when: "every burner: off", depends_on: ["s4"]},
+  {id: "s6", goal: "Serve the egg on the plate", done_when: "egg: on plate", depends_on: ["s4"]},
+  {id: "s7", goal: "Close the fridge", done_when: "fridge: closed", depends_on: ["s2"]}])

@@ -49,7 +49,7 @@ def result_json(result: PipelineResult) -> dict:
             }
 
 
-def action_json(result: PipelineResult, skills: str = "chefbot_sim") -> dict:
+def action_json(result: PipelineResult, skills: str | None = None) -> dict:
     from .actions import instructions, feasibility, load_skills
     ins = instructions(result.final.validation)
     return {"instructions": ins, "feasibility": feasibility(ins, load_skills(skills)) if ins.get("steps") else None}

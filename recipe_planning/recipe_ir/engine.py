@@ -71,7 +71,8 @@ def _fraction(inp: Input) -> float | None:
 
 class StateEngine:
     def __init__(self, verbs_path: str | Path | None = None):
-        table = yaml.safe_load(Path(verbs_path or Path(__file__).with_name("verbs.yaml")).read_text())
+        from .library import verbs_path as _library_verbs
+        table = yaml.safe_load(Path(verbs_path or _library_verbs()).read_text())
         self.rules: dict[str, dict] = table["verbs"]
         self.heat_properties: list[str] = table.get("heat_properties", ["temp_c"])
         self.state_keys: set[str] = {k for r in self.rules.values() for k in r.get("sets", {})}

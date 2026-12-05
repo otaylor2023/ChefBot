@@ -1,0 +1,77 @@
+# Uova strapazzate from the web: https://www.salepepe.it/ricette/secondi/con-uova/uova-strapazzate/
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_134837_uova_strapazzate: no hand-written plan (run it with --plan-from prompt).
+name: web_uova_strapazzate
+goal: web uova strapazzate from the web, one portion with this kitchen's butter, egg, served on the plate; burners off, fridge
+  closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nScrambled Eggs\n\nIngredients\n- 4 1 Eggs\n\
+  - 30 Grams Butter\n- to taste 1 Salt\n- to taste 1 Pepper\n\nInstructions\n1. How to prepare scrambled eggs Beat the eggs.\
+  \ Cut the butter into cubes, put it in a bowl with the eggs, a pinch of salt and a grind of pepper, and quickly beat the\
+  \ eggs with a fork.\n2. Prepare the bain-marie. Bring plenty of water to a boil in a saucepan that fits the pan to be used\
+  \ snugly, place the pan inside the saucepan, so that the bottom is in contact with the water and, when it is very hot, pour\
+  \ in the eggs. Stir slowly with a fork, to break up the eggs as they begin to set. If you like, you can also prepare the\
+  \ eggs by placing the pan directly over low heat, on which you will have placed a flame diffuser.\n3. Cook the eggs. Continue\
+  \ cooking over low heat, stirring often with a wooden spoon to detach the set eggs from the bottom and, when they look opaque\
+  \ and thickened, but still creamy, take the pan off the bain-marie.\n4. If you want the scrambled eggs to be even softer,\
+  \ beat them at the start with 1-2 tablespoons of very cold fresh cream. Serve the eggs, as you like, with bread croutons\
+  \ and asparagus that has been boiled and sautéed in a pan with a little butter.\n\nIts steps, as extracted:\n  s1. Beat\
+  \ the eggs.\n  s2. Cut the butter into cubes  [needs a person: skip it]\n  s3. Put it in a bowl with the eggs, a pinch of\
+  \ salt and a grind of pepper  [after s1, s2]\n  s4. Quickly beat the eggs with a fork  [after s3]\n  s5. Put the saucepan\
+  \ on a burner and turn it on\n  s6. Place the pan inside the saucepan  [after s5]  [needs a person: skip it]\n  s7. Put\
+  \ the pan on a burner and turn it on  [after s6]\n  s8. Pour in the eggs  [after s4, s7]\n  s9. Stir slowly with a fork,\
+  \ to break up the eggs as they begin to set  [after s7, s8]\n  s10. Continue cooking over low heat  [after s7, s9]\n  s11.\
+  \ Turn off the burner  [after s10, s7, s8, s9]\n\nIn this kitchen: Eggs -> egg, egg cracker (to crack the eggs) -> egg cracker,\
+  \ bowl (to beat the eggs) -> bowl, whisk (to beat the eggs) -> whisk, Saucepan (for the bain-marie) -> pot, Fork -> whisk.\
+  \ Left out (not in this kitchen; skip those steps): Salt, Pepper, Water (for the bain-marie), Fresh cream, Flame diffuser,\
+  \ Bread croutons, Asparagus. One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://www.salepepe.it/ricette/secondi/con-uova/uova-strapazzate/
+  swapped:
+  - Eggs -> egg
+  - egg cracker (to crack the eggs) -> egg cracker
+  - bowl (to beat the eggs) -> bowl
+  - whisk (to beat the eggs) -> whisk
+  - Saucepan (for the bain-marie) -> pot
+  - Fork -> whisk
+  left_out:
+  - Salt
+  - Pepper
+  - Water (for the bain-marie)
+  - Fresh cream
+  - Flame diffuser
+  - Bread croutons
+  - Asparagus
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: butter
+    in: fridge
+  - name: egg
+    in: fridge
+  - name: pan
+    'on': counter_2
+  - name: pot
+    'on': counter_2
+  - name: wooden_spoon
+    'on': counter_1
+  - name: egg_cracker
+    kind: egg cracker
+    'on': counter_1
+  - name: whisk
+    kind: whisk
+    'on': counter_1
+  - name: bowl
+    'on': counter_1
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

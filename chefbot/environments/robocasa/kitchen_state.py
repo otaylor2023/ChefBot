@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from chefbot import library
 from chefbot.environments.robocasa.appliances import burner_on, burner_position, burners, set_burner
 from chefbot.environments.robocasa.detector import named_fixtures, scene_objects
 from chefbot.environments.robocasa.env import TOOL_BIT, RoboCasaEnv
@@ -24,13 +25,14 @@ from chefbot.environments.symbolic.world import Timing
 from chefbot.interface.clock import Clock
 from chefbot.interface.observer import Observation, Observer
 
-COOKWARE = {"pan", "pot", "saucepan", "kettle"}
-CONTAINERS = COOKWARE | {"bowl", "mug", "cup", "fridge", "microwave", "oven", "dishwasher", "sink", "toaster"}
-FOOD = {"sausage", "hot dog", "steak", "tomato", "corn", "potato", "bacon", "egg", "bread", "pancake", "broccoli",
-        "carrot", "onion", "mushroom", "fish", "chicken breast", "pork chop", "lamb chop"}  # fmt: skip
-OPENABLE = {"fridge", "microwave", "oven", "dishwasher"}
-UTENSILS = {"wooden spoon", "spoon", "spatula", "whisk", "ladle"}  # stirred with, held
-SPOILED = {"burnt", "overcooked"}
+# Kinds from the library (chefbot/libraries/<name>/kitchen_robocasa.yaml; --library or CHEFBOT_LIBRARY, default jack).
+_KITCHEN = library.load().kitchen("robocasa")
+COOKWARE = _KITCHEN.group("cookware")
+CONTAINERS = _KITCHEN.group("containers")
+FOOD = _KITCHEN.group("food")
+OPENABLE = _KITCHEN.group("openable")
+UTENSILS = _KITCHEN.group("utensils")  # stirred with, held
+SPOILED = set(_KITCHEN.spoiled)
 _UPDATE_EVERY = 0.5  # s of run time between cook / safety updates
 _ON_BURNER = 0.12  # m (xy) from a burner's site: on it
 _STACK_MARGIN = 0.01

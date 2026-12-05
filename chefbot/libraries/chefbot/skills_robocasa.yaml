@@ -1,0 +1,35 @@
+# What the robot can do per recipe verb in the ROBOCASA kitchen, checked against the code on 28 Nov 2026
+# (chefbot/environments/robocasa/kitchen_state.py). Started from Jack's chefbot_sim.yaml, split per kitchen.
+# status: supported (a task does it) | partial (a narrow case, see note) | unsupported (no tool, or no state to show it)
+# A verb rated supported or partial must leave a state this kitchen represents (kitchen_robocasa.yaml), or the
+# library refuses to load.
+name: chefbot_robocasa
+version: 1
+verbs:
+  heat:      {status: supported, primitives: [pick, place, turn_on], note: "pan onto a burner, burner on (no heat level)"}
+  turn_off:  {status: supported, primitives: [turn_off], note: "burner off"}
+  transfer:  {status: supported, primitives: [pick, pour, place], note: "pour from a held container, or move a whole item"}
+  mix:       {status: supported, primitives: [pick, lower_into, stir, lift_out], note: "spoon stir in a pan or bowl"}
+  wait:      {status: supported, primitives: [wait, set_timer]}
+  cool:      {status: unsupported, note: "the robot can wait, but the kitchen has no cooled state"}
+  cook:      {status: partial, primitives: [stir, wait, watch], note: "food inside cookware on a lit burner; doneness from heat time"}
+  cook/scramble: {status: unsupported, note: "stirring while cooking is tracked (stir-fried), but eggs can't be cracked here"}
+  cook/fry:  {status: supported, primitives: [wait, watch], note: "a whole egg, sausage or steak in the pan (uova in purgatorio, 27 Nov)"}
+  crack:     {status: unsupported, note: "no egg cracker and no cracked state in RoboCasa"}
+  beat:      {status: unsupported, note: "no whisk gadget and no beaten state in RoboCasa"}
+  melt:      {status: unsupported, note: "no melted state"}
+  bake:      {status: unsupported, note: "oven doors open/close; no oven power"}
+  preheat:   {status: unsupported, note: "no oven power"}
+  cover:     {status: unsupported, note: "no lid model"}
+  uncover:   {status: unsupported}
+  cut:       {status: unsupported, note: "rigid bodies only: nothing can turn into pieces"}
+  knead:     {status: unsupported}
+  shape:     {status: unsupported}
+  blend:     {status: unsupported}
+  measure:   {status: unsupported, note: "no quantity sensing"}
+  season:    {status: unsupported, note: "no shaker/sprinkle skill"}
+  portion:   {status: unsupported}
+  drain:     {status: unsupported, note: "no liquids"}
+  garnish:   {status: unsupported, note: "no sprinkle skill"}
+  prepare_container: {status: unsupported}
+  other:     {status: unsupported, note: "verb outside the vocabulary"}

@@ -1,0 +1,64 @@
+# Patate in padella from the web: https://www.misya.info/ricetta/patate-in-padella.htm
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_133051_patate_in_padella: no hand-written plan (run it with --plan-from prompt).
+name: web_patate_in_padella
+goal: web patate in padella from the web, one portion with this kitchen's potato, served on the plate; burners off, fridge
+  closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nPan-Fried Potatoes\n\nIngredients\n- 1\
+  \ kg of potatoes\n- 1 clove of garlic\n- rosemary\n- salt\n- pepper\n- extra virgin olive oil\n\nInstructions\n1. First,\
+  \ peel the potatoes, wash them and cut them into wedges (not too thin, I would say about 1 cm).\n2. Put them in a bowl,\
+  \ cover with plenty of cold water and let them rest for at least 30 minutes (this way they will release starch, which would\
+  \ prevent them from becoming nice and crispy, but at the same time they will not oxidize).\n3. Drain the potatoes and dry\
+  \ them with a clean kitchen towel, then put them in a large non-stick pan in which you will have heated the oil together\
+  \ with the garlic. Let them absorb the flavor for 5 minutes, then remove the garlic, season with rosemary, salt and pepper,\
+  \ cover with the lid and let them cook for about 15 minutes on low heat, stirring occasionally. Finally, remove the lid,\
+  \ raise the heat and cook for another 5 minutes to brown them, stirring constantly so they do not stick.\n4. The pan-fried\
+  \ potatoes are ready, all that is left to do is garnish with a little fresh rosemary and serve them.\n\nIts steps, as extracted:\n\
+  \  s1. Peel the potatoes  [needs a person: skip it]\n  s2. Wash them  [after s1]  [needs a person: skip it]\n  s3. Cut them\
+  \ into wedges  [after s2]  [needs a person: skip it]\n  s4. Put them in a bowl  [after s3]\n  s5. Cover with plenty of cold\
+  \ water  [after s4]\n  s6. Let them rest for at least 30 minutes  [after s5]\n  s7. Drain the potatoes  [after s6]  [needs\
+  \ a person: skip it]\n  s8. Dry them with a clean kitchen towel  [after s7]  [needs a person: skip it]\n  s9. Put the large\
+  \ non-stick pan on a burner and turn it on\n  s10. Heated the oil together with the garlic\n  s11. Put them in a large non-stick\
+  \ pan  [after s10, s8]\n  s12. Let them absorb the flavor for 5 minutes  [after s11, s9]\n  s13. Remove the garlic  [after\
+  \ s12]  [needs a person: skip it]\n  s14. Season with rosemary, salt and pepper  [after s13]  [needs a person: skip it]\n\
+  \  s15. Cover with the lid  [after s12, s9]  [needs a person: skip it]\n  s16. Let them cook for about 15 minutes on low\
+  \ heat  [after s14, s15]\n  s17. Remove the lid  [after s15, s16]  [needs a person: skip it]\n  s18. Cook for another 5\
+  \ minutes to brown them  [after s16, s17]\n\nIn this kitchen: 1 kg of potatoes -> potato, large non-stick pan -> pan, bowl\
+  \ (for soaking potatoes) -> bowl. Left out (not in this kitchen; skip those steps): 1 clove of garlic, rosemary, salt, pepper,\
+  \ extra virgin olive oil, lid, clean kitchen towel. One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://www.misya.info/ricetta/patate-in-padella.htm
+  swapped:
+  - 1 kg of potatoes -> potato
+  - large non-stick pan -> pan
+  - bowl (for soaking potatoes) -> bowl
+  left_out:
+  - 1 clove of garlic
+  - rosemary
+  - salt
+  - pepper
+  - extra virgin olive oil
+  - lid
+  - clean kitchen towel
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: potato
+    'on': counter_2
+  - name: pan
+    'on': counter_2
+  - name: bowl
+    'on': counter_1
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - 'potato: on plate'
+    - 'potato: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

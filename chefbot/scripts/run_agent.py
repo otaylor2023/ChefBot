@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from chefbot import agents
+from chefbot import agents, library
 from chefbot.agent.check.checker import StateChecker, UncheckedJudge
 from chefbot.agent.config import LoopConfig
 from chefbot.agent.logging.run_log import git_commit
@@ -96,9 +96,18 @@ def run(
     llm = llm or OpenRouterClient(config.model, temperature=config.temperature, provider=config.provider)
     if judge is None and env == "real":
         judge = UncheckedJudge()  # no ground truth on the real robot: a completed step is taken as done
-    judge = judge or StateChecker(
+    from chefbot.agent.plan.conditions import GroundedChecker, Vocabulary
+
+    # A grounded done_when (conditions.py) is decided by code; anything else by the LLM judge, as before
+    judge = judge or GroundedChecker(StateChecker(
         OpenRouterClient(config.judge_model, provider=config.provider), config.judge_model, config.judge_temperature
-    )
+    ))
+    vocab = None  # the kitchen's own words and cook stages: the planner's done_when must use them (not on the real robot)
+    if env != "real":
+        from chefbot.environments.symbolic.world import Timing
+
+        section = world.task.get(env) if isinstance(world.task.get(env), dict) else {}
+        vocab = Vocabulary.build(world.world_map, Timing.load(section.get("timing") or world.task.get("timing")))
     tools = world.task.get("tools") or {}  # a task can withhold tools: {exclude: [...], only: [...]}
     holder: dict = {}
     planning = None
@@ -109,7 +118,7 @@ def run(
                              world.task["user"])  # fmt: skip
     if plan_from == "prompt":
         planning = Planning(prompt or world.task.get("prompt"), planner_llm or OpenRouterClient(config.model, temperature=config.temperature,
-                            provider=config.provider), agent_def.prompts_dir / "planner.md", user, holder, run_dir, narrate)  # fmt: skip
+                            provider=config.provider), agent_def.prompts_dir / "planner.md", user, holder, run_dir, narrate, vocab)  # fmt: skip
         operator = planning.operator
     try:
         skill_tools = []  # chefbot-v1 skills: one sandboxed episode per call (runtime/agent_skills.py)
@@ -138,8 +147,12 @@ def run(
         raise
     held["nav"] = session.registry.tools
     session.bus.add_safety(world.safety)
+    if env != "real" and world.observer is not None:  # each step's deadline, checked by code on every poll
+        from chefbot.agent.plan.conditions import DeadlineWatch
+
+        session.bus.add_safety(DeadlineWatch(lambda: session.store.live, world.observer.observe))
     session.log.start(
-        task=world.name, task_file=str(task_path), seed=seed, agent={"name": agent_def.name, "harness": agent_def.harness_name},
+        task=world.name, task_file=str(task_path), seed=seed, library=library.selected(), agent={"name": agent_def.name, "harness": agent_def.harness_name},
         session=run_session.describe(), memory={"path": str(memory) if memory else None, "loaded": remembered},
         reference_plan=plan.to_dict(), models={"agent": config.model, "judge": config.judge_model},
         tools=[s["function"]["name"] for s in session.registry.schemas],
@@ -173,6 +186,7 @@ def run(
 
     def before_action(s, tool: str, args: dict, reasoning) -> None:
         if recorder is not None:
+            recorder.mark(s.turn)
             step = s.store.active()
             recorder.caption = (f"> {call_text(tool, args)}", (f"[{step.id}] " if step else "") + _short(reasoning or "", 120))
 
@@ -219,13 +233,16 @@ def run(
     planner_log = load_planner(run_dir)
     (run_dir / "report.html").write_text(report_html(start, end, timeline, planner_log))
     (run_dir / "conversation.html").write_text(conversation_html(run_dir))
+    from chefbot.scripts.run_view import build as build_view  # turn by turn: trajectory, kitchen state, plan, video
+
+    build_view(run_dir)
     text = (f"request: {planner_log['request']}\n" if planner_log else "") + summary(start, end, timeline)
     if not quiet:
         print("\n" + text)
         print(f"ground truth: {'not judged (no ground truth here)' if verdict['success'] is None else 'SUCCESS' if verdict['success'] else 'FAILURE'}"
               + (f" · missing {verdict['missing']}" if verdict["missing"] else "")
               + (f" · forbidden {verdict['forbidden_present']}" if verdict["forbidden_present"] else ""))  # fmt: skip
-        print(f"conversation: {run_dir / 'conversation.html'}\nreport: {run_dir / 'report.html'}" + (f"\nvideo: {run_dir / 'video.mp4'}" if recorder else ""))
+        print(f"conversation: {run_dir / 'conversation.html'}\nreport: {run_dir / 'report.html'}\nview: {run_dir / 'view.html'}" + (f"\nvideo: {run_dir / 'video.mp4'}" if recorder else ""))
     extra = {"plan_from": plan_from}
     if planning is not None:
         extra["planner"] = planning.summary()
@@ -239,14 +256,15 @@ class Planning:
     EXECUTOR_ONLY = {"complete", "set_status", "add_step", "skip_step", "request_replan", "finish", "set_timer",
                      "cancel_timer", "watch", "wait", "get_status", "stop", "get_pose", "holding", "nearby"}  # fmt: skip
 
-    def __init__(self, request: str | None, llm, prompt: Path, user, holder: dict, run_dir: Path, narrate: bool = False):
+    def __init__(self, request: str | None, llm, prompt: Path, user, holder: dict, run_dir: Path, narrate: bool = False,
+                 vocab=None):
         from chefbot.agent.plan.planner import Planner
 
         if not request:
             raise SystemExit("--plan-from prompt needs a request: --prompt, or `prompt:` in the task file")
         self.request, self.holder, self.run_dir = request, holder, run_dir
         text = prompt.read_text() + ((prompt.parent / "planner_narrate.md").read_text() if narrate else "")
-        self.planner = Planner(llm, text, user)
+        self.planner = Planner(llm, text, user, vocab=vocab)  # vocab: done_when must be grounded (conditions.py)
         self.calls: list[dict] = []
 
     def _context(self):
@@ -346,6 +364,7 @@ def main() -> int:
     parser.add_argument("--interface", choices=INTERFACES, help="the robot API of the session (default: the agent's first)")
     parser.add_argument("--video", action="store_true", help="record the run (robocasa): runs/<run>/video.mp4")
     parser.add_argument("--seed", type=int, default=0)
+    library.add_argument(parser)
     parser.add_argument("--out", type=Path, default=REPO / "runs")
     parser.add_argument("--model")
     parser.add_argument("--judge-model")
@@ -364,7 +383,7 @@ def main() -> int:
                  env=args.env, video=args.video, agent=args.agent, interface=args.interface,
                  env_options={"dry_run": args.dry_run, "confirm": args.confirm, "url": args.url, "speed": args.speed,
                               "arm_speed": args.arm_speed, "base_speed": args.base_speed, "objects": args.objects},
-                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet else _ask_in_terminal))  # fmt: skip
+                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
     if args.quiet:
         print(json.dumps({k: v for k, v in result.items() if k != "summary_text"}, default=str))
     if result["success"] is None:  # not judged (the real robot): the agent's own word

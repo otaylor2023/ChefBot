@@ -1,0 +1,91 @@
+# Uova in purgatorio from the web: https://www.cookist.it/ricetta-uova-in-purgatorio/
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_143729_uova_in_purgatorio: no hand-written plan (run it with --plan-from prompt).
+name: web_uova_in_purgatorio
+goal: web uova in purgatorio from the web, one portion with this kitchen's egg, tomato, served on the plate; burners off,
+  fridge closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nEggs in Purgatory\n\nIngredients\n- Tomato\
+  \ passata, 250 g\n- Eggs, 4\n- Garlic, 1 clove\n- Fresh basil, to taste\n- Grated Parmesan, to taste\n- Extra virgin olive\
+  \ oil, to taste\n- Salt, to taste\n- Pepper, to taste\n\nInstructions\n1. To prepare the eggs in purgatory, first let the\
+  \ garlic clove brown in a non-stick pan with a drizzle of extra virgin olive oil (1).\n2. Then pour in the tomato passata\
+  \ (2).\n3. Adjust the salt (3).\n4. Add aroma with a few torn basil leaves (4).\n5. Let it cook gently for about 10 minutes,\
+  \ or until the sauce is thick and reduced (5).\n6. At this point, crack the eggs directly into the pan with the sauce (6).\n\
+  7. Adjust the salt and spice with a grinding of peppercorns (7).\n8. Cover with a lid (8) and let it cook over low heat\
+  \ for 5-6 minutes, or until the egg white has set and the yolk is creamy and runny.\n9. When the time is up, turn off the\
+  \ heat and sprinkle with a little grated Parmesan (9).\n10. Finish with more torn basil (10).\n11. Bring the eggs in purgatory\
+  \ to the table (11) and serve.\n\nIts steps, as extracted:\n  s1. Put the non-stick pan on a burner and turn it on\n  s2.\
+  \ Let the garlic clove brown in a non-stick pan with a drizzle of extra virgin olive oil  [after s1]\n  s3. Pour in the\
+  \ tomato passata  [after s1, s2]\n  s4. Adjust the salt  [after s3]  [needs a person: skip it]\n  s5. A few torn basil leaves\
+  \  [needs a person: skip it]\n  s6. Add aroma with a few torn basil leaves  [after s4, s5]\n  s7. Let it cook gently for\
+  \ about 10 minutes  [after s1, s6]\n  s8. Crack the eggs directly into the pan with the sauce\n  s9. Adjust the salt and\
+  \ spice with a grinding of peppercorns  [after s7, s8]  [needs a person: skip it]\n  s10. Cover with a lid  [after s1, s2,\
+  \ s3, s7]  [needs a person: skip it]\n  s11. Let it cook over low heat for 5-6 minutes  [after s10, s9]\n  s12. Turn off\
+  \ the burner  [after s10, s11]\n  s13. Sprinkle with a little grated Parmesan  [after s11]  [needs a person: skip it]\n\
+  \  s14. Finish with more torn basil  [after s13, s5]  [needs a person: skip it]\n\nIn this kitchen: Tomato passata -> tomato,\
+  \ Eggs -> egg, Non-stick pan -> pan. Left out (not in this kitchen; skip those steps): Garlic, Fresh basil, Grated Parmesan,\
+  \ Extra virgin olive oil, Salt, Pepper, Lid. One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://www.cookist.it/ricetta-uova-in-purgatorio/
+  swapped:
+  - Tomato passata -> tomato
+  - Eggs -> egg
+  - Non-stick pan -> pan
+  left_out:
+  - Garlic
+  - Fresh basil
+  - Grated Parmesan
+  - Extra virgin olive oil
+  - Salt
+  - Pepper
+  - Lid
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: egg
+    in: fridge
+  - name: tomato
+    'on': counter_2
+  - name: pan
+    'on': counter_2
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - 'tomato: on plate'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    - 'tomato: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+robocasa:
+  layout: 2
+  style: 2
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - 'tomato: on plate'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    - 'tomato: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+  objects:
+  - category: egg
+    model: aigen_objs/egg/egg_0
+    surface: counter
+  - category: tomato
+    model: tomato/tomato_0
+    surface: counter
+  - category: pan
+    model: pan/pan_24
+    surface: counter
+  - category: plate
+    model: plate/plate_0
+    surface: counter

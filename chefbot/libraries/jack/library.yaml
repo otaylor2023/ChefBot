@@ -1,0 +1,23 @@
+# A library is one coherent choice of what a recipe can say and what the kitchens can be and show:
+#   recipe.verbs      the Recipe IR verbs and the states each one sets (recipe_planning reads it: extraction prompt,
+#                     schema, state engine)
+#   skills.<kitchen>  per verb, what the robot can do in that kitchen (supported / partial / unsupported)
+#   kitchens.<name>   the kinds of things in that kitchen, what holds what, and which recipe states it can show
+#   timing            cook stages per food and robot durations (symbolic and RoboCasa both use it)
+# Paths are relative to this file. Pick a library with --library <name> or CHEFBOT_LIBRARY=<name>; the default is jack.
+# Check one with: python -m chefbot.library check <name>
+name: jack
+description: >-
+  What ran until 28 Nov 2026: Jack's own Recipe IR verbs and skills profile (read from recipe_planning, so they follow
+  his files), with the kitchens' kinds and timings exactly as they were hard-coded.
+strict: false   # known gaps (e.g. crack is "partial" for RoboCasa, which can't crack) are reported, not refused
+recipe:
+  verbs: ../../../recipe_planning/recipe_ir/verbs.yaml
+skills:
+  recipe: ../../../recipe_planning/skills/chefbot_sim.yaml     # the feasibility report recipe_planning writes
+  symbolic: ../../../recipe_planning/skills/chefbot_sim.yaml   # one profile for both kitchens, as before
+  robocasa: ../../../recipe_planning/skills/chefbot_sim.yaml
+kitchens:
+  symbolic: kitchen_symbolic.yaml
+  robocasa: kitchen_robocasa.yaml
+timing: timing.yaml

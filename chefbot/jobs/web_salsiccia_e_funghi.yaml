@@ -1,0 +1,69 @@
+# Salsiccia e funghi in padella from the web: https://blog.giallozafferano.it/lacucinasottosopra/salsiccia-e-funghi/
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_121858_salsiccia_e_funghi: no hand-written plan (run it with --plan-from prompt).
+name: web_salsiccia_e_funghi
+goal: web salsiccia e funghi from the web, one portion with this kitchen's mushroom, sausage, served on the plate; burners
+  off, fridge closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nSausage and Mushrooms in a Pan\n\nIngredients\n\
+  - 500 g sausage (Norcia type)\n- 300 g cardoncello mushrooms (or porcini or honey mushrooms or champignon)\n- 20 g extra\
+  \ virgin olive oil\n- 1 clove garlic\n- 100 ml white wine\n- 1 sprig parsley\n- to taste salt\n- to taste pepper\n\nInstructions\n\
+  1. First of all, clean the mushrooms, removing the ends of the stems and, with a damp cloth, the dirt on them. Then cut\
+  \ them into thin slices. Set aside.\n2. In a pan, put the oil and a clove of garlic. Brown for a couple of minutes, then\
+  \ add the sausages and brown them over medium-high heat, turning them often so they brown on all sides.\n3. When they are\
+  \ well browned (it will take 5 to 10 minutes), add the cut mushrooms, the sprig of parsley, salt and pepper and cook for\
+  \ 5 minutes. Then pour in the white wine and continue cooking for about ten minutes with the lid on, remembering to turn\
+  \ the sausages from time to time to ensure even cooking.\n4. In the last few minutes of cooking, remove the lid and cook\
+  \ until the cooking liquid has reduced well. Before serving at the table, remove the garlic clove and the whole sprig of\
+  \ parsley and sprinkle with a little chopped fresh parsley.\n5. Your sausage and mushrooms are ready to be enjoyed in all\
+  \ their goodness! As I already said before, you can also prepare them a little in advance: when reheating them, if the cooking\
+  \ liquid has reduced too much, you will just need to add a few spoonfuls of water or milk to the pan before turning on the\
+  \ heat.\n\nIts steps, as extracted:\n  s1. Clean the mushrooms  [needs a person: skip it]\n  s2. Cut them into thin slices\
+  \  [after s1]  [needs a person: skip it]\n  s3. In a pan, put the oil and a clove of garlic\n  s4. Put the pan on a burner\
+  \ and turn it on (medium-high heat)\n  s5. Brown for a couple of minutes  [after s3, s4]\n  s6. Add the sausages and brown\
+  \ them  [after s4, s5]\n  s7. Add the cut mushrooms, the sprig of parsley, salt and pepper  [after s2, s6]\n  s8. Cook for\
+  \ 5 minutes  [after s4, s7]\n  s9. Pour in the white wine  [after s8]\n  s10. With the lid on  [after s4, s5, s6, s8]  [needs\
+  \ a person: skip it]\n  s11. Continue cooking for about ten minutes  [after s10, s9]\n  s12. Remove the lid  [after s10,\
+  \ s11]  [needs a person: skip it]\n  s13. Cook until the cooking liquid has reduced well  [after s11, s12]\n  s14. Remove\
+  \ the garlic clove and the whole sprig of parsley  [after s13]  [needs a person: skip it]\n  s15. Chopped fresh parsley\
+  \  [needs a person: skip it]\n  s16. Sprinkle with a little chopped fresh parsley  [after s14, s15]  [needs a person: skip\
+  \ it]\n\nIn this kitchen: sausage (Norcia type) -> sausage, cardoncello mushrooms -> mushroom. Left out (not in this kitchen;\
+  \ skip those steps): extra virgin olive oil, garlic clove, white wine, parsley sprig, salt, pepper, lid, damp cloth. One\
+  \ of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://blog.giallozafferano.it/lacucinasottosopra/salsiccia-e-funghi/
+  swapped:
+  - sausage (Norcia type) -> sausage
+  - cardoncello mushrooms -> mushroom
+  left_out:
+  - extra virgin olive oil
+  - garlic clove
+  - white wine
+  - parsley sprig
+  - salt
+  - pepper
+  - lid
+  - damp cloth
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: mushroom
+    'on': counter_2
+  - name: sausage
+    in: fridge
+  - name: pan
+    'on': counter_2
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - 'mushroom: on plate'
+    - 'sausage: on plate'
+    - 'mushroom: cook state = cooked'
+    - 'sausage: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

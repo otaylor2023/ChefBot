@@ -94,7 +94,9 @@ class OpenRouterExtractor(CappedExtractor):
                     continue
                 raise
             except openai.BadRequestError as e:
-                msg = str(e)
+                # OpenRouter's message is generic ("Provider returned error"); the provider's own reason is in
+                # the body's metadata.raw, so read both
+                msg = str(e) + " " + json.dumps(getattr(e, "body", None) or {}, default=str)
                 if self.response_format["type"] == "json_schema" and ("grammar is too large" in msg or "union types" in msg):
                     # the provider compiles any json_schema into a grammar, strict or not: JSON mode + schema in prompt
                     self.response_format = {"type": "json_object"}

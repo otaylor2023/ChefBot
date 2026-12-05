@@ -200,7 +200,9 @@ def main() -> int:
     if args.env == "real":  # no ground truth on the robot: a completed step is taken as done, and the chat says so
         judge = UncheckedView()
     else:
-        judge = StateChecker(JudgeView(OpenRouterClient(config.judge_model, provider=config.provider)), config.judge_model, config.judge_temperature)
+        from chefbot.agent.plan.conditions import GroundedChecker
+
+        judge = GroundedChecker(StateChecker(JudgeView(OpenRouterClient(config.judge_model, provider=config.provider)), config.judge_model, config.judge_temperature))
     r = run_agent.run(args.task, 0, Path("runs"), llm=executor, planner_llm=planner, judge=judge, user=ask, quiet=True,
                       env=args.env, video=args.video, plan_from="prompt", prompt=request, narrate=True, agent=agent_name,
                       memory=args.memory,

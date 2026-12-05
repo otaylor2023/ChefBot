@@ -12,8 +12,8 @@ from chefbot.agent.plan.planner import Planner, check_plan
 from chefbot.scripts import run_agent
 
 REPO = Path(__file__).resolve().parents[3]
-EGG = [{"id": "s1", "goal": "Take the egg out of the fridge", "done_when": "the egg is out of the fridge"},
-       {"id": "s2", "goal": "Put the egg in the pan", "done_when": "the egg is inside the pan", "depends_on": ["s1"]}]  # fmt: skip
+EGG = [{"id": "s1", "goal": "Take the egg out of the fridge", "done_when": "not egg: inside fridge"},
+       {"id": "s2", "goal": "Put the egg in the pan", "done_when": "egg: inside pan", "depends_on": ["s1"]}]  # fmt: skip
 
 
 class Script:
@@ -158,7 +158,7 @@ def test_a_refusal_ends_the_run_before_a_turn(tmp_path):
 
 
 def test_request_replan_calls_the_planner_and_the_executor_gets_the_new_plan(tmp_path):
-    new = [{"id": "s3", "goal": "Put the egg in the pot", "done_when": "the egg is inside the pot"}]
+    new = [{"id": "s3", "goal": "Put the egg in the pot", "done_when": "not egg: inside fridge"}]
     calls = [("request_replan", {"reason": "the pan is gone"}), ("finish", {"summary": "x", "abandon": True})]
     result, executor, run_dir = _run(tmp_path, [("submit_plan", {"goal": "g", "steps": EGG}),
                                                  ("submit_plan", {"goal": "egg in pot", "steps": new})], Executor(calls))  # fmt: skip
@@ -176,7 +176,7 @@ def test_a_replan_the_planner_refuses_ends_the_run(tmp_path):
 
 
 def test_a_job_with_no_hand_written_plan_runs_only_on_the_planners(tmp_path):
-    steps = [{"id": "s1", "goal": "Fry the sausage", "done_when": "the sausage is cooked"}]
+    steps = [{"id": "s1", "goal": "Fry the sausage", "done_when": "sausage: cook state = cooked"}]
     result, executor, run_dir = _run(tmp_path, [("submit_plan", {"goal": "A brunch plate", "steps": steps})], task="brunch_plate")
     state = executor.requests[0][-1]["content"]
     state = state if isinstance(state, str) else "".join(x.get("text", "") for x in state)
