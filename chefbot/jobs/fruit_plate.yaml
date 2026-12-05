@@ -1,0 +1,39 @@
+# Fruit plate (Tier B): assembly only, nothing heated. The banana goes down first (it needs the middle of the plate);
+# the kiwi and the strawberry then lie on the plate against it, which the RoboCasa relations can report as "on
+# banana": that counts, the banana being on the plate.
+name: fruit_plate
+goal: "A fruit plate: the banana, the kiwi and the strawberry on the plate; nothing heated"
+prompt: "Put together a fruit plate with the banana, the kiwi and the strawberry. Nothing needs cooking."
+limits: {max_turns: 120, max_llm_cost_usd: 2.5}
+steps:
+  - id: s1
+    goal: "Put the banana in the middle of the plate"
+    done_when: "the banana is on the plate"
+  - id: s2
+    goal: "Put the kiwi on the plate"
+    done_when: "the kiwi is on the plate (or on the banana on it)"
+    depends_on: [s1]
+  - id: s3
+    goal: "Put the strawberry on the plate"
+    done_when: "the strawberry is on the plate (or on the banana on it)"
+    depends_on: [s1]
+symbolic:
+  objects:
+    - {name: banana, on: counter_2}
+    - {name: kiwi, on: counter_2}
+    - {name: strawberry, on: counter_2}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["banana: on plate", "kiwi: on (plate|banana)", "strawberry: on (plate|banana)"]
+    forbid: ["burner_\\w+: on", "cook state = (?!raw)", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: banana, model: objaverse/banana/banana_1, surface: counter}
+    - {category: kiwi, model: aigen_objs/kiwi/kiwi_0, surface: counter}
+    - {category: strawberry, model: aigen_objs/strawberry/strawberry_0, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["banana: on plate", "kiwi: on (plate|banana)", "strawberry: on (plate|banana)"]
+    forbid: ["burner_\\w+: on", "cook state = (?!raw)", "fridge: open"]

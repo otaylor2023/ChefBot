@@ -105,4 +105,4 @@ def test_a_run_under_the_chefbot_library_builds_its_kitchen_from_it():
             "print(world.TIMING_PATH.parent.name, len(world.FOOD), sorted(web_job.SERVE))")
     env = {**os.environ, library.ENV: "chefbot"}
     out = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True, text=True, check=True)
-    assert out.stdout.split()[:2] == ["chefbot", "24"]
+    assert out.stdout.split()[:2] == ["chefbot", "35"]   # jack's 24 + the Tier B recipes' 11 (5 Dec 2026)

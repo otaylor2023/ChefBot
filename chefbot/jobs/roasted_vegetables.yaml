@@ -1,0 +1,52 @@
+# Pan-roasted vegetables, peperonata style (Tier B). Needs --library chefbot: the bell pepper cooks only there (and
+# the onion has its own stages). The onion, not the zucchini: a 14 cm zucchini slides out of the bowl when poured.
+name: roasted_vegetables
+goal: "Pan-roasted vegetables: the onion and the bell pepper stir-fried in the pan one after the other, served in the bowl"
+prompt: "Pan-roast the onion and then the bell pepper, stirring with the wooden spoon, and serve them in the bowl."
+limits: {max_turns: 240, max_llm_cost_usd: 4.5}
+steps:
+  - id: s1
+    goal: "Put the pan on a burner and the onion in it"
+    done_when: "the pan is on a burner and the onion is inside it"
+  - id: s2
+    goal: "Roast the onion on the burner while stirring it with the wooden spoon"
+    done_when: "the onion is inside the pan on a lit burner, cooked (cook state 'cooked', not 'raw', 'warm' or 'burnt') and stir-fried"
+    depends_on: [s1]
+    hint: "pick up the wooden spoon before turning the burner on, stir in turns of about 30 s (about a minute in all). Cooked after 4 minutes of heat, burnt after 9"
+  - id: s3
+    goal: "Turn off the burner, put the spoon down and pour the onion into the bowl"
+    done_when: "every burner is off and the onion is inside the bowl"
+    depends_on: [s2]
+  - id: s4
+    goal: "Roast the bell pepper the same way in the same pan"
+    done_when: "the bell pepper is inside the pan on a lit burner, cooked and stir-fried"
+    depends_on: [s3]
+    hint: "the pan back on the burner, the bell pepper in, stir as before. Cooked after 4 minutes, burnt after 8. In RoboCasa the two don't fit in the pan side by side, so they go one after the other"
+  - id: s5
+    goal: "Turn off the burner, put the spoon down and pour the bell pepper into the bowl"
+    done_when: "every burner is off, the wooden spoon is not held, and the onion and the bell pepper are both inside the bowl"
+    depends_on: [s4]
+symbolic:
+  objects:
+    - {name: onion, on: counter_2}
+    - {name: bell_pepper, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: bowl, on: counter_1}
+  success:
+    require: ["onion: inside bowl", "bell_pepper: inside bowl", "onion: cook state = cooked",
+              "bell_pepper: cook state = cooked", "onion: stir-fried", "bell_pepper: stir-fried"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: onion, model: aigen_objs/onion/onion_0, surface: counter}
+    - {category: bell_pepper, model: aigen_objs/bell_pepper/bell_pepper_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: bowl, model: bowl/bowl_2, surface: counter}
+  success:
+    require: ["onion: inside bowl", "bell_pepper: inside bowl", "onion: cook state = cooked",
+              "bell_pepper: cook state = cooked", "onion: stir-fried", "bell_pepper: stir-fried"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]

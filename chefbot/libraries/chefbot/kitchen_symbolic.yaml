@@ -2,7 +2,8 @@
 kinds:
   cookware: [pan, pot, kettle]
   food: [egg, cracked egg, bread, bacon, pancake, sausage, tomato, onion, cheese, butter, milk, water, rice, pasta,
-         steak, hot dog, corn, potato, mushroom, carrot, broccoli, fish, chicken breast, pork chop]
+         steak, hot dog, corn, potato, mushroom, carrot, broccoli, fish, chicken breast, pork chop,
+         zucchini, bell pepper, asparagus, shrimp, hotdog bun, apple, banana, orange, kiwi, strawberry, grapes]
   # handheld tools: the egg cracker holds an egg and cracks it into what it is over when squeezed; the electric whisk
   # runs while squeezed and beats what it is lowered into
   cracker: egg cracker
@@ -40,4 +41,4 @@ jobs:
   serve: [plate, bowl]
   liquids: [water, milk, coffee]   # held only in a mug: a loose one can't be seen or poured
   never_served: [$liquids, butter] # melted or mixed in, never a part of the plate the success check can look for
-  cold: [egg, milk, butter, cheese, bacon, sausage, steak, hot dog, fish, chicken breast, pork chop]  # start in the fridge
+  cold: [egg, milk, butter, cheese, bacon, sausage, steak, hot dog, fish, chicken breast, pork chop, shrimp]  # start in the fridge
