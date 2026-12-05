@@ -186,3 +186,24 @@ def test_fixtures_only_map_drops_the_objects(tmp_path, monkeypatch):
     memory, _ = runner.start_map(p["item"], Path(p["task_file"]), p["variant"], 2, 2, 0, tmp_path)
     m = yaml.safe_load(memory.read_text())
     assert m["objects"] == {} and "stove" in m["fixtures"]
+
+
+def test_scripted_policy_follows_the_tool_results():
+    from chefbot.bench.scripted_run import ScriptedPolicy, fried_sausage
+
+    policy = ScriptedPolicy(fried_sausage)
+    first = policy.chat([{"role": "user", "content": "TASK STATE"}])
+    assert first.tool_calls[0].name == "go_to" and json.loads(first.tool_calls[0].arguments) == {"place": "pan"}
+    assert first.cost_usd == 0.0
+    for _ in range(3):  # detect, align, pick_up (succeeds)
+        policy.chat([{"role": "tool", "content": json.dumps({"success": True})}])
+    nxt = policy.chat([{"role": "tool", "content": json.dumps({"success": True})}])
+    assert nxt.tool_calls[0].name == "go_to" and json.loads(nxt.tool_calls[0].arguments) == {"place": "stove"}
+
+
+def test_write_score_is_what_the_viewer_reads(tmp_path):
+    task = tmp_path / "fried_sausage.yaml"
+    task.write_text(yaml.safe_dump(make_variant("fried_sausage", Scene())[1]))
+    r = _fake_run(tmp_path / "runs", task, 0, 0.3, ["sausage: on plate"])
+    s = metrics.write_score(Path(r["run_dir"]))
+    assert json.loads((Path(r["run_dir"]) / "score.json").read_text())["partial_credit"] == s["partial_credit"] == pytest.approx(4 / 5)

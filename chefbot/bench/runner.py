@@ -213,6 +213,7 @@ def execute(spec: Spec, batch: Path, planned: list[dict], log=print, runner=None
         run_dir = result.get("run_dir")
         if run_dir and (Path(run_dir) / "end.json").exists():
             scored = metrics.rescore(Path(run_dir), [batch / "jobs"])
+            metrics.write_score(Path(run_dir), scored)
             row.update({k: v for k, v in scored.items() if k not in ("job", "condition")})
             row.update(export(Path(run_dir), batch / "harbor"))
         else:

@@ -145,6 +145,15 @@ def rescore(run_dir: Path, extra_job_dirs=()) -> dict:
     return row
 
 
+def write_score(run_dir: Path, row: dict | None = None) -> dict:
+    """<run>/score.json: the bench's score of a run (the viewer, run_viewer.py, shows its partial credit)."""
+    row = row or rescore(run_dir)
+    keep = ("success", "partial", "rules", "rules_ok", "missing", "forbidden_present", "rules_from", "rescore_differs")
+    score = {"partial_credit": row.get("partial"), **{k: row.get(k) for k in keep}, "scored_by": "chefbot/bench/metrics.py"}
+    (Path(run_dir) / "score.json").write_text(json.dumps(score, indent=1, default=str))
+    return score
+
+
 def rescore_tree(roots: list[Path], env: str | None = None, include_explore: bool = False) -> list[dict]:
     rows = []
     for root in roots:

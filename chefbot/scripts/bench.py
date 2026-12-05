@@ -146,6 +146,10 @@ def cmd_run(a) -> int:
 
 def cmd_rescore(a) -> int:
     rows = metrics.rescore_tree(a.roots, env=a.env, include_explore=a.include_explore)
+    if a.write_scores:  # only into folders you own: never into the user's past runs
+        for r in rows:
+            if "outcome" in r:
+                metrics.write_score(Path(r["run_dir"]), r)
     differs = [r for r in rows if r.get("rescore_differs")]
     notes = [f"re-scored {len(rows)} past runs under {', '.join(map(str, a.roots))} with today's success rules (free)",
              f"{len(differs)} runs where today's rules disagree with what was recorded"]  # fmt: skip
@@ -194,6 +198,7 @@ def main(argv=None) -> int:
     s.add_argument("--pass-k", type=int, nargs="*", default=[1])
     s.add_argument("--title", default="Past runs, re-scored")
     s.add_argument("--out", type=Path, help="write report.md and report.json here")
+    s.add_argument("--write-scores", action="store_true", help="also write each run's score.json (for the viewer) into its folder")
     s.set_defaults(fn=cmd_rescore)
     p = sub.add_parser("report", help="the report of a batch again")
     p.add_argument("batch", type=Path)
