@@ -361,8 +361,8 @@ def test_schemas_cover_every_tool_and_state_the_workflow():
     names = [s["function"]["name"] for s in TOOL_SCHEMAS]
     assert names == [
         "go_to", "detect", "nearby", "align", "wait", "get_status", "stop", "get_pose",
-        "pick_up", "place", "open", "close", "turn_on", "turn_off", "holding",
-    ]  # fmt: skip
+        "pick_up", "place", "open", "close", "turn_on", "turn_off", "holding", "check_doneness",
+    ]  # fmt: skip (check_doneness is the chefbot library's: jack runs are not offered it, registry.allowed)
     for schema in TOOL_SCHEMAS:
         function = schema["function"]
         assert schema["type"] == "function" and function["description"]

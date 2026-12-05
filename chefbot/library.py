@@ -166,6 +166,12 @@ class Library:
         return yaml.safe_load(self.skills_path(kitchen).read_text())
 
     @property
+    def tools(self) -> tuple[str, ...]:
+        """Agent tools and skills only this library offers (library.yaml `tools:`): another library's run is not
+        offered them, so its agent sees the tools it always saw."""
+        return tuple(self.raw.get("tools") or ())
+
+    @property
     def timing_path(self) -> Path:
         return self.file(self.raw["timing"])
 
@@ -253,6 +259,14 @@ def _read(name: str) -> Library:
     for kname, rel in (raw.get("kitchens") or {}).items():
         lib.kitchens[kname] = Kitchen(kname, yaml.safe_load(lib.file(rel).read_text()) or {})
     return lib
+
+
+def gated_tools() -> frozenset[str]:
+    """Every tool some library offers only to its own runs (see Library.tools)."""
+    out: set[str] = set()
+    for name in available():
+        out |= set((yaml.safe_load((ROOT / name / "library.yaml").read_text()) or {}).get("tools") or ())
+    return frozenset(out)
 
 
 @lru_cache(maxsize=None)

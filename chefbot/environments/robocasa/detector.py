@@ -202,6 +202,9 @@ class GroundTruthDetector(Detector):
         # Set by serve.build_stack: open / closed of a door (or its handle) from its
         # joint, the way a door-state classifier would report it. None: no state.
         self.state_of = None
+        # Set by scripts/envs.py: what check_doneness sees in a pan or appliance (RoboCasaKitchen.doneness), the way a
+        # doneness classifier on the camera image would report it. None: this detector cannot tell.
+        self.doneness_of = None
         self._camera = env.model.camera(camera or env.config.shoulder_camera).id
         self._aspect = env.config.camera_width / env.config.camera_height
         self._max_range = max_range
@@ -228,6 +231,9 @@ class GroundTruthDetector(Detector):
                 for det in found:
                     det.state = self.state_of(det)
             return found
+
+    def doneness(self, target: Detection) -> list[dict] | None:
+        return None if self.doneness_of is None else self.doneness_of(target)
 
     def fixture_label(self, sim_name: str) -> str:
         """Label of the fixture with this sim name ("" if it has no detectable item)."""

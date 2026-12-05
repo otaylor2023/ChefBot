@@ -17,7 +17,8 @@ APPLIANCES = "appliances"  # set_power: burners, toaster, ...
 HANDHELD_TOOLS = "handheld_tools"  # use_tool: lower_into, lift_out, stir (a spoon, a spatula)
 TRIGGER_TOOLS = "trigger_tools"  # use_tool: squeeze, release (powered or squeezed gadgets)
 POUR = "pour"  # use_tool: pour
-ALL_CAPABILITIES = frozenset({BASE, GRASP, ARTICULATE, APPLIANCES, HANDHELD_TOOLS, TRIGGER_TOOLS, POUR})
+LIDS = "lids"  # set_cover: put a lid on a pot or pan, take it off
+ALL_CAPABILITIES = frozenset({BASE, GRASP, ARTICULATE, APPLIANCES, HANDHELD_TOOLS, TRIGGER_TOOLS, POUR, LIDS})
 
 # use_tool actions.
 LOWER_INTO, LIFT_OUT, SQUEEZE, RELEASE, POUR_INTO, STIR = "lower_into", "lift_out", "squeeze", "release", "pour", "stir"
@@ -80,6 +81,12 @@ class RobotAPI(ABC):
         STIR for `seconds` with a spoon lowered into something. Robots without
         HANDHELD_TOOLS / POUR end with status "unsupported"."""
         raise NotImplementedError(f"{type(self).__name__} cannot use handheld tools")
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        """Non-blocking. Put a lid on the pot or pan `target` (covered=True): the lid the gripper holds, else `lid`,
+        else the nearest free lid within reach; or take its lid off and set it down beside it (covered=False).
+        Robots without LIDS end with status "unsupported"."""
+        raise NotImplementedError(f"{type(self).__name__} cannot handle lids")
 
     @abstractmethod
     def get_held(self) -> HeldObject | None:

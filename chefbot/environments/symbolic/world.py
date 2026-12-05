@@ -38,6 +38,7 @@ CONTAINERS = _KITCHEN.group("containers")
 OPENABLE = _KITCHEN.group("openable")
 POWERED = _KITCHEN.group("powered")
 UNPICKABLE = _KITCHEN.group("unpickable")
+LIDS = _KITCHEN.group("lids") if _KITCHEN.has("lids") else set()  # go on cookware with cover (chefbot library)
 SLOT = 0.25  # m between objects on a surface
 
 TIMING_PATH = library.load().timing_path  # the library's timing.yaml
@@ -55,6 +56,7 @@ class Timing:
     scrambled_after: float
     empty_burner_s: float
     toaster_cycle: float
+    covered_rate: float = 1.0  # food in covered cookware heats this many times as fast (a lid keeps the heat in)
 
     @classmethod
     def load(cls, overrides: dict | None = None) -> "Timing":
@@ -67,7 +69,8 @@ class Timing:
         cooking = {food: tuple(sorted(stages.items(), key=lambda kv: kv[1])) for food, stages in raw["cooking"].items()}
         return cls(dict(raw["robot"]), cooking, float(raw["whisk"]["beaten_after"]), float(raw["whisk"]["spoon_rate"]),
                    float(raw["whisk"]["scrambled_after"]), float(raw["safety"]["empty_burner_s"]),
-                   float((raw.get("appliances") or {}).get("toaster_cycle", 150.0)))  # fmt: skip
+                   float((raw.get("appliances") or {}).get("toaster_cycle", 150.0)),
+                   float((raw.get("appliances") or {}).get("covered_rate", 1.0)))  # fmt: skip
 
     def stage(self, kind: str, heat: float) -> str:
         stage = "raw"
@@ -318,6 +321,8 @@ class World:
             return f"{place} already has the {self.contents(place)[0].kind} on it"
         if place_kind == CRACKER and any(t.kind == SHELL for t in self.contents(place)):
             return "the egg cracker still has an eggshell in it: empty it first (pour it into the trash or a scraps bowl)"
+        if self.covered(place) is not None:
+            return f"the {place_kind} is covered: uncover it first"
         if place_kind == CRACKER and self.contents(place):
             return "the egg cracker already has an egg in it: crack that one first"
         fixture = self.fixtures.get(place)
@@ -358,6 +363,36 @@ class World:
                 return True
             place = thing.where[1]
         return False
+
+    # -- lids ----------------------------------------------------------------------------
+
+    def covered(self, place: str) -> str | None:
+        """The lid on this cookware, if any."""
+        return next((t.name for t in self.contents(place) if t.kind in LIDS and t.where[0] == "on"), None)
+
+    def cover(self, pot: str, lid: str) -> str | None:
+        """Put `lid` on the cookware `pot`. Returns why not, or None."""
+        if self.kind_of(pot) not in COOKWARE:
+            return f"a lid does not go on the {self.kind_of(pot)}"
+        if self.covered(pot) is not None:
+            return f"the {self.kind_of(pot)} is already covered"
+        if self.held == lid:
+            self.held = None
+            self.tool_into, self.squeezing = None, False
+        thing = self.things[lid]
+        thing.where, thing.slot = ("on", pot), 0.0
+        return None
+
+    def uncover(self, pot: str) -> str | None:
+        """Take the lid off `pot` and set it down on the fixture under it. Returns the lid, or None if not covered."""
+        lid = self.covered(pot)
+        if lid is None:
+            return None
+        fixture = self.fixture_of(pot)
+        thing = self.things[lid]
+        thing.slot = self._free_slot(fixture.name, self.things[pot].slot) if fixture is not None else 0.0
+        thing.where = ("on", fixture.name) if fixture is not None else ("on", pot)
+        return lid
 
     # -- handheld tools ---------------------------------------------------------------
 
@@ -485,7 +520,8 @@ class World:
                     food.stirred_hot += dt
         for thing in self.things.values():
             if thing.kind in FOOD and self._heated(thing):
-                thing.heat += dt
+                covered = thing.where is not None and self.covered(thing.where[1]) is not None
+                thing.heat += dt * (self.timing.covered_rate if covered else 1.0)
                 stage = self.timing.stage(thing.kind, thing.heat)
                 if stage != thing.stage:
                     thing.stage = stage
@@ -494,7 +530,8 @@ class World:
                         self.events.append(f"the {thing.kind} is {stage}")
         self.t += dt
         for fixture in self.fixtures.values():
-            if fixture.kind == "toaster" and fixture.powered and self.t - fixture.power_since >= self.timing.toaster_cycle:
+            # past the end of its cycle (at the end itself the bread has had the whole cycle's heat)
+            if fixture.kind == "toaster" and fixture.powered and self.t - fixture.power_since > self.timing.toaster_cycle:
                 fixture.powered = False  # it pops up: a toaster turns itself off at the end of its cycle
                 self.events.append(f"the {fixture.name} popped up (its {self.timing.toaster_cycle:.0f} s cycle ended)")
         for burner in self.burners.values():
@@ -552,6 +589,11 @@ class World:
             if fixture.powered is not None:
                 state = f"on (for {_clock(self.t - fixture.power_since)})" if fixture.powered else "off"
                 lines.append(f"{fixture.name}: {state}")
+        if any(t.kind in LIDS for t in self.things.values()):
+            for thing in sorted(self.things.values(), key=lambda t: t.name):
+                if thing.kind in COOKWARE:
+                    lid = self.covered(thing.name)
+                    lines.append(f"{thing.name}: covered by {lid}" if lid else f"{thing.name}: uncovered")
         for thing in sorted(self.things.values(), key=lambda t: t.name):
             if thing.kind in FOOD and (thing.heat > 0 or thing.kind in self.timing.cooking):
                 lines.append(f"{thing.name}: cook state = {thing.stage} ({_clock(thing.heat)} of heat)")

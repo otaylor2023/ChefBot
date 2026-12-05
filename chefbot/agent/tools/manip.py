@@ -1,4 +1,4 @@
-"""Manipulation tools: pick (the pick_up skill), place, open, close, holding.
+"""Manipulation tools: pick (the pick_up skill), place, open, close, holding, cover / uncover, check_doneness.
 
 Like the nav tools, these only choose what to act on (a visible id); the
 robot layer decides how. Nothing here knows a grasp pose or a joint angle.
@@ -65,6 +65,24 @@ class ManipTools:
         self._robot.place(_detection(entry))
         return nav.motion_tool_result(wait, f'place("{id}")', {"id": id, "object": held["id"]}, on_done)
 
+    def check_doneness(self, id: str) -> ToolResult:
+        """Look into a visible pan, pot, bowl or appliance and say how cooked the food in it is."""
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        foods = nav._detector.doneness(_detection(entry))
+        if foods is None:
+            return ToolResult(False, "unsupported", "This robot's camera cannot judge how cooked food is.")
+        if not foods:
+            return ToolResult(True, None, f"There is no food in {id}.", {"id": id, "foods": []})
+        parts = []
+        for food in foods:
+            stages = food.get("stages") or []
+            order = f" (stages: {', '.join(stages)})" if stages else ""
+            parts.append(f'{food["label"]}: {food["stage"]}{order}')
+        return ToolResult(True, None, f"In {id}: " + "; ".join(parts) + ".", {"id": id, "foods": foods})
+
     def holding(self) -> ToolResult:
         held = self._nav.held
         if held is None:
@@ -94,7 +112,7 @@ class ManipTools:
 
 
 class KitchenTools:
-    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1)."""
+    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1); cover / uncover: a lid on a pot or pan."""
 
     def __init__(self, robot: RobotAPI, nav: NavTools):
         self._robot = robot
@@ -117,6 +135,40 @@ class KitchenTools:
                 self._nav.record_state(entry, "on" if on else "off")
 
         return self._nav.motion_tool_result(wait, f'turn_{"on" if on else "off"}("{id}")', {"id": id}, on_done)
+
+    def cover(self, id: str, lid: str | None = None, wait: bool = True) -> ToolResult:
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        lid_entry = None
+        if lid is not None:
+            lid_entry = nav.visible_entry(lid)
+            if isinstance(lid_entry, ToolResult):
+                return lid_entry
+        held = nav.held if nav.held is not None and nav.held["label"].endswith("lid") else None
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                if held is not None and self._robot.get_held() is None:
+                    nav.held = None  # let go of it; it shows up again in the next detect
+                return
+            if held is not None:
+                nav.held = None
+                nav.record_place(held["id"], entry)
+            elif lid_entry is not None:
+                nav.record_place(lid_entry.map_name or lid_entry.id, entry)
+
+        self._robot.set_cover(_detection(entry), True, _detection(lid_entry) if lid_entry is not None else None)
+        what = f'cover("{id}", "{lid}")' if lid else f'cover("{id}")'
+        return nav.motion_tool_result(wait, what, {"id": id, **({"lid": lid} if lid else {})}, on_done)
+
+    def uncover(self, id: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        self._robot.set_cover(_detection(entry), False, None)
+        return self._nav.motion_tool_result(wait, f'uncover("{id}")', {"id": id})
 
 
 class HandheldTools:

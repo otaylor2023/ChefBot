@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from chefbot.environments.symbolic.robot import SymbolicRobot
-from chefbot.environments.symbolic.world import OPENABLE, World
+from chefbot.environments.symbolic.world import FOOD, OPENABLE, World
 from chefbot.interface.detector import Detector
 from chefbot.interface.observer import Observation, Observer
 from chefbot.interface.types import Detection
@@ -72,6 +72,22 @@ class SymbolicDetector(Detector):
             elif seen(position) and not self._robot._roll(self._robot.rates.detect_miss):
                 found.append(Detection(thing.kind, position, 1.0))
         return found
+
+    def doneness(self, target: Detection) -> list[dict] | None:
+        """What a doneness classifier sees in a pan, pot, bowl or appliance: its foods' cook stages."""
+        world = self._world
+        names = [f.name for f in world.fixtures.values() if f.kind == target.label]
+        names = names or [t.name for t in world.things.values() if t.kind == target.label and t.where is not None]
+        holder = self._robot._nearest(target.position_world, names, 1.0)
+        if holder is None:
+            return []
+        within = {holder} | {t.name for t in world.contents(holder)}
+        out = []
+        for thing in world.things.values():
+            if thing.kind in FOOD and thing.where is not None and thing.where[1] in within:
+                stages = world.timing.cooking.get(thing.kind, world.timing.cooking["default"])
+                out.append({"label": thing.kind, "stage": thing.stage, "stages": ["raw", *(s for s, _ in stages)]})
+        return out
 
 
 def _state(fixture) -> str | None:

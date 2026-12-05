@@ -1,6 +1,7 @@
 # The symbolic kitchen (chefbot/environments/symbolic/world.py). In lists, $name stands for that whole group.
 kinds:
-  cookware: [pan, pot, kettle]
+  cookware: [pan, pot, saucepan, kettle]
+  lids: [lid, pot lid, saucepan lid]   # cover puts one on cookware; covered food heats faster (timing covered_rate)
   food: [egg, cracked egg, bread, bacon, pancake, sausage, tomato, onion, cheese, butter, milk, water, rice, pasta,
          steak, hot dog, corn, potato, mushroom, carrot, broccoli, fish, chicken breast, pork chop]
   # handheld tools: the egg cracker holds an egg and cracks it into what it is over when squeezed; the electric whisk
@@ -10,8 +11,8 @@ kinds:
   shell: eggshell          # cracking leaves the shell in the cracker; it goes to the trash (or scraps)
   trash: trash can
   utensils: [spoon, wooden spoon, spatula]   # stirred by hand: mixes in a bowl, scrambles in a hot pan
-  lower_targets: [bowl, pan, pot, mug, plate] # containers a tool can be lowered into / over
-  containers: [fridge, cabinet, microwave, drawer, toaster, pan, pot, bowl, mug, kettle, sink, $cracker, $trash]
+  lower_targets: [bowl, pan, pot, saucepan, mug, plate] # containers a tool can be lowered into / over
+  containers: [fridge, cabinet, microwave, drawer, toaster, pan, pot, saucepan, bowl, mug, kettle, sink, $cracker, $trash]
   openable: [fridge, cabinet, microwave, drawer, oven]
   powered: [toaster, microwave, kettle, coffee_machine, oven]
   unpickable: [counter, table, stove, burner, fridge, cabinet, sink, microwave, toaster, oven, drawer, coffee_machine, shelf]
@@ -20,6 +21,7 @@ accepts:
   burner: [$cookware]
   toaster: [bread]
   pot: [$food]
+  saucepan: [$food]
   plate: [$food, fork, knife, $shell]
   bowl: [$food]            # world.py listed bowl twice ($food + $shell, then $food); the second is what ran
   pan: [$food, $shell]
@@ -35,6 +37,7 @@ represents:
   form=cracked: {shows: "kind cracked egg", how: "the egg cracker squeezed over a container", kinds: [egg]}
   form=beaten: {shows: "<food>: beaten", how: "the whisk run (or a spoon stirred) in a bowl"}
   heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
+  covered: {shows: "<cookware>: covered by <lid>", how: "a lid on the cookware (cover)"}
 # Settings web_job.py uses to build a job for this kitchen from a web recipe.
 jobs:
   serve: [plate, bowl]

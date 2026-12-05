@@ -23,6 +23,7 @@ from chefbot.interface.robot_api import (
     BASE,
     GRASP,
     HANDHELD_TOOLS,
+    LIDS,
     LIFT_OUT,
     LOWER_INTO,
     POUR,
@@ -142,9 +143,10 @@ class Robot(RobotAPI):
         self._motion.start(lambda preempt: self._run_actuate(fixture, bool(open), preempt))
 
     def capabilities(self) -> frozenset[str]:
-        # Burners and appliances through the fixture actuator; utensils (lower, stir, lift); pouring.
+        # Burners, appliances and lids through the fixture actuator; utensils (lower, stir, lift); pouring.
         # Not (yet): squeezed / powered gadgets.
-        return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | ({APPLIANCES} if self._fixture_actuator is not None else set()))
+        scripted = {APPLIANCES, LIDS} if self._fixture_actuator is not None else set()
+        return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | scripted)
 
     def use_tool(self, action: str, target: Detection | None = None, seconds: float | None = None) -> None:
         self._motion.start(lambda preempt: self._run_tool(action, target, seconds, preempt))
@@ -164,6 +166,9 @@ class Robot(RobotAPI):
 
     def set_power(self, appliance: Detection, on: bool) -> None:
         self._motion.start(lambda preempt: self._run_power(appliance, bool(on), preempt))
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        self._motion.start(lambda preempt: self._run_cover(target, bool(covered), lid, preempt))
 
     def wait(self, timeout_s: float | None = None) -> MotionResult:
         return self._motion.wait(timeout_s)
@@ -570,6 +575,46 @@ class Robot(RobotAPI):
         if not result.success:
             return self._result(MotionStatus.UNSUPPORTED, result.message, scripted=result.scripted)
         return self._result(MotionStatus.SUCCESS, result.message, scripted=result.scripted)
+
+    def _run_cover(self, target: Detection, covered: bool, lid: Detection | None, preempt: threading.Event) -> MotionResult:
+        """Put a lid on a pot or take it off: scripted, like doors (environments/robocasa/lids.py). A lid in the
+        gripper is let go first and is the one used."""
+        actuator = self._fixture_actuator
+        if actuator is None or actuator.get_cover(target) == UNKNOWN:
+            return self._result(MotionStatus.UNSUPPORTED, f"the {target.label} is not something a lid goes on")
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first")
+        held = self._held
+        if held is not None and not (covered and held.label.endswith("lid")):
+            what = "not a lid: put it down first" if covered else "put it down first"
+            return self._result(MotionStatus.ALREADY_HOLDING, f"holding the {held.label}, {what}")
+        if held is not None:
+            # The lid in the gripper goes onto the pot first (the fingers keep their pose), then the gripper lets go.
+            tcp = getattr(self._env, "tcp_pose", None)
+            lid = Detection(held.label, tcp()[:3, 3] if tcp is not None else target.position_world)
+            actuation = actuator.set_cover(target, True, lid)
+            if not actuation.success:
+                return self._result(MotionStatus.NO_PLACEMENT, actuation.message, scripted=actuation.scripted)
+            if not self._arm.gripper.open(preempt):
+                return self._result(MotionStatus.STOPPED, "stopped")
+            self._held = None
+            result = self._arm.arm.move_joints(self._arm.ready, preempt)
+            if not result.ok:
+                return self._from_arm(result)
+        else:
+            result = self._arm.arm.move_joints(self._arm.ready, preempt)
+            if not result.ok:
+                return self._from_arm(result)
+            actuation = actuator.set_cover(target, covered, lid)
+        for _ in range(2 * _FIXTURE_SETTLE_TICKS):  # the lid settles
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        if not actuation.success:
+            return self._result(MotionStatus.NO_PLACEMENT, actuation.message, scripted=actuation.scripted)
+        return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
 
     def _run_actuate(self, fixture: Detection, open: bool, preempt: threading.Event) -> MotionResult:
         actuator, verb = self._fixture_actuator, "open" if open else "close"

@@ -20,8 +20,8 @@ verbs:
   melt:      {status: unsupported, note: "butter in a hot pan heats, but the kitchen has no melted state"}
   bake:      {status: unsupported, note: "oven doors open/close; no oven power or bake task"}
   preheat:   {status: unsupported, note: "no oven power"}
-  cover:     {status: unsupported, note: "no lid objects"}
-  uncover:   {status: unsupported}
+  cover:     {status: supported, primitives: [cover], note: "a lid on a pot, pan or saucepan (cover); covered food heats faster"}
+  uncover:   {status: supported, primitives: [uncover], note: "the lid set down beside the pot"}
   cut:       {status: unsupported, note: "no knife skill"}
   knead:     {status: unsupported}
   shape:     {status: unsupported}

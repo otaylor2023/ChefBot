@@ -38,5 +38,6 @@ whisk:
   scrambled_after: 60.0     # stirred this long while cooking: scrambled
 appliances:
   toaster_cycle: 150.0      # a toaster pops (turns itself off) this long after it is started
+  covered_rate: 1.3         # food in covered cookware (a lid on the pot) heats this many times as fast
 safety:
   empty_burner_s: 30.0

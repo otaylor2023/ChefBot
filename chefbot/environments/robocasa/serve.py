@@ -52,9 +52,9 @@ def wire_stack(env: RoboCasaEnv, map_dir: Path, robot_config: RobotConfig | None
     """The robot layer and detector on an env, with the map in `map_dir`."""
     detector = GroundTruthDetector(env)
     actuator = ScriptedFixtureActuator(env, detector)
-    # Detections say whether doors are open and burners lit (from their joints), like a state classifier.
+    # Detections say whether doors are open and burners and the toaster on (from their joints), like a state classifier.
     detector.state_of = lambda det: {OPEN: "open", CLOSED: "closed", ON: "on", OFF: "off"}.get(
-        actuator.get_power(det) if det.label == "burner" else actuator.get_state(det)
+        actuator.get_power(det) if det.label in ("burner", "toaster") else actuator.get_state(det)
     )
     robot = Robot(
         env,
