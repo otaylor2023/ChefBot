@@ -172,6 +172,8 @@ class AgentRunner:
         """Turns until finish, abort or a limit. Returns (outcome, summary)."""
         s = self.s
         outcome: tuple[str, str] | None = s.plan_tools.outcome  # already set: the run ends before a turn (refused)
+        if s.turn == 0:
+            self._log_belief()  # turn 0: the belief the run starts from
         try:
             while outcome is None:
                 limit = self._limit_reached()
@@ -207,7 +209,6 @@ class AgentRunner:
         events = s.bus.drain()
         for event in events:
             s.log.event(s.turn, event)
-        self._log_belief()
         messages = s.context.build(s.task_state.render(events))
         tools = s.registry.schemas
         try:
@@ -290,6 +291,7 @@ class AgentRunner:
             # Failed attempts too (BUMBLE's execution record): what was tried for the step, and why it failed.
             target = f'("{args["id"]}")' if "id" in args else "()"
             s.store.add_note(active.id, f"tried: {call.name}{target} -> {result.error}: {result.message.split(': ', 1)[-1][:80]}")
+        self._log_belief()  # after the action: the belief this turn left
         s.plan_tools.note_action(call.name, result.success)
         if self._after_action is not None:
             self._after_action(s, call.name, args, result, reply.text)
@@ -300,16 +302,23 @@ class AgentRunner:
             self._count_error(f"{call.name}: {result.error}")
 
     def _log_belief(self) -> None:
-        """The object map as the agent believes it (name, where, source, confidence), into the run log as a
-        `belief` record whenever it changed since the last one (for the trace viewer)."""
-        view = getattr(self.s.registry.tools, "belief_view", None)
+        """The object map as the agent believes it after this turn, into the run log as a `belief` record (turn 0:
+        before the first). The trace viewer's shape (belief_map.load_belief_log reads run.jsonl too): `map.objects`
+        {name: {in, confidence, band, source, misses, last_seen, enclosed}}, `where` {obj: {value, source, t}},
+        `states`, `held`, `missing`; plus `objects`, the same as rows (NavTools.belief_view)."""
+        nav = self.s.registry.tools
+        view = getattr(nav, "belief_view", None)
         if view is None:
             return
         rows = view()
-        key = [(r["name"], r["in"], r["source"], r["band"], r["misses"]) for r in rows]
-        if key != getattr(self, "_belief_key", None):
-            self._belief_key = key
-            self.s.log.record("belief", self.s.turn, t=round(self.s.clock.now(), 1), objects=rows)
+        objects = {r["name"]: {"in": r["fixture"] or r["in"], "confidence": r["conf"], "band": r["band"], "source": r["source"],
+                               "misses": r["misses"], "last_seen": r["seen_ago"], "enclosed": r["enclosed"], "xy": r["xy"]}
+                   for r in rows if r["xy"] is not None}  # fmt: skip
+        where = {o: {"value": f.value, "source": f.source, "t": round(f.t, 1)} for o, f in nav.kitchen.where.items()}
+        states = {n: {"value": f.value, "source": f.source, "t": round(f.t, 1)} for n, f in nav.kitchen.states.items()}
+        self.s.log.record("belief", self.s.turn, t=round(self.s.clock.now(), 1), map={"objects": objects}, where=where,
+                          states=states, held=nav.held["id"] if nav.held else None, missing=sorted(nav.missing()),
+                          objects=rows)  # fmt: skip
 
     # -- limits -------------------------------------------------------------
 

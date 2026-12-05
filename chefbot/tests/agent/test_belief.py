@@ -120,7 +120,9 @@ def test_the_belief_is_logged_when_it_changes(tmp_path):
     s.registry.tools._detector.objects = [o for o in s.registry.tools._detector.objects if o[0] != "egg"]
     runner.run()  # the egg is not where the map has it: less sure of it after the look
     records = [r for r in read_timeline(s.log.dir) if r["kind"] == "belief"]
-    assert [r["turn"] for r in records] == [1, 2]
-    before, after = (next(o for o in r["objects"] if o["name"] == "egg") for r in records)
+    assert [r["turn"] for r in records] == [0, 1, 2]  # before the run, then after each action
+    before, after = (next(o for o in r["objects"] if o["name"] == "egg") for r in records[:2])
     assert {"in", "source", "conf", "band", "misses", "xy"} <= set(before)
     assert before["conf"] == 0.8 and after["misses"] == 1 and after["band"] == "maybe"
+    egg = records[1]["map"]["objects"]["egg"]  # the trace viewer's shape
+    assert egg["in"] == "counter_1" and egg["band"] == "maybe" and 0 < egg["confidence"] < 0.4
