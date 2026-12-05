@@ -1,5 +1,5 @@
 # Smoke test of the benchmark (expected about $3, hard cap $5): two recipes, the kitchen every past run was in
-# (layout 2) and one the agent has never cooked in (layout 7, RoboCasa test split), one seed; on layout 7 also the
+# (layout 2) and one the agent has never cooked in (layout 5, RoboCasa test split), one seed; on layout 5 also the
 # hidden-ingredient variant started from an explored map (explore_sim first: scripted, free).
 #   python -m chefbot.scripts.bench run chefbot/bench/specs/smoke.yaml --dry-run      # free
 #   python -m chefbot.scripts.bench run chefbot/bench/specs/smoke.yaml                # paid
@@ -7,8 +7,8 @@ name: smoke
 recipes: [fried_sausage, tomato_egg_fridge]
 scenes:
   - {layout: 2, style: 2}
-  - {layout: 7, style: 7}
-  - {layout: 7, style: 7, hidden: fridge}
+  - {layout: 5, style: 5}
+  - {layout: 5, style: 5, hidden: fridge}
 seeds: [0]
 conditions:
   given_map: {}

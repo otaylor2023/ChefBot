@@ -1,8 +1,9 @@
 # The final report's RoboCasa benchmark, main table (about $33 expected, hard cap $40): 8 recipes x 3 kitchens x 2
 # seeds, the agent planning from each recipe's request with the env's map. Kitchens: layout 2 (where every past run
-# and all development happened), layout 7 (RoboCasa's test split, never cooked in) and layout 25 (its training split,
+# and all development happened), layout 5 (RoboCasa's test split, never cooked in) and layout 25 (its training split,
 # never cooked in). The free scan (specs/scan.yaml) found 2, 5, 6, 7, 10, 25 and 39 valid for the two most demanding
-# jobs; run the dry run first and pass its dryrun.json with --only-valid.
+# jobs, but layout 7's fridge does not open for the robot (align blocked), so the test-split kitchen is 5. Run the dry
+# run first and pass its dryrun.json with --only-valid.
 #   python -m chefbot.scripts.bench run chefbot/bench/specs/v1.yaml --dry-run
 #   python -m chefbot.scripts.bench run chefbot/bench/specs/v1.yaml --only-valid runs/bench/<dry run batch>/dryrun.json
 name: v1
@@ -10,7 +11,7 @@ recipes: [fried_sausage, fried_sausage_poured, stir_fry, stir_fry_served, mixed_
           web_uova_in_purgatorio]
 scenes:
   - {layout: 2, style: 2}
-  - {layout: 7, style: 7}
+  - {layout: 5, style: 5}
   - {layout: 25, style: 25}
 seeds: [0, 1]
 conditions:

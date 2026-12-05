@@ -1,5 +1,5 @@
 # The final report's condition table (about $13 expected, hard cap $16): the agent in a kitchen it never cooked in
-# (layout 7) with the first ingredient hidden in the fridge, started from the env's true map (it says where the
+# (layout 5) with the first ingredient hidden in the fridge, started from the env's true map (it says where the
 # ingredient is), from a map an exploration sweep built (explore_sim: scripted, free), and from the fixtures alone
 # (it has to search). 4 recipes x 3 conditions x 2 seeds. A lessons condition plugs in once run_agent takes
 # --lessons (the lessons-memory thread): add `lessons: {map: explore, flags: [--lessons, <file>]}`.
@@ -7,7 +7,7 @@
 name: v1_conditions
 recipes: [fried_sausage, shakshuka, tomato_egg_fridge, stir_fry]
 scenes:
-  - {layout: 7, style: 7, hidden: fridge}
+  - {layout: 5, style: 5, hidden: fridge}
 seeds: [0, 1]
 conditions:
   given_map: {}

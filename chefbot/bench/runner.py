@@ -85,7 +85,7 @@ def start_map(item: RunItem, task_path: Path, variant: str, layout: int, style: 
         proc = subprocess.run([sys.executable, "-m", "chefbot.scripts.explore_sim", "--task", str(task_path), "--seed", str(seed),
                                "--out", str(out)], cwd=REPO, capture_output=True, text=True)  # fmt: skip
         (out / "explore.log").write_text(proc.stdout[-20000:] + "\n" + proc.stderr[-5000:])
-        if proc.returncode != 0 or not (out / "kitchen.yaml").exists():
+        if not (out / "kitchen.yaml").exists():  # (it can exit non-zero on the way out, after writing the map)
             raise RuntimeError(f"explore_sim failed: {(proc.stderr or proc.stdout).strip().splitlines()[-1:]}")
         compare = json.loads((out / "compare.json").read_text()) if (out / "compare.json").exists() else {}
         memory = out / "memory.yaml"

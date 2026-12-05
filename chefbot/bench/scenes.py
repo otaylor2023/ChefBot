@@ -48,6 +48,34 @@ def stance_for(robot, target) -> tuple[object | None, str]:
     return goal, ""
 
 
+def fridge_opens(stack, map_dir: Path) -> tuple[bool, str]:
+    """The robot's own tools, scripted (as explore_sim's sweep): go to the fridge, find its handle, align, open, close.
+    (opened, the step that failed)."""
+    from chefbot.agent.config import AgentConfig
+    from chefbot.agent.tools.registry import ToolRegistry
+    from chefbot.agent.world.map import WorldMap
+    from chefbot.environments.robocasa.build_map import SEMANTIC_MAP_FILE
+
+    from chefbot.environments.robocasa.detector import named_fixtures
+
+    world_map = WorldMap.load(Path(map_dir) / SEMANTIC_MAP_FILE)
+    tools = ToolRegistry(stack.robot, stack.detector, world_map, AgentConfig.load())
+    fridge = next((f.name for f in named_fixtures(stack.env) if f.label == "fridge"), "fridge")
+    r = tools.dispatch("go_to", {"place": fridge})
+    if not r.success:
+        return False, f"go_to fridge: {r.error}"
+    found = tools.dispatch("detect", {"classes": ["fridge handle"]}).data.get("detections", [])
+    handle = next((d["id"] for d in found if d["label"] == "fridge handle"), None)
+    if handle is None:
+        return False, "no fridge handle seen from the fridge"
+    for tool in ("align", "open"):
+        r = tools.dispatch(tool, {"id": handle})
+        if not r.success:
+            return False, f"{tool} {handle}: {r.error}"
+    tools.dispatch("close", {"id": fridge})
+    return True, ""
+
+
 def check_scene(task_path: Path, seed: int = 0, rebuild_map: bool = False) -> dict:
     """Build the variant's scene and check it. {valid, problems, objects: [{object, fixture, xyz, reachable, stance}],
     burners_reachable, fixtures (name -> center, to compare seeds), map_dir, seconds}."""
@@ -104,6 +132,12 @@ def check_scene(task_path: Path, seed: int = 0, rebuild_map: bool = False) -> di
             out["burners_reachable"] = sum(stance_for(robot, burner_position(env, b))[0] is not None for b in bs)
             if bs and not out["burners_reachable"]:
                 out["problems"].append("no burner reachable")
+            if any(o["inside"] and o["label"] == "fridge" for o in out["objects"]):
+                out["fridge_opens"], why = fridge_opens(stack, map_dir)
+                if not out["fridge_opens"]:
+                    out["problems"].append(f"the fridge does not open for the robot: {why}")
+            if any(o["inside"] and o["label"] == "cabinet" for o in out["objects"]):
+                out["notes"] = ["a cabinet's door is not opened by the dry run: whether the robot can is unchecked"]
         finally:
             robot.stop()
         out["valid"] = not out["problems"]
