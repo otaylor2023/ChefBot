@@ -64,6 +64,11 @@ class SymbolicRobot(RobotAPI):
         self._motion: _Motion | None = None
         self._result = MotionResult(MotionStatus.IDLE, pose, "")
         self.picked_from: np.ndarray | None = None
+        # Affordances that always fail, for a known reason (task file `symbolic: affordances:`): the symbolic stand-in
+        # for RoboCasa's physical failures (an egg the arm cannot set into a pan, a spoon no counter keeps). Each:
+        # {skill: pick_up|place, object: kind, where: kind (pick_up: what it is on / in; place: the target), error,
+        # message}. Unlike `failures:` rates, retrying never helps: only doing it another way does.
+        self.affordances: list[dict] = []
 
     # -- RobotAPI: motions ------------------------------------------------------
 
@@ -94,6 +99,10 @@ class SymbolicRobot(RobotAPI):
                 return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is out of reach; align to it first")
             if world.enclosed(name):
                 return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is behind a closed door")
+            where = world.things[name].where
+            stuck = self._affordance("pick_up", world.things[name].kind, world.kind_of(where[1]) if where else "")
+            if stuck is not None:
+                return stuck
             if self._roll(self.rates.grasp):
                 return self._r(MotionStatus.GRASP_FAILED, "the gripper closed on nothing")
             self.picked_from = world.position(name)
@@ -116,6 +125,9 @@ class SymbolicRobot(RobotAPI):
             if why is not None:
                 return self._r(MotionStatus.NO_PLACEMENT, why)
             held = world.held
+            stuck = self._affordance("place", world.things[held].kind, world.kind_of(place))
+            if stuck is not None:
+                return stuck
             if world.things[held].kind == "egg" and world.kind_of(place) == CRACKER and self._roll(self.rates.crack_early):
                 world.remove(held)
                 world.events.append("an egg cracked too early, going into the egg cracker, and spilled")
@@ -365,6 +377,14 @@ class SymbolicRobot(RobotAPI):
 
     def _r(self, status: str, message: str, **data) -> MotionResult:
         return MotionResult(status, self._pose, message, dict(data))
+
+    def _affordance(self, skill: str, obj: str, where: str) -> MotionResult | None:
+        for a in self.affordances:
+            if a.get("skill") == skill and a.get("object") == obj and a.get("where", where) == where:
+                error = a.get("error", MotionStatus.FAILED)
+                return self._r(error if error in MotionStatus.ALL else MotionStatus.FAILED,
+                               a.get("message") or f"the {obj} cannot be done this way")  # fmt: skip
+        return None
 
     def _roll(self, p: float) -> bool:
         return p > 0 and float(self._rng.random()) < p

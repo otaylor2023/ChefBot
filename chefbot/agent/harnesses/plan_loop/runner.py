@@ -93,6 +93,7 @@ class AgentSession:
         skill_tools: list = (),
         reload: Callable[[], None] | None = None,
         narrate: bool = False,
+        lessons=None,
     ) -> "AgentSession":
         config = config or LoopConfig.load()
         log = RunLog(run_dir, clock, observer, config.log_full_requests)
@@ -126,6 +127,9 @@ class AgentSession:
 
         plan_tools = PlanTools(store, check, bus, operator, reload, open_doors)
         registry.add_loop_tools(plan_tools, time_tools)
+        if lessons is not None:  # lessons across runs (agent/memory/lessons.py): recall_lessons, note_lesson
+            registry.add_memory_tools(lessons.tools)
+            lessons.attach(registry.tools)
         for schema, handler in skill_tools:  # chefbot-v1 skills: (schema, handler running an episode)
             registry.add_tool(schema, handler)
         registry.tools.now = clock.now  # the kitchen belief's "N ago" is in run time
@@ -135,6 +139,7 @@ class AgentSession:
         ))  # fmt: skip
         task_state = TaskState(store, bus, perception, registry.tools, robot, world_map, clock, time_tools,
                                offered={s["function"]["name"] for s in registry.schemas})  # fmt: skip
+        task_state.lessons = lessons
         prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir, narrate)
         context = ContextBuilder(prompt, config.window_n)
         session = cls(registry, store, bus, time_tools, plan_tools, perception, task_state, context, robot, clock, log, config)

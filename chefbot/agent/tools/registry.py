@@ -83,6 +83,8 @@ HANDHELD_SCHEMAS: list[dict] = [SKILLS[name].schema for name in ("lower_into", "
 LOOP_TOOLS = ("wait", "complete", "set_status", "add_step", "skip_step", "request_replan", "finish",
               "set_timer", "cancel_timer", "watch")  # fmt: skip
 LOOP_SCHEMAS: list[dict] = [toolbox.schema(name) for name in LOOP_TOOLS]
+# Lessons across runs, added with ToolRegistry.add_memory_tools when the run has a lessons file.
+MEMORY_TOOLS = ("recall_lessons", "note_lesson")
 
 
 @dataclass(frozen=True)
@@ -188,6 +190,13 @@ class ToolRegistry:
             name = schema["function"]["name"]
             if self.allowed(name):
                 self._add(schema, self._handler(name))
+
+    def add_memory_tools(self, lesson_tools) -> None:
+        """Lessons across runs (chefbot/tools/memory: recall_lessons, note_lesson), for a run with a lessons file."""
+        self._owners["memory"] = lesson_tools
+        for name in MEMORY_TOOLS:
+            if self.allowed(name):
+                self._add(toolbox.schema(name), self._handler(name))
 
     def _add(self, schema: dict, handler) -> None:
         name = schema["function"]["name"]

@@ -43,6 +43,8 @@ tools:                      # the tools it gets from chefbot/tools (the ones tha
   - set_timer               # time
   - cancel_timer
   - watch
+  - recall_lessons          # memory (offered only with a lessons file: run_agent --lessons)
+  - note_lesson
 
 # -- The tools' settings (AgentConfig) -----------------------------------------
 settings:

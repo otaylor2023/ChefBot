@@ -86,11 +86,15 @@ class TaskState:
         # made it work. Kept for the whole run, so it outlives the window.
         self._learned: dict[tuple[str, str], dict] = {}
         self._calls: list[str] = []
+        # Lessons across runs (agent/memory/lessons.py LiveLessons, run_agent --lessons): None without a lessons file.
+        self.lessons = None
 
     def record(self, tool: str, args: dict, result: ToolResult) -> None:
         """After every tool call: count calls that got nowhere, so loops show up in the task state; and learn from
         acting on things (what failed on what, and what made it work)."""
         self._learn(tool, args, result)
+        if self.lessons is not None:
+            self.lessons.observe(tool, args, result)
         if result.success and tool in _PROGRESS:
             self._visits.clear()
         elif result.success and tool == "go_to":
@@ -166,11 +170,22 @@ class TaskState:
         learned = self._learned_lines()
         if learned:
             lines += ["", "LEARNED BY DOING (whole run: what failed on what, and what made it work)", *learned]
+        lessons = self.lessons.section(self.plan_words()) if self.lessons is not None else []
+        if lessons:  # past runs' lessons about this plan's things
+            lines += ["", *lessons]
         if self._map.list():  # the KITCHEN map: nothing to show without one (its holding is in NOW)
             lines += ["", *self._kitchen_lines()]
         lines += ["", "EVENTS SINCE LAST TURN"]
         lines += [f"  [{e.kind}] {e.message}" for e in events] or ["  none"]
         return "\n".join(lines)
+
+    def plan_words(self) -> str:
+        """The plan's text (goal, steps, what is held): what the LESSONS shown are about."""
+        plan = self._store.live
+        parts = [plan.goal, self._held_id() or ""]
+        for step in plan.steps:
+            parts += [step.goal, step.done_when or "", step.hint or ""]
+        return " ".join(parts)
 
     def _step_lines(self, step, show_done_when: bool) -> list[str]:
         head = f"  {step.id:<4}{step.status:<10}{step.goal}"

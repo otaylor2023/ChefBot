@@ -96,6 +96,57 @@ inside it 16 times: the window wasn't what failed.
 
 About $170 in total for every evaluation above (about 340 runs), plus $1.78 for the RoboCasa videos.
 
+## Lessons across runs (proposed, not yet run with the LLM)
+
+The memory sequences above do not show memory is needed: B succeeds 9/9 with or without it, only turns drop. The
+lessons set is built so that what a past run learned changes success, not just turns: a failure with a known physical
+cause that retrying never fixes, met again in a different scene. Episodes 1..K are run in order with one lessons file;
+the curve is success and wasted calls (failed calls) per episode, per condition.
+
+| Condition | run_agent flags |
+|---|---|
+| none | (none) |
+| map memory | `--memory M.yaml` |
+| lessons | `--lessons L.json` |
+| map + lessons | `--memory M.yaml --lessons L.json` |
+| map + lessons from past logs | as above, L.json first built from `runs/` (`scripts/lessons build --env robocasa`) |
+
+**Symbolic set** (`lessons_egg_1..3`): the arm never sets an egg into a pan (`symbolic: affordances:`, the stand-in
+for RoboCasa's most repeated failure, "place egg in pan: failed 30/33, timeout" in the past runs); the way that works
+is the egg into the bowl, the bowl poured into the pan. Episodes differ in where things start and what is cooked.
+Free check (`python -m chefbot.scripts.lessons_curve`, a scripted policy in the LLM's place; it knows the bowl route
+only from LESSONS):
+
+| retries before another way | memory | ep1 ok / calls / failed | ep2 | ep3 |
+|---|---|---|---|---|
+| 1 | none | Y / 24 / 2 | Y / 37 / 2 | Y / 46 / 4 |
+| 1 | lessons | Y / 24 / 2 | Y / 32 / 0 | Y / 36 / 0 |
+| 4 | none | N / 12 / 5 | N / 16 / 5 | N / 12 / 5 |
+| 4 | lessons | N / 12 / 5 | **Y / 32 / 0** | **Y / 36 / 0** |
+
+With 4 retries the 5th identical error ends the run (`max_consecutive_errors`); the lesson from episode 1's failed run
+("failed 5/5, never worked") is enough to go the other way in 2 and 3. This shows the mechanism end to end, not what
+the LLM does with the lesson: that is the paid run below.
+
+Paid, symbolic (Sonnet 5.5 executor, about $0.04 a turn; 15 to 40 turns an episode): 3 episodes x 4 conditions x 3
+seeds = 36 runs, about $40 (cap $2 a run: at most $72). Each episode is a different scene, so map memory carries a
+stale map (objects where the last scene had them): that is why lessons alone is a condition too.
+
+    for s in 0 1 2; do for c in none map lessons maplessons; do
+      F=""; case $c in map|maplessons) F="--memory runs/lessons_bench/s${s}_$c.yaml";; esac
+      case $c in lessons|maplessons) F="$F --lessons runs/lessons_bench/s${s}_$c.json";; esac
+      for k in 1 2 3; do python -m chefbot.scripts.run_agent --task chefbot/jobs/lessons_egg_$k.yaml --env symbolic \
+        --noise off --seed $s --operator abort --quiet --max-cost 2 --out runs/lessons_bench/$c $F; done; done; done
+
+Paid, RoboCasa (the real physical failures: the egg into the pan times out, some burners are out of reach; layout 2,
+then the same jobs in two more layouts, e.g. 7 and 25 with `robocasa: layout:` changed): web_uova_in_purgatorio and
+tomato_egg_fridge, 3 episodes x the 5 conditions x 1 seed = 15 runs at $3 to
+$5 each (100 turns), about $60, about 30 min each. Same loop with `--env robocasa --plan-from prompt --max-cost 5`.
+
+Metrics: ground-truth success per episode; failed calls; the same failing call repeated; turns; cost. Expected: no
+difference at episode 1; from episode 2 on fewer failed calls with lessons and, under a turn or error budget, more
+successes. Map memory alone should not help here (each episode is a different scene).
+
 ## Where the runs are
 
 Every evaluation above is in `runs/evals/<step>__eval_<time>_<label>/` (gitignored): `results.json` and one folder per
