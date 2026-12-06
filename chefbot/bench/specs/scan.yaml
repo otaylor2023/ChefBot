@@ -1,0 +1,11 @@
+# A free scan for picking the benchmark's kitchens: the two most demanding jobs (two pans and five objects on one
+# counter; an ingredient on a fridge shelf) in every RoboCasa test layout (1-10) and a few training ones.
+# Only for --dry-run: python -m chefbot.scripts.bench run chefbot/bench/specs/scan.yaml --dry-run
+name: scan
+recipes: [mixed_grill, tomato_egg_fridge]
+scenes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 25, 39, 50]
+seeds: [0]
+conditions: {given_map: {}}
+per_run_cost: 1.5
+max_total_cost: 0
+history: [../../ChefBot/runs]   # the main checkout's runs, from a worktree (left out where not there)
