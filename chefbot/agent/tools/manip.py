@@ -6,6 +6,8 @@ robot layer decides how. Nothing here knows a grasp pose or a joint angle.
 
 from __future__ import annotations
 
+import math
+
 from chefbot.agent.tools.nav import NavTools
 from chefbot.agent.world.detections import DetectionEntry
 from chefbot.agent.world.kitchen import YOU
@@ -158,6 +160,13 @@ class KitchenTools:
                 nav.record_place(held["id"], entry)
             elif lid_entry is not None:
                 nav.record_place(lid_entry.map_name or lid_entry.id, entry)
+            else:  # the robot took the nearest free lid within 1 m of the pot (as the robot does): that one is on it now
+                pot_xy = entry.target_world
+                lids = [e for e in nav._map.list() if e.kind == "object" and "lid" in e.name
+                        and (nav.kitchen.where.get(e.name) is None or nav.kitchen.where[e.name].value != (entry.map_name or entry.id))]  # fmt: skip
+                near = min(lids, key=lambda e: math.dist(e.location, pot_xy[:2]), default=None)
+                if near is not None and math.dist(near.location, pot_xy[:2]) <= 1.0:
+                    nav.record_place(near.name, entry)
 
         self._robot.set_cover(_detection(entry), True, _detection(lid_entry) if lid_entry is not None else None)
         what = f'cover("{id}", "{lid}")' if lid else f'cover("{id}")'
@@ -167,8 +176,20 @@ class KitchenTools:
         entry = self._nav.visible_entry(id)
         if isinstance(entry, ToolResult):
             return entry
+        nav = self._nav
+        pot = entry.map_name or entry.id
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                return
+            # The lid is set down beside the pot, on a spot the robot does not choose: no longer believed on the pot.
+            # Its map entry stays near the pot's place; the next detect there puts it exactly.
+            for obj, fact in list(nav.kitchen.where.items()):
+                if fact.value == pot and "lid" in obj:
+                    nav.kitchen.forget(obj)
+
         self._robot.set_cover(_detection(entry), False, None)
-        return self._nav.motion_tool_result(wait, f'uncover("{id}")', {"id": id})
+        return nav.motion_tool_result(wait, f'uncover("{id}")', {"id": id}, on_done)
 
 
 class HandheldTools:

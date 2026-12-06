@@ -111,6 +111,7 @@ def test_cover_and_uncover_a_pot(tmp_path):
     result = reg.dispatch("cover", {"id": "pot"})
     assert result.success, result.message
     assert "pot: covered by pot_lid" in w.describe() and "pot_lid: on pot" in w.describe()
+    assert reg.tools.kitchen.where["pot_lid"].value == "pot"  # the agent believes it too
     assert reg.dispatch("cover", {"id": "pot"}).message.endswith("already covered with the pot lid)")
     # Nothing goes into a covered pot.
     w.add({"name": "tomato", "on": "counter_2"})
@@ -118,6 +119,8 @@ def test_cover_and_uncover_a_pot(tmp_path):
     result = reg.dispatch("uncover", {"id": "pot"})
     assert result.success, result.message
     assert "pot: uncovered" in w.describe() and "pot_lid: on stove" in w.describe()
+    lid = reg.tools.kitchen.where.get("pot_lid")
+    assert lid is None or lid.value != "pot"  # and no longer believes it on the pot (set down beside it)
 
 
 @chefbot_only
