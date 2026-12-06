@@ -34,6 +34,46 @@ from chefbot.scripts.view_run import load, load_planner, report_html, summary
 REPO = Path(__file__).resolve().parents[2]
 
 
+def _plain(v):
+    if hasattr(v, "__dataclass_fields__") or hasattr(v, "__dict__") and not isinstance(v, type):
+        return {k: _plain(x) for k, x in vars(v).items() if not k.startswith("_")}
+    if isinstance(v, dict):
+        return {str(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [_plain(x) for x in v]
+    if isinstance(v, float):
+        return round(v, 3)
+    return v if v is None or isinstance(v, (str, int, bool)) else str(v)
+
+
+def belief_snapshot(session, world_map) -> dict:
+    """The agent's belief after a turn, for belief.jsonl: its map (every entry with all its fields, so a confidence or
+    last_seen added to MapEntry comes along), where it thinks objects are and why (KitchenBelief), what it thinks it
+    holds and which map objects it has given up on. Only the agent's own records, never the env's truth."""
+    nav = getattr(getattr(session, "registry", None), "tools", None)
+    kitchen = getattr(nav, "kitchen", None)
+    fixtures, objects = {}, {}
+    for e in world_map.list():
+        spec = {k: _plain(v) for k, v in vars(e).items() if k not in ("name", "kind") and v is not None}
+        if "inside" in spec:
+            spec["in"] = spec.pop("inside")
+        (fixtures if e.kind == "fixture" else objects)[e.name] = spec
+    try:
+        missing = sorted(nav.missing()) if nav is not None and hasattr(nav, "missing") else []
+    except Exception:
+        missing = []
+    pose = None
+    try:
+        p = session.robot.get_base_pose()
+        pose = {"x": round(float(p.x), 3), "y": round(float(p.y), 3), "yaw": round(float(p.yaw), 3)}
+    except Exception:
+        pass
+    return {"turn": getattr(session, "turn", 0), "t": _plain(session.clock.now()) if getattr(session, "clock", None) else None,
+            "map": {"fixtures": fixtures, "objects": objects},
+            "where": _plain(getattr(kitchen, "where", {}) or {}), "states": _plain(getattr(kitchen, "states", {}) or {}),
+            "held": _plain(getattr(nav, "held", None)), "missing": missing, "pose": pose}
+
+
 def _short(text: str, width: int = 110) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= width else text[: width - 1] + "…"
@@ -50,7 +90,7 @@ def run(
     quiet: bool = False,
     noise: str = "task",
     env: str = "symbolic",
-    video: bool = False,
+    video: bool | None = None,
     video_speed: int = 2,
     agent: str = agents.DEFAULT,
     interface: str | None = None,
@@ -69,7 +109,9 @@ def run(
     `prompt`, else the task file's `prompt:`; request_replan then calls the planner again). user(question) -> answer:
     who answers the planner's questions (None: nobody). lessons: the lessons file (agent/memory/lessons.py), loaded
     at the start if it exists and this run merged into it at the end. narrate: the planner and the executor say what they are doing
-    and why before each call (prompts narrate.md, planner_narrate.md; scripts/chat.py)."""
+    and why before each call (prompts narrate.md, planner_narrate.md; scripts/chat.py). video: record the run
+    (video.mp4 + video_marks.json, one mark per turn); None: on in RoboCasa, off elsewhere. Every run also logs the
+    agent's belief about the kitchen after each turn (belief.jsonl) for run_viewer.py's map."""
     from chefbot.agents.session import Session
     from chefbot.scripts.envs import ENVS
 
@@ -174,6 +216,8 @@ def run(
     logged = len(world.applied)
 
     recorder = None
+    if video is None:
+        video = env == "robocasa" and world.stack is not None
     if video:
         if world.stack is None:
             raise SystemExit("--video needs --env robocasa")
@@ -182,6 +226,19 @@ def run(
         recorder = Recorder(world.stack, session.registry, world.world_map, run_dir / "video.mp4", video_speed)
         recorder.caption = (f"{world.name}: {plan.goal}", "")
         recorder.hold(2.0)
+
+    belief_log = run_dir / "belief.jsonl"
+
+    def log_belief(s) -> None:
+        """The agent's own picture of the kitchen after this turn (never the truth): run_viewer.py draws it."""
+        try:
+            with belief_log.open("a") as f:
+                f.write(json.dumps(belief_snapshot(s, world.world_map), default=str) + "\n")
+        except Exception as exc:  # a log, never a reason to stop the run
+            if not quiet:
+                print(f"         (belief log: {type(exc).__name__}: {exc})", flush=True)
+
+    log_belief(session)
 
     def before_turn(s) -> None:
         nonlocal logged
@@ -203,6 +260,7 @@ def run(
 
     def after_action(s, tool: str, args: dict, result, reasoning) -> None:
         world.on_tool(tool)
+        log_belief(s)
         mark = "ok " if result.success else f"ERR {result.error}"
         if recorder is not None:
             took = result.data.get("took", "") if isinstance(result.data, dict) else ""
@@ -260,6 +318,14 @@ def run(
     from chefbot.scripts.run_view import build as build_view  # turn by turn: trajectory, kitchen state, plan, video
 
     build_view(run_dir)
+    try:  # trace, belief-vs-truth map and video in sync (run_viewer.py): runs/<run>/viewer/index.html
+        from chefbot.scripts.run_viewer import build_run
+
+        build_run(run_dir, run_dir / "viewer", video_href="../video.mp4" if (run_dir / "video.mp4").exists() else None,
+                  index_href=None)
+    except Exception as exc:
+        if not quiet:
+            print(f"viewer page failed: {type(exc).__name__}: {exc}")
     text = (f"request: {planner_log['request']}\n" if planner_log else "") + summary(start, end, timeline)
     if not quiet:
         print("\n" + text)
@@ -398,7 +464,9 @@ def main() -> int:
                         help="the executor's KITCHEN block: what the current steps need (relevant) or every object (full)")
     parser.add_argument("--window", type=int, help="calls kept verbatim in the executor's context (the agent's loop.window_n)")
     parser.add_argument("--interface", choices=INTERFACES, help="the robot API of the session (default: the agent's first)")
-    parser.add_argument("--video", action="store_true", help="record the run (robocasa): runs/<run>/video.mp4")
+    parser.add_argument("--video", action=argparse.BooleanOptionalAction, default=None,
+                        help="record the run: runs/<run>/video.mp4 (default: on in robocasa; --no-video to skip it)")
+    parser.add_argument("--video-speed", type=int, default=2, help="record every Nth control tick (2: half the frames)")
     parser.add_argument("--seed", type=int, default=0)
     library.add_argument(parser)
     parser.add_argument("--out", type=Path, default=REPO / "runs")
@@ -417,7 +485,7 @@ def main() -> int:
                                                  max_llm_cost_usd=args.max_llm_cost_usd)  # fmt: skip
     operator = terminal_operator if args.operator == "terminal" else (lambda reason, a=args.operator: a)
     result = run(args.task, args.seed, args.out, config, operator=operator, quiet=args.quiet, noise=args.noise,
-                 env=args.env, video=args.video, agent=args.agent, interface=args.interface,
+                 env=args.env, video=args.video, video_speed=args.video_speed, agent=args.agent, interface=args.interface,
                  env_options={"dry_run": args.dry_run, "confirm": args.confirm, "url": args.url, "speed": args.speed,
                               "arm_speed": args.arm_speed, "base_speed": args.base_speed, "objects": args.objects},
                  plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, lessons=args.lessons, reflect=not args.no_reflect, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
