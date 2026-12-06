@@ -362,9 +362,10 @@ class NavTools:
         state = self.kitchen.states.get(fixture)
         return state is None or state.value != "open"
 
-    def save_map(self, path) -> None:
-        """The map for the next run (run_agent --memory), each object with how sure you are of it now."""
-        self._map.save(path, now=self.now(), closed=self.closed)
+    def save_map(self, path, kitchen: str | None = None) -> None:
+        """The map for the next run (run_agent --memory), each object with how sure you are of it now; kitchen: which
+        kitchen it is of (a run in another one does not load it)."""
+        self._map.save(path, now=self.now(), closed=self.closed, kitchen=kitchen)
 
     def confidence(self, obj: str) -> float:
         entry = self._map.get(obj)

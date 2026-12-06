@@ -43,7 +43,7 @@ def test_old_map_files_load_and_a_saved_map_carries_the_belief_into_the_next_run
     saved = (tmp_path / "kitchen.yaml").read_text()
     assert "source: you" in saved and "conf: 1.0" in saved and "cup" not in saved  # lost for good: not kept
     again = WorldMap.load(tmp_path / "kitchen.yaml").get("mug")
-    assert again.source == "map" and math.isclose(again.conf, belief.PRIOR) and again.note == "you put it there last run"
+    assert again.source == "map" and math.isclose(again.conf, belief.PRIOR, rel_tol=1e-3) and again.note == "you put it there last run"  # fades for the wall-clock moments since saved
     assert WorldMap.load(tmp_path / "kitchen.yaml").to_dict()["objects"]["mug"] == {"location": [1.0, 0.0], "in": "counter_1"}
 
 

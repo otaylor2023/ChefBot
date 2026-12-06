@@ -103,6 +103,7 @@ def run(
     planner_llm=None,
     user=None,
     memory: Path | None = None,
+    memory_age_h: float | None = None,
     narrate: bool = False,
     lessons: Path | None = None,
     reflect: bool = True,
@@ -124,9 +125,18 @@ def run(
     config = config or agent_def.loop_config()
     real = {"skills": [s for s in run_session.skills if s.interface != "robot-api-v1"], **(env_options or {})} if env == "real" else {}
     world = ENVS[env](task_path, seed, noise, **real)
-    remembered = memory is not None and Path(memory).exists()
+    from chefbot.agent.memory.lessons import kitchen_key
+    from chefbot.agent.world.map import MemoryMismatch
+
+    env_section = world.task.get(env) if isinstance(world.task.get(env), dict) else {}
+    kitchen = kitchen_key(env, world.info.get("layout"), env_section.get("kitchen"))
+    remembered, memory_note = memory is not None and Path(memory).exists(), None
     if remembered:  # the kitchen as the last run left it, not the env's map (MessyMem's persistent memory)
-        world.world_map = WorldMap.load(memory)
+        try:  # its beliefs faded for the time since it was saved (memory_age_h: as if that many hours had passed)
+            world.world_map = WorldMap.load(memory, kitchen, None if memory_age_h is None else memory_age_h * 3600)
+        except MemoryMismatch as exc:  # another kitchen's memory: start from this kitchen's map, keep the file
+            remembered, memory_note = False, str(exc)
+            print(f"[run_agent] not loading {memory}: {exc}", file=sys.stderr, flush=True)
     # A long task can raise its own run limits: `limits: {max_turns: 250}` in the task file.
     limits = {k: v for k, v in (world.task.get("limits") or {}).items() if hasattr(config, k)}
     if limits:
@@ -158,10 +168,9 @@ def run(
         vocab = Vocabulary.build(world.world_map, Timing.load(section.get("timing") or world.task.get("timing")))
     live_lessons = None
     if lessons is not None:  # lessons across runs: per (skill, object kind, place kind), notes, how runs went
-        from chefbot.agent.memory.lessons import LiveLessons, kitchen_key
+        from chefbot.agent.memory.lessons import LiveLessons
 
-        section = world.task.get(env) if isinstance(world.task.get(env), dict) else {}
-        live_lessons = LiveLessons.open(lessons, world.name, kitchen_key(env, world.info.get("layout"), section.get("kitchen")))
+        live_lessons = LiveLessons.open(lessons, world.name, kitchen)
     tools = world.task.get("tools") or {}  # a task can withhold tools: {exclude: [...], only: [...]}
     holder: dict = {}
     planning = None
@@ -207,7 +216,8 @@ def run(
         session.bus.add_safety(DeadlineWatch(lambda: session.store.live, world.observer.observe))
     session.log.start(
         task=world.name, task_file=str(task_path), seed=seed, library=library.selected(), agent={"name": agent_def.name, "harness": agent_def.harness_name},
-        session=run_session.describe(), memory={"path": str(memory) if memory else None, "loaded": remembered},
+        session=run_session.describe(), memory={"path": str(memory) if memory else None, "loaded": remembered, "kitchen": kitchen,
+                                                           "age_h": memory_age_h, "not_loaded": memory_note},
         lessons={"path": str(lessons), "kitchen": live_lessons.run.kitchen, "keys": len(live_lessons.store.stats),
                  "runs": len(live_lessons.store.runs)} if live_lessons is not None else None,
         reference_plan=plan.to_dict(), models={"agent": config.model, "judge": config.judge_model},
@@ -294,7 +304,8 @@ def run(
             recorder.close()
         world.close()
         if memory is not None:  # what this run learned about the kitchen, for the next one, with how sure of each
-            session.registry.tools.save_map(memory)
+            if memory_note is None:  # never overwrite another kitchen's memory
+                session.registry.tools.save_map(memory, kitchen)
         reflection = None
         if live_lessons is not None:  # what this run taught, for the next ones (its own outcome, never ground truth)
             if reflect:  # the reflection turn: the agent writes its own lessons with note_lesson (memory/reflect.py)
@@ -486,6 +497,8 @@ def main() -> int:
     parser.add_argument("--prompt", help="the user's request (with --plan-from prompt)")
     parser.add_argument("--narrate", action="store_true", help="the planner and the executor say what they do and why before each call")
     parser.add_argument("--memory", type=Path, help="the kitchen memory: loaded at the start if it exists, saved at the end")
+    parser.add_argument("--memory-age", type=float, dest="memory_age_h",
+                        help="with --memory: hours since it was saved, for its beliefs to fade (default: the real time since)")
     parser.add_argument("--lessons", type=Path,
                         help="the lessons file (JSON): what past runs taught, per skill and kind of object and place;"
                              " loaded at the start if it exists, this run merged in at the end (one file per env)")
@@ -520,7 +533,7 @@ def main() -> int:
                  env=args.env, video=args.video, video_speed=args.video_speed, agent=args.agent, interface=args.interface,
                  env_options={"dry_run": args.dry_run, "confirm": args.confirm, "url": args.url, "speed": args.speed,
                               "arm_speed": args.arm_speed, "base_speed": args.base_speed, "objects": args.objects},
-                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, lessons=args.lessons, reflect=not args.no_reflect, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
+                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, memory_age_h=args.memory_age_h, lessons=args.lessons, reflect=not args.no_reflect, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
     if args.quiet:
         print(json.dumps({k: v for k, v in result.items() if k != "summary_text"}, default=str))
     if result["success"] is None:  # not judged (the real robot): the agent's own word

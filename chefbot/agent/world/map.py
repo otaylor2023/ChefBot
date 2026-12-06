@@ -20,6 +20,30 @@ from chefbot.interface.types import Pose2D
 _SUFFIX = re.compile(r"_\d+$")
 
 
+class MemoryMismatch(ValueError):
+    """A saved kitchen memory from another kitchen than this run's."""
+
+
+def _seconds_since(iso: str | None) -> float:
+    import datetime as dt
+
+    try:
+        then = dt.datetime.fromisoformat(str(iso))
+    except (TypeError, ValueError):
+        return 0.0
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=dt.timezone.utc)
+    return max(0.0, (dt.datetime.now(dt.timezone.utc) - then).total_seconds())
+
+
+def _ago(seconds: float) -> str:
+    if seconds < 5400:
+        return f"{seconds / 60:.0f} min ago"
+    if seconds < 2 * 86400:
+        return f"{seconds / 3600:.0f} h ago"
+    return f"{seconds / 86400:.0f} days ago"
+
+
 def label_of(name: str) -> str:
     """A map entry's label is its name minus any `_n` suffix, with underscores read
     as spaces: counter_2 -> counter, egg_cracker -> egg cracker."""
@@ -78,12 +102,25 @@ class WorldMap:
             raise ValueError("duplicate names in map")
 
     @classmethod
-    def from_dict(cls, raw: dict) -> "WorldMap":
+    def from_dict(cls, raw: dict, kitchen: str | None = None, age_s: float | None = None) -> "WorldMap":
         """A map file. Objects saved by a past run (to_dict(now=...)) carry `source`, `conf`, `misses`: they load
         as a prior map (source "map") at that confidence times belief.PRIOR, the past source kept as a note.
-        Maps without those keys (env maps, older memories) load as a plain prior map."""
-        from chefbot.agent.world.belief import PRIOR, SOURCES
+        Maps without those keys (env maps, older memories) load as a plain prior map.
 
+        Between sessions (the file's `saved:` header): each saved confidence also fades for the time since it was
+        saved, with the same half-lives as during a run (an object in a closed container fades slower), down to
+        belief.FLOOR: people use the kitchen between runs. age_s: that time in seconds (None: the wall clock since
+        `saved.at`). kitchen: this run's kitchen (lessons.kitchen_key); a memory saved in another kitchen raises
+        MemoryMismatch (its positions mean nothing here)."""
+        from chefbot.agent.world.belief import FLOOR, HALF_LIFE_CLOSED_S, HALF_LIFE_S, PRIOR, SOURCES
+
+        saved = raw.get("saved") if isinstance(raw.get("saved"), dict) else None
+        if saved and kitchen and saved.get("kitchen") and saved["kitchen"] != kitchen:
+            raise MemoryMismatch(f"the memory is of kitchen {saved['kitchen']}, this run is in {kitchen}")
+        if saved and age_s is None:
+            age_s = _seconds_since(saved.get("at"))
+        age_s = max(0.0, float(age_s or 0.0)) if saved else 0.0
+        ago = _ago(age_s) if saved and age_s >= 90 else None  # a session right after the last: nothing to say
         entries = []
         for kind, section in (("fixture", "fixtures"), ("object", "objects")):
             for name, spec in (raw.get(section) or {}).items():
@@ -95,7 +132,12 @@ class WorldMap:
                     note = spec.get("note") or (f"{SOURCES[was]} last run" if was in SOURCES and was != "map" else None)
                     if missed:
                         note = f"{note + '; ' if note else ''}not found there {missed}x last run"
-                    belief = {"conf": None if conf is None else float(conf) * PRIOR, "note": note}
+                    if conf is not None:
+                        half = HALF_LIFE_CLOSED_S if spec.get("enclosed") else HALF_LIFE_S
+                        conf = float(conf) * PRIOR * max(FLOOR, 0.5 ** (age_s / half))
+                    if ago:
+                        note = f"{note + '; ' if note else ''}saved {ago}"
+                    belief = {"conf": conf, "note": note}
                 entries.append(
                     MapEntry(
                         name=name,
@@ -109,16 +151,22 @@ class WorldMap:
         return cls(entries, raw.get("frame", "world"))
 
     @classmethod
-    def load(cls, path: str | Path) -> "WorldMap":
-        return cls.from_dict(yaml.safe_load(Path(path).read_text()))
+    def load(cls, path: str | Path, kitchen: str | None = None, age_s: float | None = None) -> "WorldMap":
+        return cls.from_dict(yaml.safe_load(Path(path).read_text()), kitchen, age_s)
 
-    def to_dict(self, now: float | None = None, closed=lambda name: False) -> dict:
+    def to_dict(self, now: float | None = None, closed=lambda name: False, kitchen: str | None = None) -> dict:
         """The map file. With `now` (run time), objects carry their belief (source, conf at `now`, misses) for
         the next run, and objects believed below belief.DROP are left out. closed(fixture) -> bool: the fixture
-        is a closed container (decays slower)."""
+        is a closed container (decays slower; saved as `enclosed` so the time between sessions decays it the same
+        way). With `now`, a `saved:` header records when (wall clock) and in which kitchen."""
         from chefbot.agent.world.belief import DROP, confidence
 
         out: dict = {"frame": self.frame, "fixtures": {}, "objects": {}}
+        if now is not None:
+            import datetime as dt
+
+            out = {"saved": {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "kitchen": kitchen,
+                             "run_s": round(now, 1)}, **out}  # fmt: skip
         for e in self._entries.values():
             spec: dict = {"location": [round(v, 3) for v in e.location]}
             if e.facing is not None:
@@ -130,6 +178,8 @@ class WorldMap:
                 if conf < DROP:
                     continue
                 spec.update(source=e.source, conf=round(conf, 3))
+                if e.inside and closed(e.inside):
+                    spec["enclosed"] = True
                 if e.misses:
                     spec["misses"] = e.misses
                 if e.note and e.source == "map":
@@ -137,8 +187,8 @@ class WorldMap:
             out["fixtures" if e.kind == "fixture" else "objects"][e.name] = spec
         return out
 
-    def save(self, path: str | Path, now: float | None = None, closed=lambda name: False) -> None:
-        Path(path).write_text(yaml.safe_dump(self.to_dict(now, closed), sort_keys=False))
+    def save(self, path: str | Path, now: float | None = None, closed=lambda name: False, kitchen: str | None = None) -> None:
+        Path(path).write_text(yaml.safe_dump(self.to_dict(now, closed, kitchen), sort_keys=False))
 
     def get(self, name: str) -> MapEntry | None:
         return self._entries.get(name)
