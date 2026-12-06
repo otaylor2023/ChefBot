@@ -235,3 +235,68 @@ def test_the_scripted_curve_lessons_turn_failures_into_successes(tmp_path):
     assert [r["success"] for r in without] == [False, False, False]
     assert [r["success"] for r in with_lessons] == [False, True, True]
     assert all(r["failed_calls"] == 0 for r in with_lessons[1:])
+
+
+# -- the reflection turn (memory/reflect.py): at the end, the agent writes its own lessons with note_lesson ----------
+
+
+class Reflecting(Calls):
+    """The scripted run, then a reflection reply with the given note_lesson texts (or an API error)."""
+
+    def __init__(self, calls, notes=(), fail=False):
+        super().__init__(calls)
+        self.notes, self.fail, self.reflection = list(notes), fail, None
+
+    def chat(self, messages, tools=None, **kw):
+        from chefbot.agent.loop.llm import LLMError, LLMResponse, ToolCall
+
+        if isinstance(messages[0]["content"], str) and messages[0]["content"].startswith("The run is over."):
+            self.reflection = {"messages": messages, "tools": [t["function"]["name"] for t in tools or []]}
+            if self.fail:
+                raise LLMError("HTTP 403: key limit")
+            calls = [ToolCall(f"n{i}", "note_lesson", json.dumps({"text": t})) for i, t in enumerate(self.notes)]
+            return LLMResponse(None, calls, prompt_tokens=900, completion_tokens=60, cost_usd=0.01)
+        return super().chat(messages, tools, **kw)
+
+
+def _reflect_run(tmp_path, llm, job="lessons_egg_1", **kw):
+    return run_agent.run(REPO / f"chefbot/jobs/{job}.yaml", 0, tmp_path, llm=llm, operator=lambda x: "abort", quiet=True,
+                         env="symbolic", noise="off", **kw)  # fmt: skip
+
+
+def test_the_reflection_turn_writes_the_agents_lessons_and_the_next_run_sees_them(tmp_path):
+    path = tmp_path / "lessons.json"
+    note = "an egg does not go into a pan directly; put it in a bowl and pour it into the pan"
+    llm = Reflecting(EGG_VIA_PAN_THEN_BOWL[:-3] + EGG_VIA_PAN_THEN_BOWL[-2:], notes=[note, "  "])
+    r = _reflect_run(tmp_path / "a", llm, lessons=path)
+    assert llm.reflection["tools"] == ["note_lesson"]  # offered only note_lesson
+    shown = llm.reflection["messages"][1]["content"]
+    assert "place egg in pan on counter: failed 2/2" in shown and "HOW THE RUN ENDED: finished" in shown
+    assert "place(id=\"pan\") ERR timeout" in shown and "NOTES ALREADY WRITTEN BY PAST RUNS: none" in shown
+    assert [n["text"] for n in LessonStore.load(path).notes] == [note]  # the empty one refused
+    end = json.loads((Path(r["run_dir"]) / "end.json").read_text())
+    assert end["reflection"]["notes"] == [note] and len(end["reflection"]["refused"]) == 1
+    assert end["totals"]["cost_usd"] >= 0.01  # its cost counts
+    records = [json.loads(x) for x in (Path(r["run_dir"]) / "run.jsonl").read_text().splitlines()]
+    assert records[-1]["kind"] == "reflection" and (Path(r["run_dir"]) / "reflection.json").exists()
+
+    llm2 = Reflecting([("finish", {"summary": "x", "abandon": True})])
+    _reflect_run(tmp_path / "b", llm2, job="lessons_egg_3", lessons=path)
+    assert note in llm2.sent[0]  # the next run is shown the agent's own lesson
+    assert note in llm2.reflection["messages"][1]["content"]  # and is told it is already written
+
+
+def test_a_failed_reflection_keeps_the_counts(tmp_path):
+    path = tmp_path / "lessons.json"
+    r = _reflect_run(tmp_path, Reflecting(EGG_VIA_PAN_THEN_BOWL, fail=True), lessons=path)
+    store = LessonStore.load(path)
+    assert store.stats[("place", "egg", "pan on counter")]["n"] == 2 and len(store.runs) == 1
+    end = json.loads((Path(r["run_dir"]) / "end.json").read_text())
+    assert "key limit" in end["reflection"]["error"] and end["reflection"]["notes"] == []
+
+
+def test_no_reflect_and_no_lessons_file_mean_no_reflection_call(tmp_path):
+    llm = Reflecting([("finish", {"summary": "x", "abandon": True})], notes=["x"])
+    _reflect_run(tmp_path / "a", llm, lessons=tmp_path / "l.json", reflect=False)
+    _reflect_run(tmp_path / "b", llm)
+    assert llm.reflection is None

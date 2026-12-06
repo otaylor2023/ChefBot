@@ -132,7 +132,7 @@ def run_curve(out: Path, retries: int, lessons: bool, quiet: bool = True) -> lis
     for k, episode in enumerate(EPISODES, 1):
         agent = ScriptedAgent(policy, episode=episode, retries=retries)
         r = run_agent.run(REPO / f"chefbot/jobs/{episode}.yaml", 0, out, llm=agent, operator=lambda reason: "abort",
-                          quiet=quiet, env="symbolic", noise="off", lessons=path)  # fmt: skip
+                          quiet=quiet, env="symbolic", noise="off", lessons=path, reflect=False)  # fmt: skip
         actions = [json.loads(line) for line in (Path(r["run_dir"]) / "run.jsonl").read_text().splitlines()]
         actions = [a for a in actions if a["kind"] == "action"]
         failed = sum(not a["result"]["success"] for a in actions)

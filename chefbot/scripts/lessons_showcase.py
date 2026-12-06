@@ -105,7 +105,7 @@ def policy(agent, retries: int):
 def episode(out: Path, lessons: Path, retries: int, video: bool) -> dict:
     agent = ScriptedAgent(policy, retries=retries)
     r = run_agent.run(JOB, 0, out, llm=agent, operator=lambda reason: "abort", quiet=True, env="robocasa",
-                      lessons=lessons, video=video, video_speed=2)  # fmt: skip
+                      lessons=lessons, reflect=False, video=video, video_speed=2)  # fmt: skip
     run_dir = Path(r["run_dir"])
     actions = [json.loads(x) for x in (run_dir / "run.jsonl").read_text().splitlines()]
     actions = [a for a in actions if a["kind"] == "action"]

@@ -62,6 +62,7 @@ def run(
     memory: Path | None = None,
     narrate: bool = False,
     lessons: Path | None = None,
+    reflect: bool = True,
 ) -> dict:
     """env_options: the real robot's (--env real): dry_run, confirm, url, speed, model_usd; env (a stand-in for
     RealEnv, for tests). plan_from: "job" (the task file's plan) or "prompt" (the planner plans from the request:
@@ -235,12 +236,24 @@ def run(
             for gone in session.registry.tools.missing():
                 world.world_map.remove(gone)
             world.world_map.save(memory)
+        reflection = None
         if live_lessons is not None:  # what this run taught, for the next ones (its own outcome, never ground truth)
+            if reflect:  # the reflection turn: the agent writes its own lessons with note_lesson (memory/reflect.py)
+                from chefbot.agent.logging.run_log import read_timeline as _timeline
+                from chefbot.agent.memory.reflect import reflect as _reflect
+
+                actions = [r for r in _timeline(run_dir) if r["kind"] == "action"]
+                reflection = _reflect(llm, live_lessons, prompt or world.task.get("prompt") or plan.goal, outcome[0], outcome[1],
+                                      actions, run_dir=run_dir, turn=session.turn + 1, t=world.clock.now())  # fmt: skip
             live_lessons.close(outcome[0], outcome[1], session.turn)
     end_path = run_dir / "end.json"
     end = json.loads(end_path.read_text())
     end["ground_truth"] = verdict
     end["disturbances_applied"] = world.applied
+    if reflection is not None:  # its cost counts in the run's totals
+        end["reflection"] = {k: reflection[k] for k in ("notes", "refused", "error", "cost_usd")}
+        totals = end.setdefault("totals", {})
+        totals["cost_usd"] = round(float(totals.get("cost_usd") or 0) + reflection["cost_usd"], 6)
     end_path.write_text(json.dumps(end, default=str))
     start, end, timeline = load(run_dir)
     planner_log = load_planner(run_dir)
@@ -380,6 +393,8 @@ def main() -> int:
     parser.add_argument("--lessons", type=Path,
                         help="the lessons file (JSON): what past runs taught, per skill and kind of object and place;"
                              " loaded at the start if it exists, this run merged in at the end (one file per env)")
+    parser.add_argument("--no-reflect", action="store_true",
+                        help="with --lessons: skip the reflection turn at the end (the agent writing its own lessons)")
     parser.add_argument("--no-user", action="store_true", help="nobody answers the planner's questions (an ablation)")
     parser.add_argument("--window", type=int, help="calls kept verbatim in the executor's context (the agent's loop.window_n)")
     parser.add_argument("--interface", choices=INTERFACES, help="the robot API of the session (default: the agent's first)")
@@ -404,7 +419,7 @@ def main() -> int:
                  env=args.env, video=args.video, agent=args.agent, interface=args.interface,
                  env_options={"dry_run": args.dry_run, "confirm": args.confirm, "url": args.url, "speed": args.speed,
                               "arm_speed": args.arm_speed, "base_speed": args.base_speed, "objects": args.objects},
-                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, lessons=args.lessons, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
+                 plan_from=args.plan_from, prompt=args.prompt, memory=args.memory, lessons=args.lessons, reflect=not args.no_reflect, narrate=args.narrate, user=_nobody if args.no_user else (None if args.quiet or not sys.stdin.isatty() else _ask_in_terminal))  # fmt: skip
     if args.quiet:
         print(json.dumps({k: v for k, v in result.items() if k != "summary_text"}, default=str))
     if result["success"] is None:  # not judged (the real robot): the agent's own word
