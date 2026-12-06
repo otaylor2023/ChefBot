@@ -253,12 +253,21 @@ def frames(video: Path, marks: list[dict], out: Path, end_s: float | None) -> di
 
 def map_text(v: dict) -> str:
     """The map's verdict on one turn: where the agent's belief and the true kitchen differ."""
-    bad = [r for r in v.get("diff") or [] if r["status"] != "ok"]
+    if not v.get("belief"):
+        return f"kitchen map after t{v['turn']}: the agent's belief was not recorded (no belief.jsonl, no KITCHEN block), the true kitchen only"
+    bad = [r for r in v.get("diff") or [] if r["status"] not in ("ok", "nobelief")]
     head = f"kitchen map after t{v['turn']}, the agent's belief ({(v.get('belief') or {}).get('source') or 'none'}) vs the truth: "
     if not bad:
         return head + "they agree"
-    return head + f"{len(bad)} differ\n" + "\n".join(f"  {r['obj']}: {r['status']} (believes {r['belief'] or 'nothing'}, "
-                                                    f"truly {r['truth'] or 'not there'})" for r in bad)
+
+    def believes(r: dict) -> str:
+        band = f", {r['band']}" if r.get("band") else ""
+        if r["status"] == "gone":
+            return f"gave it up as missing (map said {r['belief'] or '?'}{band})"
+        return f"believes {r['belief'] or 'nothing'}{band}"
+
+    return head + f"{len(bad)} differ\n" + "\n".join(f"  {r['obj']}: {'believed gone' if r['status'] == 'gone' else r['status']}"
+                                                    f" ({believes(r)}, truly {r['truth'] or 'not there'})" for r in bad)
 
 
 def maps(run: Path, out: Path) -> tuple[dict, dict[int, dict]]:

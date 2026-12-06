@@ -6,11 +6,14 @@ Used by run_viewer.py (the synced trace / map / video page) and to_harbor.py (a 
   beliefs(run, turns)           the agent's belief after each turn: belief.jsonl if the run logged it (run_agent.py
                                 does since Dec 2026), else the KITCHEN block of the TASK STATE it was sent next turn
   truth_from_world(lines)       where everything truly is, from the kitchen lines of the run log
-  compare(belief, truth)        per object: ok, misplaced, unknown (true, not believed), missing (believed, not there)
+  compare(belief, truth)        per object: ok, misplaced, unknown (true, not believed), missing (believed, not there),
+                                gone (the agent gave it up as missing, but it is truly there)
   placed(layout, belief, truth, diff, pose)   floor positions for both, for drawing
   render_png(...)               the same map as a PNG (Pillow), for Harbor's trajectory
 
-Belief fields other threads add (a map entry's confidence, last_seen, a fact's source) are carried through as they are.
+Belief fields other threads add (a map entry's confidence, band, last_seen, a fact's source) are carried through as they
+are. The truth also carries appliance power (on/off), doors (open/closed), lids (which lid covers which pot) and food
+cook states, when the run's kitchen lines have them (the appliances thread).
 """
 
 from __future__ import annotations
@@ -27,6 +30,10 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 PLACE_RE = re.compile(r"^(?P<obj>[^:]+): (?:on|inside|in) (?P<where>.+)$")
 STATE_RE = re.compile(r"^(?P<name>[^:\s]+): (?P<state>on|off|open|closed)$")
+LID_RE = re.compile(r"^(?P<pot>[^:]+): (?:covered by (?P<lid>.+)|uncovered)$")
+COOK_RE = re.compile(r"^(?P<food>[^:]+): cook state = (?P<stage>\S+)$")
+BANDS = ("sure", "probably", "maybe", "lost")
+CONTENTS_RE = re.compile(r" · (?:inside|on): ")
 
 
 def _load(path: Path, default=None):
@@ -133,10 +140,21 @@ def layout_for(run: Path, start: dict, first_belief: dict | None = None) -> dict
 # -- the truth ------------------------------------------------------------------------------------------------------
 
 def truth_from_world(world: list[str]) -> dict:
-    """{"held": obj | None, "where": {obj: holder ("held" if in the gripper)}, "states": {fixture: state}}."""
-    held, where, states = None, {}, {}
+    """{"held": obj | None, "where": {obj: holder ("held" if in the gripper)}, "states": {fixture: state},
+    "power": {appliance or burner: on/off}, "doors": {fixture: open/closed}, "lids": {pot: lid | None},
+    "cook": {food: stage}}. "states" is the older single value per fixture (a microwave's door line follows its power
+    line there); power and doors keep both."""
+    held, where, states, power, doors, lids, cook = None, {}, {}, {}, {}, {}, {}
     for line in world or []:
         line = re.sub(r"\s*\([^)]*\)$", "", line.strip())
+        c = COOK_RE.match(line)
+        if c:
+            cook[c["food"].strip()] = c["stage"]
+            continue
+        lm = LID_RE.match(line)
+        if lm:
+            lids[lm["pot"].strip()] = lm["lid"].strip() if lm["lid"] else None
+            continue
         if line.startswith("held: "):
             v = line[6:].strip()
             held = None if v in ("nothing", "") else v
@@ -151,9 +169,10 @@ def truth_from_world(world: list[str]) -> dict:
         s = STATE_RE.match(line)
         if s:
             states[s["name"]] = s["state"]
+            (power if s["state"] in ("on", "off") else doors)[s["name"]] = s["state"]
     if held:
         where[held] = "held"
-    return {"held": held, "where": where, "states": states}
+    return {"held": held, "where": where, "states": states, "power": power, "doors": doors, "lids": lids, "cook": cook}
 
 
 # -- the belief -----------------------------------------------------------------------------------------------------
@@ -178,9 +197,15 @@ def _name_note(item: str) -> tuple[str, str | None]:
     return (m.group(1).strip(), m.group(2).strip()) if m else (item.strip(), None)
 
 
+def _band_of(note: str | None) -> str | None:
+    """'probably; seen here 40:00 ago' -> 'probably' (the TASK STATE's confidence band, when it names one)."""
+    head = (note or "").split(";")[0].strip()
+    return head if head in BANDS else None
+
+
 def _contents(text: str, holder: str, where: dict, notes: dict) -> None:
-    """'pan (you put it here) · inside: tomato (..), egg (..)' on `holder`."""
-    parts = text.split(" · inside: ")
+    """'pan (you put it here) · inside: tomato (..), egg (..)' on `holder` (' · on: ' for a lid or what sits on a pot)."""
+    parts = CONTENTS_RE.split(text)
     on = holder
     for i, part in enumerate(parts):
         names = []
@@ -204,14 +229,32 @@ def parse_kitchen_block(state: str) -> dict | None:
     m = re.search(r"(?m)^KITCHEN\b[^\n]*\n((?:[ \t]+\S[^\n]*\n?)*)", state)
     if not m:
         return None
-    held, where, notes, fixtures = None, {}, {}, {}
+    held, where, notes, fixtures, meta = None, {}, {}, {}, {}
     for raw in m.group(1).splitlines():
         line = raw.strip()
-        if not line:
+        if not line or re.match(r"^\+\d+ other object", line):  # the summed-up rest: names only, no places
+            continue
+        if line.startswith("missing:"):  # given up: "missing: tomato (map said fridge; not found there)"
+            for item in _split_top(line[len("missing:"):]):
+                name, note = _name_note(item)
+                said = re.match(r"map said ([^;]+)", note or "")
+                if said and said.group(1).strip() not in ("?", ""):
+                    where.setdefault(name, said.group(1).strip())
+                meta.setdefault(name, {}).update(agent_thinks_gone=True, band="lost")
+                if note:
+                    notes[name] = note
+            continue
+        if line.startswith("elsewhere:") or line.startswith("other doors:"):
+            for item in _split_top(line.split(":", 1)[1]):
+                name, note = _name_note(item)
+                if line.startswith("other doors:"):
+                    fixtures[name] = note
+                elif note:
+                    notes[name] = note
             continue
         if line.startswith("holding:"):
             rest = line[len("holding:"):].strip()
-            first, _, inside = rest.partition(" · inside: ")
+            first, inside = (CONTENTS_RE.split(rest, maxsplit=1) + [""])[:2]
             name, note = _name_note(first)
             if name and name != "nothing":
                 held = name
@@ -227,7 +270,11 @@ def parse_kitchen_block(state: str) -> dict | None:
             fixtures[name] = note or group_note
         if rest and not rest.startswith("(") and len(heads) == 1:
             _contents(rest, _name_note(heads[0])[0], where, notes)
-    return {"held": held, "where": where, "notes": notes, "fixtures": fixtures, "source": "TASK STATE"}
+    for name, note in notes.items():
+        b = _band_of(note)
+        if b and not (meta.get(name) or {}).get("band"):
+            meta.setdefault(name, {})["band"] = b
+    return {"held": held, "where": where, "notes": notes, "fixtures": fixtures, "meta": meta, "source": "TASK STATE"}
 
 
 def _plain(v):
@@ -236,6 +283,12 @@ def _plain(v):
     if isinstance(v, (list, tuple)):
         return [_plain(x) for x in v]
     return v
+
+
+def _band(conf: float) -> str:
+    """agent/world/belief.py's bands (sure >= 0.75, probably >= 0.4, maybe >= 0.15, else lost), for logs that carry a
+    confidence and no band."""
+    return "sure" if conf >= 0.75 else "probably" if conf >= 0.4 else "maybe" if conf >= 0.15 else "lost"
 
 
 def belief_from_log(entry: dict) -> dict:
@@ -255,12 +308,25 @@ def belief_from_log(entry: dict) -> dict:
         meta.setdefault(name, {}).update({k: v for k, v in fact.items() if k != "value"})
         if fact.get("source"):
             notes[name] = f"{fact['source']}" + (f" at {fact['t']:.0f}s" if isinstance(fact.get("t"), (int, float)) else "")
+    for row in entry.get("objects") or []:  # nav.belief_view() rows, when the logger adds them: conf, band, seen_ago
+        if not isinstance(row, dict) or not row.get("name"):
+            continue
+        m = meta.setdefault(row["name"], {})
+        for k, v in row.items():
+            if k in ("name", "label", "fixture", "xy") or v is None:
+                continue
+            m.setdefault("confidence" if k == "conf" else k, v)
+    for name, m in meta.items():
+        if m.get("band") is None and isinstance(m.get("confidence"), (int, float)):
+            m["band"] = _band(m["confidence"])
     held = entry.get("held")
     held = held.get("id") if isinstance(held, dict) else held
     if held:
         where[held] = "held"
     for gone in entry.get("missing") or []:
         meta.setdefault(gone, {})["agent_thinks_gone"] = True
+        if gone not in where and (objects.get(gone) or {}).get("in"):
+            where[gone] = objects[gone]["in"]
     fixtures = {k: (v.get("value") if isinstance(v, dict) else v) for k, v in (entry.get("states") or {}).items()}
     return {"held": held, "where": where, "notes": notes, "fixtures": fixtures, "meta": _plain(meta), "source": "belief.jsonl"}
 
@@ -336,27 +402,50 @@ def _same(a: str | None, b: str | None, fixtures: dict) -> bool:
     return a in stove and b in stove and ("stove" in (a, b))
 
 
+def _canon(name, fixtures: dict):
+    """One spelling per object: the RoboCasa map names a 'wooden spoon', the kitchen state a 'wooden_spoon'."""
+    if not isinstance(name, str) or name in fixtures or name == "held":
+        return name
+    return name.replace(" ", "_")
+
+
+def is_gone(meta: dict | None) -> bool:
+    """The agent has given this object up: belief.jsonl's missing list, or a map entry's band 'lost'."""
+    return bool(meta) and bool(meta.get("agent_thinks_gone") or meta.get("band") == "lost")
+
+
 def compare(belief: dict | None, truth: dict, fixtures: dict) -> list[dict]:
-    """One row per object either side knows: status ok / misplaced / unknown / missing."""
-    bw = (belief or {}).get("where") or {}
-    tw = truth.get("where") or {}
+    """One row per object either side knows: status ok / misplaced / unknown / missing / gone.
+    gone: the agent gave it up as missing (looked where the map has it and did not find it), yet it is truly there;
+    a disagreement. Given up and truly elsewhere: unknown (the agent is right it is not there, but not where it is).
+    Given up and truly not in the kitchen: ok."""
+    c = lambda v: _canon(v, fixtures)  # noqa: E731
+    bw = {c(k): c(v) for k, v in ((belief or {}).get("where") or {}).items()}
+    tw = {c(k): c(v) for k, v in (truth.get("where") or {}).items()}
+    bmeta = {c(k): v for k, v in ((belief or {}).get("meta") or {}).items()}
+    bnotes = {c(k): v for k, v in ((belief or {}).get("notes") or {}).items()}
+    gone = {k for k, v in bmeta.items() if is_gone(v)}
     rows = []
     for obj in sorted(set(bw) | set(tw)):
         if obj in fixtures:
             continue
         b, t = bw.get(obj), tw.get(obj)
         ba, ta = (_anchor(obj, bw, fixtures) if b else None), (_anchor(obj, tw, fixtures) if t else None)
-        if b and t:
-            # one side may know only the fixture (a map entry's "in"): then the same fixture is agreement
-            coarse = b in fixtures or t in fixtures or b == "held" or t == "held"
-            status = "ok" if _same(b, t, fixtures) or (coarse and _same(ba, ta, fixtures)) else "misplaced"
+        # the belief may know only the fixture (a map entry's "in"): then the same fixture is agreement. Not the other
+        # way: the truth is exact, so a lid believed on the pot but truly beside it on the stove is misplaced
+        agree = bool(b and t) and (_same(b, t, fixtures) or ((b in fixtures or "held" in (b, t)) and _same(ba, ta, fixtures)))
+        if obj in gone and b != "held":
+            status = "ok" if not t else "gone" if (agree or not b) else "unknown"
+        elif b and t:
+            status = "ok" if agree else "misplaced"
         elif t:
             status = "unknown"
         else:
             status = "missing"
-        meta = ((belief or {}).get("meta") or {}).get(obj) or {}
+        meta = bmeta.get(obj) or {}
         rows.append({"obj": obj, "status": status, "belief": b, "truth": t, "belief_at": ba, "truth_at": ta,
-                     "note": ((belief or {}).get("notes") or {}).get(obj), "meta": meta or None})
+                     "note": bnotes.get(obj), "meta": meta or None, "band": meta.get("band"),
+                     "gave_up": obj in gone or None})
     return rows
 
 
@@ -412,7 +501,8 @@ def bounds(layout: dict, poses: list[dict], paths: list[list]) -> list[float]:
 
 # -- a PNG of one turn (for Harbor) ----------------------------------------------------------------------------------
 
-COLORS = {"ok": (44, 122, 71), "misplaced": (179, 54, 45), "unknown": (196, 132, 0), "missing": (120, 60, 200)}
+COLORS = {"ok": (44, 122, 71), "misplaced": (179, 54, 45), "unknown": (196, 132, 0), "missing": (120, 60, 200),
+          "gone": (208, 54, 138)}
 
 
 def render_png(layout: dict, box: list[float], turn: dict, path: Path, width: int = 640) -> Path | None:
@@ -435,12 +525,14 @@ def render_png(layout: dict, box: list[float], turn: dict, path: Path, width: in
         floor = floor.resize((max(1, int(bx - ax)), max(1, int(by - ay))), Image.NEAREST)
         img.alpha_composite(floor, (int(ax), int(ay)))
     d = ImageDraw.Draw(img)
-    states = (turn.get("truth") or {}).get("states") or {}
+    truth = turn.get("truth") or {}
+    states = truth.get("states") or {}
+    power, doors = truth.get("power") or {}, truth.get("doors") or {}
     for name, f in layout["fixtures"].items():
         cx, cy = P(*f["xy"])
         if name.startswith("burner"):
             r = 0.09 * sc
-            on = states.get(name) == "on"
+            on = power.get(name, states.get(name)) == "on"
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(240, 140, 40) if on else (225, 228, 224), outline=(110, 116, 110))
             continue
         hw = f["width"] / 2 * sc
@@ -449,7 +541,8 @@ def render_png(layout: dict, box: list[float], turn: dict, path: Path, width: in
         dep = 0.5 * sc
         c = [(cx + ax_ * hw, cy - ay_ * hw), (cx - ax_ * hw, cy + ay_ * hw),
              (cx - ax_ * hw - fdx * dep, cy + ay_ * hw + fdy * dep), (cx + ax_ * hw - fdx * dep, cy - ay_ * hw + fdy * dep)]
-        d.polygon(c, fill=(236, 239, 235), outline=(60, 160, 90) if states.get(name) == "open" else (110, 116, 110))
+        is_open, is_on = doors.get(name, states.get(name)) == "open", power.get(name, states.get(name)) == "on"
+        d.polygon(c, fill=(236, 239, 235), outline=(60, 160, 90) if is_open else (240, 140, 40) if is_on else (110, 116, 110))
         d.text((cx - 3 * len(name), cy - 6), name, fill=(70, 76, 70))
     pos = turn.get("placed") or {}
     for r in turn.get("diff") or []:
@@ -464,6 +557,9 @@ def render_png(layout: dict, box: list[float], turn: dict, path: Path, width: in
         if p.get("b"):
             x, y = P(*p["b"])
             d.ellipse([x - 8, y - 8, x + 8, y + 8], outline=col, width=2)
+            if r["status"] == "gone":  # given up: the ring crossed out
+                d.line([x - 6, y - 6, x + 6, y + 6], fill=col, width=2)
+                d.line([x - 6, y + 6, x + 6, y - 6], fill=col, width=2)
             if not p.get("t"):
                 d.text((x + 9, y - 6), r["obj"] + " ?", fill=col)
     pose = turn.get("pose")
