@@ -550,7 +550,8 @@ class LiveLessons:
         lines = self.store.lines(about, self.run.kitchen, self.run.task, self.max_lines, self.max_chars)
         if not lines:
             return []
-        return ["LESSONS FROM PAST RUNS (counts over kinds of things, from earlier runs; recall_lessons for more)",
+        return ["LESSONS FROM PAST RUNS (counts over kinds of things, and notes, from earlier runs; recall_lessons for more)",
+                "  When a way of doing something keeps failing here, try what worked instead before trying it again.",
                 *("  " + line for line in lines)]  # fmt: skip
 
     def planner_text(self, about: str) -> str:
