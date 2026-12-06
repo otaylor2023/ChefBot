@@ -16,8 +16,11 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
+
+import yaml
 
 from chefbot import agents, library
 from chefbot.agent.check.checker import StateChecker, UncheckedJudge
@@ -435,7 +438,36 @@ def _tracking_held(handler, holds, held: dict):
 
     return call
 
+def _job_library(argv: list[str]) -> tuple[str | None, str | None]:
+    """The library the --task file asks for (its top-level `library:`), and the task path; (None, path) if it names none."""
+    task = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--task"), None)
+    task = task or next((a.split("=", 1)[1] for a in argv if a.startswith("--task=")), None)
+    if task is None or not Path(task).exists():
+        return None, task
+    try:
+        data = yaml.safe_load(Path(task).read_text()) or {}
+    except yaml.YAMLError:
+        return None, task
+    return (data.get("library") if isinstance(data, dict) else None), task
+
+
+def _use_the_jobs_library(argv: list[str]) -> None:
+    """A job can name the library it needs (`library: chefbot`: its foods' models, cook stages, lids). The library is
+    chosen once per process before the kitchen modules load (library.py), so a run started with another one is
+    restarted with the job's. An explicit, different --library is refused rather than silently overridden."""
+    wanted, task = _job_library(argv)
+    if not wanted or wanted == library.selected():
+        return
+    asked = library._from_argv(argv)
+    if asked is not None:
+        raise SystemExit(f"{task} needs the {wanted} library (library: {wanted} in the job); this run asked for --library {asked}")
+    print(f"[run_agent] {task} needs the {wanted} library: restarting with it", file=sys.stderr, flush=True)
+    os.environ[library.ENV] = wanted
+    os.execv(sys.executable, [sys.executable, "-m", "chefbot.scripts.run_agent", *argv])
+
+
 def main() -> int:
+    _use_the_jobs_library(sys.argv[1:])
     parser = argparse.ArgumentParser(description="Run the ChefBot agent on a task.")
     parser.add_argument("--task", type=Path, required=True)
     parser.add_argument("--agent", choices=agents.names(), default=agents.DEFAULT, help="the agent (chefbot/agents/<name>)")

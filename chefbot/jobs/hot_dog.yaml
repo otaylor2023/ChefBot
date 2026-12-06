@@ -1,5 +1,6 @@
 # Hot dog plate (Tier B): the sausage fried, the bun cold, both on the plate (on the bun counts too).
 name: hot_dog
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "A hot dog: the sausage fried and served on the plate with the hotdog bun"
 prompt: "Make me a hot dog: fry the sausage and put it on the plate with the bun."
 limits: {max_turns: 180, max_llm_cost_usd: 3.5}

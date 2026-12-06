@@ -1,6 +1,7 @@
 # Pan-roasted vegetables, peperonata style (Tier B). Needs --library chefbot: the bell pepper cooks only there (and
 # the onion has its own stages). The onion, not the zucchini: a 14 cm zucchini slides out of the bowl when poured.
 name: roasted_vegetables
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "Pan-roasted vegetables: the onion and the bell pepper stir-fried in the pan one after the other, served in the bowl"
 prompt: "Pan-roast the onion and then the bell pepper, stirring with the wooden spoon, and serve them in the bowl."
 limits: {max_turns: 240, max_llm_cost_usd: 4.5}

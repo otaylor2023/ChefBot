@@ -1,5 +1,6 @@
 # Needs the chefbot library (--library chefbot): the saucepan lid, cover / uncover and check_doneness are its.
 name: covered_egg
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "An egg cooked in the saucepan with the lid on until set; the lid off and the burner off at the end"
 prompt: "Cook the egg in the saucepan with the lid on until it is set, then take the lid off and turn the burner off."
 limits: {max_turns: 150}

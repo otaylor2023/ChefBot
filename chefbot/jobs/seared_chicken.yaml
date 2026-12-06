@@ -1,5 +1,6 @@
 # Seared chicken breast (Tier B). Needs --library chefbot for its cook stages (jack has it on the default ones).
 name: seared_chicken
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "A seared chicken breast, cooked through, served on the plate"
 prompt: "Sear the chicken breast in the pan until it is cooked through and serve it on the plate."
 limits: {max_turns: 160, max_llm_cost_usd: 3.0}

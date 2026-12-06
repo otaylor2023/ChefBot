@@ -1,5 +1,6 @@
 # Pan-fried potato (Tier B). Run RoboCasa with --library chefbot (the potato's 3D model is in its models list).
 name: patate_in_padella
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "Patate in padella: the potato pan-fried, stirred now and then, served on the plate"
 prompt: "Make patate in padella: fry the potato in the pan, stirring it with the wooden spoon, and serve it on the plate."
 limits: {max_turns: 220, max_llm_cost_usd: 4.0}

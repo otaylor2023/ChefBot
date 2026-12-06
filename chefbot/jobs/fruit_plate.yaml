@@ -2,6 +2,7 @@
 # the kiwi and the strawberry then lie on the plate against it, which the RoboCasa relations can report as "on
 # banana": that counts, the banana being on the plate.
 name: fruit_plate
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: "A fruit plate: the banana, the kiwi and the strawberry on the plate; nothing heated"
 prompt: "Put together a fruit plate with the banana, the kiwi and the strawberry. Nothing needs cooking."
 limits: {max_turns: 120, max_llm_cost_usd: 2.5}

@@ -1,6 +1,7 @@
 # Patate in padella from the web: https://www.misya.info/ricetta/patate-in-padella.htm
 # Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_133051_patate_in_padella: no hand-written plan (run it with --plan-from prompt).
 name: web_patate_in_padella
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
 goal: web patate in padella from the web, one portion with this kitchen's potato, served on the plate; burners off, fridge
   closed
 prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nPan-Fried Potatoes\n\nIngredients\n- 1\
