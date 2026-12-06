@@ -1,0 +1,90 @@
+{
+ "scenarios": 10,
+ "parse": {
+  "constraints_ok": 15,
+  "constraints": 15,
+  "scenarios_fully_parsed": 10
+ },
+ "check": {
+  "scenario_page_pairs": 189,
+  "false_eligible": 0,
+  "false_rejected": 0,
+  "false_rejected_by_dimension": {},
+  "labels_ok": 3,
+  "labels_n": 3,
+  "unknown_correct": 0,
+  "unknown_n": 0
+ },
+ "e2e": {
+  "one_pass/standard": {
+   "request_success": "8/8",
+   "retrieval_coverage": "15/37",
+   "valid_top_k": "13/13",
+   "false_eligible_returned": 0,
+   "abstain_correct": "2/2",
+   "abstain_unneeded": "0/8",
+   "constraint_retention": "10/10",
+   "first_failure": {
+    "ok": 10
+   },
+   "searches": 9,
+   "fetches": 62,
+   "mean_eligible_shown": 1.3
+  },
+  "loop/standard": {
+   "request_success": "8/8",
+   "retrieval_coverage": "15/37",
+   "valid_top_k": "15/15",
+   "false_eligible_returned": 0,
+   "abstain_correct": "2/2",
+   "abstain_unneeded": "0/8",
+   "constraint_retention": "10/10",
+   "first_failure": {
+    "ok": 10
+   },
+   "searches": 34,
+   "fetches": 76,
+   "mean_eligible_shown": 1.5
+  },
+  "one_pass/tight": {
+   "request_success": "8/8",
+   "retrieval_coverage": "10/37",
+   "valid_top_k": "10/10",
+   "false_eligible_returned": 0,
+   "abstain_correct": "2/2",
+   "abstain_unneeded": "0/8",
+   "constraint_retention": "10/10",
+   "first_failure": {
+    "ok": 10
+   },
+   "searches": 9,
+   "fetches": 34,
+   "mean_eligible_shown": 1.0
+  },
+  "loop/tight": {
+   "request_success": "8/8",
+   "retrieval_coverage": "12/37",
+   "valid_top_k": "12/12",
+   "false_eligible_returned": 0,
+   "abstain_correct": "2/2",
+   "abstain_unneeded": "0/8",
+   "constraint_retention": "10/10",
+   "first_failure": {
+    "ok": 10
+   },
+   "searches": 32,
+   "fetches": 42,
+   "mean_eligible_shown": 1.2
+  }
+ },
+ "loop_standard_ok_by_layer": {
+  "clarification": "1/1",
+  "dietary": "1/1",
+  "guest_scope": "1/1",
+  "hard_soft": "1/1",
+  "interaction": "3/3",
+  "no_match": "1/1",
+  "serving_scaling": "1/1",
+  "time": "1/1"
+ }
+}

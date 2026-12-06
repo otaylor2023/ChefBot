@@ -1,0 +1,103 @@
+{
+ "scenarios": 40,
+ "parse": {
+  "constraints_ok": 63,
+  "constraints": 63,
+  "scenarios_fully_parsed": 40
+ },
+ "check": {
+  "scenario_page_pairs": 798,
+  "false_eligible": 0,
+  "false_rejected": 0,
+  "false_rejected_by_dimension": {},
+  "labels_ok": 32,
+  "labels_n": 32,
+  "unknown_correct": 8,
+  "unknown_n": 8
+ },
+ "e2e": {
+  "one_pass/standard": {
+   "request_success": "28/32",
+   "retrieval_coverage": "64/156",
+   "valid_top_k": "62/62",
+   "false_eligible_returned": 0,
+   "abstain_correct": "8/8",
+   "abstain_unneeded": "4/32",
+   "constraint_retention": "40/40",
+   "first_failure": {
+    "ok": 36,
+    "retrieval": 4
+   },
+   "searches": 45,
+   "fetches": 267,
+   "mean_eligible_shown": 1.55
+  },
+  "loop/standard": {
+   "request_success": "32/32",
+   "retrieval_coverage": "89/156",
+   "valid_top_k": "78/78",
+   "false_eligible_returned": 0,
+   "abstain_correct": "8/8",
+   "abstain_unneeded": "0/32",
+   "constraint_retention": "40/40",
+   "first_failure": {
+    "ok": 40
+   },
+   "searches": 146,
+   "fetches": 336,
+   "mean_eligible_shown": 1.95
+  },
+  "one_pass/tight": {
+   "request_success": "24/32",
+   "retrieval_coverage": "34/156",
+   "valid_top_k": "34/34",
+   "false_eligible_returned": 0,
+   "abstain_correct": "8/8",
+   "abstain_unneeded": "8/32",
+   "constraint_retention": "40/40",
+   "first_failure": {
+    "retrieval": 8,
+    "ok": 32
+   },
+   "searches": 45,
+   "fetches": 147,
+   "mean_eligible_shown": 0.85
+  },
+  "loop/tight": {
+   "request_success": "29/32",
+   "retrieval_coverage": "61/156",
+   "valid_top_k": "59/59",
+   "false_eligible_returned": 0,
+   "abstain_correct": "8/8",
+   "abstain_unneeded": "3/32",
+   "constraint_retention": "40/40",
+   "first_failure": {
+    "ok": 37,
+    "retrieval": 3
+   },
+   "searches": 144,
+   "fetches": 192,
+   "mean_eligible_shown": 1.48
+  }
+ },
+ "loop_standard_ok_by_layer": {
+  "capability_real": "2/2",
+  "capability_sim": "2/2",
+  "clarification": "2/2",
+  "correction": "1/1",
+  "dietary": "7/7",
+  "equipment": "2/2",
+  "exclusion": "1/1",
+  "guest_scope": "2/2",
+  "hard_soft": "2/2",
+  "hostile_page": "1/1",
+  "interaction": "7/7",
+  "inventory": "1/1",
+  "no_match": "1/1",
+  "preference": "2/2",
+  "recovery": "1/1",
+  "serving_scaling": "3/3",
+  "time": "2/2",
+  "unknown_handling": "1/1"
+ }
+}

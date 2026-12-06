@@ -94,7 +94,8 @@ class OpenRouterExtractor(CappedExtractor):
                     continue
                 raise
             except openai.BadRequestError as e:
-                msg = str(e)
+                # OpenRouter wraps the vendor's message ("Provider returned error") and nests it in body.metadata.raw
+                msg = str(e) + " " + json.dumps(e.body if e.body is not None else "")
                 if self.response_format["type"] == "json_schema" and ("grammar is too large" in msg or "union types" in msg):
                     # the provider compiles any json_schema into a grammar, strict or not: JSON mode + schema in prompt
                     self.response_format = {"type": "json_object"}
@@ -111,6 +112,9 @@ class OpenRouterExtractor(CappedExtractor):
         if self.temperature is not None:
             kwargs["temperature"] = self.retry_temperature if self.retrying else self.temperature
         resp = self._create(system, user, extra, kwargs)
+        # what actually served the call (OpenRouter may route a slug to a dated version / a provider)
+        self.last_served = {"model": getattr(resp, "model", None), "provider": getattr(resp, "provider", None)
+                            or (getattr(resp, "model_extra", None) or {}).get("provider")}
         u = resp.usage
         details = getattr(u, "completion_tokens_details", None) if u else None
         cost = getattr(u, "cost", None) if u else None

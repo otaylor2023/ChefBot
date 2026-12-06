@@ -1,0 +1,93 @@
+# EXPORTED read-only by recipe_agent.capability.profile_from_agent_config from the real_kitchen agent.yaml
+# (main c5fac1a) through rules/operation_map.yaml. Real robot, 2026-11: base + pick/place only; the arm
+# has an unresolved sag history. Nothing here is a claim of cooking competence.
+name: chefbot_real
+version: export:1
+environment: real_robot
+agent: real_kitchen
+interface: chefbot-v1
+evidence:
+- chefbot/agents/real_kitchen/agent.yaml (main c5fac1a)
+- recipe_agent/rules/operation_map.yaml
+- 'registered skills: go_to, find, ready, pick_up, place_in'
+default_status: unsupported
+verbs:
+  crack:
+    status: unsupported
+    note: no registered skill maps to it
+  cut:
+    status: unsupported
+    note: no registered skill maps to it
+  beat:
+    status: unsupported
+    note: no registered skill maps to it
+  mix:
+    status: unsupported
+    note: no registered skill maps to it
+  knead:
+    status: unsupported
+    note: no registered skill maps to it
+  shape:
+    status: unsupported
+    note: no registered skill maps to it
+  blend:
+    status: unsupported
+    note: no registered skill maps to it
+  measure:
+    status: unsupported
+    note: no registered skill maps to it
+  season:
+    status: unsupported
+    note: no registered skill maps to it
+  transfer:
+    status: partial
+    primitives:
+    - pick_up
+    - place_in
+    note: pick a whole object from the counter; with place_in this moves a whole item, it does not pour
+    evidence: chefbot/agents/real_kitchen/agent.yaml skills.pick_up via operation_map.yaml
+  portion:
+    status: unsupported
+    note: no registered skill maps to it
+  melt:
+    status: unsupported
+    note: no registered skill maps to it
+  cook:
+    status: unsupported
+    note: no registered skill maps to it
+  bake:
+    status: unsupported
+    note: no registered skill maps to it
+  cool:
+    status: unsupported
+    note: no registered skill maps to it
+  wait:
+    status: unsupported
+    note: no registered skill maps to it
+  drain:
+    status: unsupported
+    note: no registered skill maps to it
+  garnish:
+    status: unsupported
+    note: no registered skill maps to it
+  preheat:
+    status: unsupported
+    note: no registered skill maps to it
+  heat:
+    status: unsupported
+    note: no registered skill maps to it
+  prepare_container:
+    status: unsupported
+    note: no registered skill maps to it
+  cover:
+    status: unsupported
+    note: no registered skill maps to it
+  uncover:
+    status: unsupported
+    note: no registered skill maps to it
+  turn_off:
+    status: unsupported
+    note: no registered skill maps to it
+  other:
+    status: unsupported
+    note: no registered skill maps to it

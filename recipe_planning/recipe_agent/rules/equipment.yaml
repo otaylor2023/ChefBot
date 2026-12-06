@@ -1,0 +1,31 @@
+# Equipment a recipe needs, independent of who cooks. canonical name -> words that mention it (word boundaries).
+# `satisfied_by`: other kitchen equipment that also covers it ("pan" in a recipe is covered by a skillet).
+# `implied_by`: recipe operations that need it even when the text names no equipment.
+version: 1
+equipment:
+  oven:            {words: [oven, broil, broiler], implied_by: [bake, preheat]}
+  stovetop:        {words: [stove, stovetop, burner, hob], implied_by: [cook, heat, melt]}
+  skillet:         {words: [skillet, frying pan, fry pan, nonstick pan, wok, saute pan, sauté pan]}
+  saucepan:        {words: [saucepan, pot, stockpot, dutch oven, sauce pan]}
+  pan:             {words: [pan], satisfied_by: [skillet, saucepan]}
+  baking sheet:    {words: [baking sheet, sheet pan, cookie sheet, baking tray]}
+  baking dish:     {words: [baking dish, casserole dish, 9x13, gratin dish, roasting pan]}
+  muffin tin:      {words: [muffin tin, muffin pan, muffin cups]}
+  bowl:            {words: [bowl, mixing bowl]}
+  knife:           {words: [knife], implied_by: [cut]}
+  cutting board:   {words: [cutting board, chopping board], implied_by: [cut]}
+  whisk:           {words: [whisk], implied_by: []}
+  spatula:         {words: [spatula, turner]}
+  wooden spoon:    {words: [wooden spoon]}
+  blender:         {words: [blender, immersion blender, stick blender], implied_by: [blend]}
+  food processor:  {words: [food processor], satisfied_by: [blender]}
+  grater:          {words: [grater, microplane, grate, grated, shred, shredded]}
+  colander:        {words: [colander, strainer, sieve], implied_by: [drain]}
+  microwave:       {words: [microwave]}
+  grill:           {words: [grill, grilled, grilling, barbecue grill]}
+  rice cooker:     {words: [rice cooker]}
+  slow cooker:     {words: [slow cooker, crock pot, crockpot]}
+  stand mixer:     {words: [stand mixer, dough hook, paddle attachment], satisfied_by: []}
+  hand mixer:      {words: [hand mixer, electric mixer], satisfied_by: [stand mixer]}
+  thermometer:     {words: [thermometer, instant-read]}
+  lid:             {words: [lid, cover the pan, cover the pot, cover and], implied_by: [cover]}

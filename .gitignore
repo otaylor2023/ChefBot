@@ -14,3 +14,12 @@ experiments/
 recipe_planning/runs/
 recipe_planning/recipe_runs/
 recipe_planning/recipes/web/
+
+# Recipe agent: third-party page captures, raw model responses and local run copies stay local (replay only).
+# Shareable per-case summary: eval/manual_cases/<id>/case.json + manifest.json; real-source set: manifest + labels.
+recipe_planning/eval/manual_cases/*/recording/
+recipe_planning/eval/manual_cases/*/result.json
+recipe_planning/eval/manual_cases/*/trace.jsonl
+recipe_planning/eval/manual_cases/*/handoff_*.json
+recipe_planning/eval/real_source/captures/
+recipe_planning/eval/real_source/runs/

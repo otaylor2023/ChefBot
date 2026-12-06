@@ -1,0 +1,35 @@
+# Capability profile: a person cooking in a home kitchen. Every recipe operation is in scope; equipment and
+# ingredients are still checked separately against the kitchen snapshot. Use it to evaluate recipes for a person,
+# or as the "human assists" comparison against the robot profiles.
+name: home_cook
+version: 1
+environment: human
+agent: null
+evidence: ["a person can perform every verbs.yaml operation given the equipment (assumption stated by the user)"]
+default_status: unsupported
+verbs:
+  crack: {status: supported}
+  cut: {status: supported}
+  beat: {status: supported}
+  mix: {status: supported}
+  knead: {status: supported}
+  shape: {status: supported}
+  blend: {status: supported, note: "needs a blender (equipment check)"}
+  measure: {status: supported}
+  season: {status: supported}
+  transfer: {status: supported}
+  portion: {status: supported}
+  melt: {status: supported}
+  cook: {status: supported}
+  bake: {status: supported, note: "needs an oven (equipment check)"}
+  cool: {status: supported}
+  wait: {status: supported}
+  drain: {status: supported}
+  garnish: {status: supported}
+  preheat: {status: supported}
+  heat: {status: supported}
+  prepare_container: {status: supported}
+  cover: {status: supported}
+  uncover: {status: supported}
+  turn_off: {status: supported}
+  other: {status: supported, note: "a person reads and performs a step whose verb is outside the vocabulary (same rule as an unrecognised step)"}

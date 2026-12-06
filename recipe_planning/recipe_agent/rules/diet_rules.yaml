@@ -1,0 +1,188 @@
+# Dietary rule set for SOFTWARE CONSTRAINT VERIFICATION in this project. It is a reviewed fixture, not clinical or
+# allergen-safety advice: a pass means "passes the modeled constraints with the supplied facts", never "safe".
+#
+# Per rule, matched against each recipe ingredient line (lowercase, word boundaries), in this order:
+#   compatible   - phrases that override the lists below for that ingredient ("rice flour", "gluten-free pasta")
+#   incompatible - the ingredient conflicts with the rule  -> fail
+#   unknown_if   - composition varies by product           -> unknown, unless the kitchen's product facts settle it
+#   otherwise    - pass ONLY if the ingredient is recognized (a compatible phrase, or a known_foods term below);
+#                  an unrecognized ingredient is unknown ("not in the reviewed food list"), never a silent pass.
+# Kitchen product facts (snapshot `facts: {gluten_free: true}`) for the matched kitchen item override the name rules:
+# true -> pass, false -> fail, null/missing -> the name rules apply.
+# Reviewer: Claude Code draft for Jack Topper's review, 2026-12-05. Status: DRAFT until Jack signs off.
+version: fixture-2
+rules:
+  gluten_free:
+    label: gluten-free
+    fact: gluten_free
+    compatible: [rice flour, almond flour, coconut flour, chickpea flour, corn flour, cornstarch, corn starch,
+                 cornmeal, corn tortilla, corn tortillas, rice noodle, rice noodles, rice paper, buckwheat,
+                 coconut aminos, quinoa, polenta, potato starch, tapioca]
+    qualifiers: [gluten-free, gluten free, certified gluten-free]
+    incompatible: [wheat, flour, all-purpose flour, bread, breadcrumbs, breadcrumb, bread crumbs, panko, pasta,
+                   spaghetti, linguine, fettuccine, penne, macaroni, noodle, noodles, egg noodles, udon, ramen,
+                   couscous, bulgur, barley, rye, semolina, farro, spelt, seitan, flour tortilla, flour tortillas,
+                   tortilla, tortillas, pita, naan, crackers, soy sauce, beer, malt, malt vinegar, croutons, pie crust, puff pastry]
+    unknown_if: [oats, oat, broth, stock, bouillon, worcestershire, oyster sauce, hoisin, teriyaki, curry powder,
+                 curry paste, seasoning, spice blend, sausage, tamari, miso, gochujang, bbq sauce, barbecue sauce,
+                 dressing, imitation crab]
+  vegetarian:
+    label: vegetarian
+    fact: vegetarian
+    compatible: [vegetable broth, vegetable stock]
+    qualifiers: [vegetarian, vegan, plant-based, meatless]
+    incompatible: [chicken, beef, pork, bacon, ham, sausage, steak, turkey, lamb, veal, duck, prosciutto, pancetta,
+                   chorizo, salami, pepperoni, ground beef, meat, gelatin, anchovy, anchovies, fish, salmon, tuna,
+                   cod, tilapia, halibut, shrimp, prawn, prawns, scallop, scallops, crab, lobster, clam, clams,
+                   mussel, mussels, fish sauce, oyster sauce, chicken broth, chicken stock, beef broth, beef stock,
+                   lard, katsuobushi, bonito, bonito flakes, fish stock, anchovy paste, dried shrimp, shrimp paste]
+    unknown_if: [broth, stock, bouillon, worcestershire, parmesan, parmigiano, pecorino, gruyere, kimchi, dashi,
+                 hondashi, rennet]
+  vegan:
+    label: vegan
+    fact: vegan
+    compatible: [vegetable broth, vegetable stock, vegan, plant-based, coconut milk, almond milk, oat milk, soy milk,
+                 peanut butter, almond butter, coconut cream, nutritional yeast, cocoa butter]
+    qualifiers: [vegan, plant-based]
+    incompatible: [chicken, beef, pork, bacon, ham, sausage, steak, turkey, lamb, veal, duck, prosciutto, pancetta,
+                   chorizo, salami, pepperoni, meat, gelatin, anchovy, anchovies, fish, salmon, tuna, cod, shrimp,
+                   prawn, prawns, scallops, crab, lobster, clams, mussels, fish sauce, oyster sauce, chicken broth,
+                   chicken stock, beef broth, beef stock, lard, katsuobushi, bonito, bonito flakes, fish stock,
+                   anchovy paste, dried shrimp, shrimp paste, egg, eggs, egg yolk, egg noodles, milk, butter, cheese,
+                   cheddar, mozzarella, parmesan, feta, ricotta, cream, sour cream, heavy cream, yogurt, ghee, honey,
+                   mayonnaise, mayo, buttermilk]
+    unknown_if: [broth, stock, bouillon, worcestershire, dashi, hondashi, bread, pasta, spaghetti, linguine, fettuccine, penne, noodles,
+                 chocolate, sugar, curry paste, wine, breadcrumbs, panko,
+                 kimchi, tortilla, tortillas, naan, pesto, margarine]
+  dairy_free:
+    label: dairy-free
+    fact: dairy_free
+    compatible: [coconut milk, almond milk, oat milk, soy milk, coconut cream, peanut butter, almond butter,
+                 cocoa butter]
+    qualifiers: [dairy-free, dairy free, vegan, non-dairy]
+    incompatible: [milk, butter, cheese, cheddar, mozzarella, parmesan, feta, ricotta, cream, sour cream, heavy cream,
+                   yogurt, ghee, buttermilk, whey, cream cheese, half-and-half]
+    unknown_if: [margarine, bread, breadcrumbs, panko, chocolate, pesto, naan, sausage, broth, stock]
+  egg_free:
+    label: egg-free
+    fact: egg_free
+    compatible: [eggplant]
+    qualifiers: [egg-free, eggless, vegan]
+    incompatible: [egg, eggs, egg yolk, egg yolks, egg white, egg whites, egg noodles, mayonnaise, mayo, meringue]
+    unknown_if: [pasta, spaghetti, linguine, fettuccine, penne, noodles, bread, breadcrumbs, panko, brioche, dressing]
+  nut_free:
+    label: nut-free (peanut and tree nut)
+    fact: nut_free
+    compatible: [nutmeg, coconut, water chestnut, water chestnuts, butternut squash, butternut]
+    incompatible: [peanut, peanuts, peanut butter, almond, almonds, almond flour, almond milk, almond butter, cashew,
+                   cashews, walnut, walnuts, pecan, pecans, pistachio, pistachios, hazelnut, hazelnuts, macadamia,
+                   pine nut, pine nuts, nut, nuts, satay]
+    unknown_if: [pesto, granola, chocolate, curry paste, mole, praline, nougat]
+    qualifiers: [nut-free]
+  shellfish_free:
+    label: shellfish-free
+    fact: shellfish_free
+    compatible: []
+    qualifiers: []
+    incompatible: [shrimp, prawn, prawns, crab, lobster, clam, clams, mussel, mussels, scallop, scallops, oyster,
+                   oysters, oyster sauce, crawfish, langoustine]
+    unknown_if: [fish sauce, seafood stock, seafood, bouillabaisse, imitation crab, dashi, hondashi, shrimp paste]
+  pork_free:
+    label: pork-free
+    fact: pork_free
+    compatible: [turkey bacon, beef bacon]
+    qualifiers: [pork-free]
+    incompatible: [pork, bacon, ham, prosciutto, pancetta, chorizo, salami, pepperoni, lard, pork belly, guanciale]
+    unknown_if: [sausage, gelatin, hot dog, meatballs]
+# Diet words that requests use -> rule id. Words not here (kosher, halal, low-FODMAP, keto ...) are NOT modeled:
+# the agent asks a blocking clarification instead of guessing.
+aliases:
+  gluten-free: gluten_free
+  gluten free: gluten_free
+  no gluten: gluten_free
+  celiac: gluten_free
+  coeliac: gluten_free
+  vegetarian: vegetarian
+  veggie: vegetarian
+  meatless: vegetarian
+  vegan: vegan
+  plant-based: vegan
+  dairy-free: dairy_free
+  dairy free: dairy_free
+  no dairy: dairy_free
+  lactose: dairy_free
+  egg-free: egg_free
+  no eggs: egg_free
+  egg allergy: egg_free
+  allergic to eggs: egg_free
+  nut-free: nut_free
+  nut allergy: nut_free
+  peanut allergy: nut_free
+  allergic to nuts: nut_free
+  allergic to peanuts: nut_free
+  tree nut: nut_free
+  shellfish allergy: shellfish_free
+  allergic to shellfish: shellfish_free
+  no shellfish: shellfish_free
+  no pork: pork_free
+  pork-free: pork_free
+unmodeled: [kosher, halal, keto, paleo, low-fodmap, low fodmap, fodmap, diabetic, low-sodium, low sodium, low-carb,
+            low carb, whole30, nightshade]
+# SEARCH hints only (never substitutions): when an ingredient fails a rule, the loop may search for recipes that
+# use one of these instead. A found recipe is then checked like any other; nothing is swapped into a recipe.
+search_alternatives:
+  gluten_free:
+    soy sauce: [tamari, coconut aminos]
+    spaghetti: [gluten-free pasta, rice noodles]
+    pasta: [gluten-free pasta]
+    noodles: [rice noodles]
+    egg noodles: [rice noodles]
+    flour tortillas: [corn tortillas]
+    flour: [rice flour]
+    breadcrumbs: [gluten-free breadcrumbs]
+    couscous: [quinoa]
+  vegan:
+    butter: [olive oil]
+    eggs: [tofu]
+    cheese: [nutritional yeast]
+  dairy_free:
+    butter: [olive oil]
+    cream: [coconut milk]
+
+# Plain single foods the checker RECOGNIZES. Rule for adding a term: every diet it conflicts with (or may conflict
+# with) must already list it under incompatible / unknown_if above, because a recognized term with nothing listed
+# against it passes. Composite products (sauces, stocks, pastes, blends) do not belong here unless listed above.
+known_foods:
+  pantry: [water, ice, salt, kosher salt, sea salt, sugar, granulated sugar, brown sugar, powdered sugar, honey,
+           maple syrup, molasses, vinegar, rice vinegar, white vinegar, apple cider vinegar, red wine vinegar,
+           balsamic vinegar, baking soda, baking powder, yeast, cornstarch, oil, olive oil, extra virgin olive oil,
+           vegetable oil, canola oil, sesame oil, coconut oil, neutral oil, cooking spray, vanilla, vanilla extract,
+           cocoa powder, tomato paste, crushed tomatoes, diced tomatoes, canned tomatoes, coconut milk,
+           coconut cream, soy sauce, tamari, coconut aminos, miso, white miso, red miso, peanut butter, almond butter,
+           mustard, dijon mustard, ketchup, mirin, sake, wine, white wine, red wine, beer, chocolate chips]
+  spices_herbs: [pepper, black pepper, white pepper, cumin, turmeric, paprika, smoked paprika, oregano, cinnamon,
+                 nutmeg, chili powder, chili flakes, red pepper flakes, cayenne, ginger, ground ginger, garlic powder,
+                 onion powder, coriander, thyme, rosemary, basil, parsley, cilantro, dill, mint, bay leaf, bay leaves,
+                 chives, sage, cloves, cardamom, sesame seeds, za'atar, sumac, italian seasoning, herbs,
+                 curry powder, garam masala, taco seasoning, five spice]
+  produce: [onion, onions, red onion, yellow onion, white onion, shallot, shallots, garlic, scallion, scallions,
+            green onion, green onions, leek, leeks, tomato, tomatoes, cherry tomatoes, spinach, kale, lettuce,
+            cabbage, carrot, carrots, celery, potato, potatoes, sweet potato, bell pepper, bell peppers, red pepper,
+            green pepper, jalapeno, jalapeño, chili, chilies, chile, zucchini, eggplant, broccoli, cauliflower,
+            cucumber, mushroom, mushrooms, shiitake, corn, peas, green beans, snap peas, avocado, lemon, lemons,
+            lemon juice, lemon zest, lime, limes, lime juice, orange, orange juice, apple, apples, banana, bananas,
+            blueberries, berries, strawberries, raspberries, raisins, squash, butternut squash, pumpkin, beet,
+            radish, bok choy, bean sprouts, ginger root, kombu, wakame, nori, seaweed, wakame seaweed]
+  legumes_grains: [chickpeas, garbanzo beans, beans, black beans, kidney beans, pinto beans, white beans,
+                   cannellini beans, lentils, red lentils, green lentils, split peas, edamame, tofu, silken tofu,
+                   firm tofu, tempeh, rice, white rice, brown rice, jasmine rice, basmati rice, sushi rice,
+                   short grain rice, cooked rice, quinoa, oats, rolled oats, cornmeal, polenta, flour,
+                   all-purpose flour, bread flour, whole wheat flour, wheat flour, self-rising flour, bread,
+                   breadcrumbs, panko, pasta, spaghetti, penne, noodles, rice noodles, tortillas, corn tortillas]
+  nuts_seeds: [peanuts, almonds, cashews, walnuts, pecans, pistachios, pine nuts, sunflower seeds, pumpkin seeds,
+               chia seeds, flaxseed, tahini]
+  animal: [chicken, chicken breast, chicken breasts, chicken thighs, beef, ground beef, steak, pork, bacon, ham,
+           sausage, turkey, ground turkey, lamb, fish, salmon, tuna, cod, shrimp, prawns, egg, eggs, large eggs,
+           egg yolk, egg yolks, egg white, egg whites, milk, whole milk, butter, unsalted butter, salted butter,
+           cheese, cheddar, cheddar cheese, parmesan, parmesan cheese, mozzarella, feta, ricotta, cream,
+           heavy cream, sour cream, yogurt, greek yogurt, buttermilk, cream cheese, ghee, gelatin]

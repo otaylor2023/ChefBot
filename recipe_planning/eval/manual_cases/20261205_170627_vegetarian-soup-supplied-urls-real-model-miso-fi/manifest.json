@@ -1,0 +1,57 @@
+{
+ "case": "20261205_170627_vegetarian-soup-supplied-urls-real-model-miso-fi",
+ "name": "vegetarian soup, supplied URLs, real model (miso fish flakes)",
+ "question": "A vegetarian soup for two, ready in under an hour",
+ "kind": "recheck",
+ "mode": "urls",
+ "extraction": "openrouter:anthropic/claude-haiku-5.5",
+ "scenario": [],
+ "expected": {
+  "status": null,
+  "labels": {
+   "r_162fd787": "needs_clarification",
+   "r_f0a45108": "excluded"
+  },
+  "notes": "Written by Claude during browser testing, 2026-12-05. Homemade Miso Soup must be EXCLUDED under hard vegetarian (katsuobushi = fish; this passed before the fix). Easy Miso Soup must not pass: the dashi packet composition is unknown. Known imprecision: the miso line is also flagged unknown because its usage note mentions dashi.",
+  "author": "claude"
+ },
+ "actual": {
+  "status": "no_match",
+  "labels": {
+   "Easy Miso Soup": "needs_clarification",
+   "Homemade Miso Soup with Tofu": "excluded"
+  }
+ },
+ "matches_expectation_at_save": true,
+ "sources": [
+  {
+   "url": "https://www.justonecookbook.com/10-minute-meal-easy-miso-soup/",
+   "final_url": "https://www.justonecookbook.com/10-minute-meal-easy-miso-soup/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:03:51.924+00:00",
+   "sha256": "7ced0182b2d022da858297ec4ae2307ab284b4f7a064dbf71a88caf277dadf43",
+   "bytes": 596283
+  },
+  {
+   "url": "https://cookieandkate.com/best-lentil-soup-recipe/",
+   "final_url": null,
+   "http_status": 403,
+   "error": "HTTP 403",
+   "retrieved_at": "2026-12-06T01:02:46.537+00:00",
+   "sha256": null,
+   "bytes": 0
+  },
+  {
+   "url": "https://www.justonecookbook.com/homemade-miso-soup/",
+   "final_url": "https://www.justonecookbook.com/homemade-miso-soup/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:02:46.692+00:00",
+   "sha256": "a071f681d1440c9d3cd74ca5b1235ba69d5def9019dd6b76276c6ae7d28af907",
+   "bytes": 612265
+  }
+ ],
+ "recorded_model_responses": 2,
+ "note": "Page captures and model responses are kept locally (recording/, git-ignored) for replay. Review them for sensitive content before sharing."
+}

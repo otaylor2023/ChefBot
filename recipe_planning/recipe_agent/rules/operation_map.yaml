@@ -1,0 +1,16 @@
+# Reviewed mapping: a ChefBot agent's registered skill names -> recipe operations (verbs.yaml vocabulary) they can
+# perform, with the status we will claim. Used by capability.profile_from_agent_config to export a read-only
+# profile from an agent.yaml. A skill name alone never implies more than what is listed here: pick_up does not
+# imply chopping, stirring does not imply every mixing operation. Operations no skill covers are `unsupported`;
+# the export says so instead of dropping them.
+# Reviewer: Claude Code draft from chefbot/agents/real_kitchen/agent.yaml (main c5fac1a) and the 2026-11 hardware
+# notes; for Jack's review.
+version: 1
+skills:
+  go_to:    {operations: {}, note: "base navigation between counters; no food operation by itself"}
+  find:     {operations: {}, note: "camera search; supports other operations, none by itself"}
+  ready:    {operations: {}, note: "arm ready pose"}
+  pick_up:  {operations: {transfer: partial}, note: "pick a whole object from the counter; with place_in this moves a whole item, it does not pour"}
+  place_in: {operations: {transfer: partial}, note: "place a held object into a container"}
+  stir:     {operations: {mix: partial}, note: "spoon stir in a container (simulation skill)"}
+transfer_requires_all: [pick_up, place_in]   # transfer counts only when both are registered

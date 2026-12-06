@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChefBot Recipe Agent</title>
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1d1d1b;--mute:#6b6a64;--line:#e3e1d9;--accent:#2d5d4a;
+--pass:#2f7d4f;--fail:#b3261e;--unk:#a76b00;--chip:#efede6;--hl:#fff4c2;--sim:#6a4fb3;--simbg:#f1edfb}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--panel:#1d1d1b;--ink:#ecebe6;--mute:#a19f97;--line:#33322e;
+--accent:#7fbf9f;--pass:#6fcf97;--fail:#ff8a80;--unk:#f2c14e;--chip:#2a2926;--hl:#3d3618;--sim:#b9a4ff;--simbg:#262037}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header .sub{color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:16px;padding:16px 20px;max-width:1560px;margin:auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+label,.lab{display:block;font-weight:600;font-size:12px;color:var(--mute);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+label.inline{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:500;font-size:13.5px;color:var(--ink);margin:6px 0}
+label.inline input{width:auto;margin-top:3px}
+textarea,select,input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px}
+textarea.json{font:12px/1.35 ui-monospace,Menlo,monospace;height:170px}
+textarea.urls{font:11.5px/1.35 ui-monospace,Menlo,monospace;height:120px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+button{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:7px 12px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}button:disabled{opacity:.5;cursor:wait}
+button.sim{background:var(--sim);border-color:var(--sim)}button.sim.ghost{background:transparent;color:var(--sim)}
+.ex{font-size:12px;color:var(--accent);cursor:pointer;display:block;margin:3px 0;text-decoration:underline dotted;background:none;border:0;padding:0;text-align:left}
+.tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{background:none;color:var(--mute);border:none;border-bottom:2px solid transparent;border-radius:0}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.chip{display:inline-block;background:var(--chip);border-radius:12px;padding:2px 9px;margin:2px;font-size:12px;cursor:pointer;border:1px solid transparent}
+.chip.hard{border-color:var(--fail)}.chip.on{background:var(--hl);border-color:var(--unk)}
+.status{padding:8px 12px;border-radius:8px;background:var(--chip);margin:8px 0}
+.warn{padding:8px 12px;border-radius:8px;background:var(--hl);border:1px solid var(--unk);margin:8px 0}
+.simbox{padding:8px 12px;border-radius:8px;background:var(--simbg);border:1px solid var(--sim);margin:8px 0}
+.simbox b.t{color:var(--sim)}
+fieldset.scen{border:2px dashed var(--sim);border-radius:10px;padding:10px 12px;margin:16px 0 8px;background:var(--simbg)}
+fieldset.scen legend{color:var(--sim);font-weight:700;padding:0 6px}
+.group h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:16px 0 6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+@media (max-width:420px){.cards{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);min-width:0;overflow-wrap:anywhere}
+.card.dim{opacity:.45}.card.hl{outline:2px solid var(--unk)}.card.target{outline:2px dashed var(--sim)}
+.card h4{margin:0 0 4px;font-size:15px}.card a{color:var(--accent)}
+.badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;color:#fff}
+.b-eligible{background:var(--pass)}.b-excluded{background:var(--fail)}
+.b-missing_ingredients,.b-needs_assistance,.b-needs_clarification{background:var(--unk)}
+.dims{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.dim{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line)}
+.v-pass{color:var(--pass)}.v-fail{color:var(--fail);font-weight:700}.v-unknown{color:var(--unk);font-weight:700}
+ul.bl{margin:4px 0 0;padding-left:18px;font-size:12.5px}ul.bl li{margin:2px 0}
+.chg{color:var(--mute)}.small{font-size:12px;color:var(--mute)}
+.ev{border-left:3px solid var(--line);padding:4px 10px;margin:3px 0;font-size:12.5px;overflow-wrap:anywhere}
+.ev.hl{background:var(--hl);border-left-color:var(--unk)}.ev.scen{border-left-color:var(--sim);background:var(--simbg)}
+.ev .st{font:11px ui-monospace,Menlo,monospace;color:var(--accent);margin-right:6px;text-transform:uppercase}
+.ev .err{color:var(--fail)}
+pre{white-space:pre-wrap;font:12px/1.35 ui-monospace,Menlo,monospace;background:var(--bg);padding:8px;border-radius:6px;max-height:420px;overflow:auto}
+.replay{background:var(--unk);color:#000;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+.err{color:var(--fail)}
+#savecase{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><h1>ChefBot Recipe Agent</h1><span class="sub">Request + kitchen snapshot → recipes → checked, evidence-backed options → planning handoff. No robot execution.</span><span id="replay"></span></header>
+<main>
+<section class="panel" aria-label="inputs">
+  <label for="req">Meal request</label>
+  <textarea id="req" rows="3"></textarea>
+  <div id="examples"></div>
+  <label for="fu">Follow-up (optional, e.g. "Actually, make that four servings")</label>
+  <input id="fu">
+  <div class="row"><div><label for="kit">Kitchen preset</label><select id="kit"></select></div>
+  <div><label for="prof">Capability profile</label><select id="prof"></select></div></div>
+  <label for="snap">Kitchen snapshot (editable JSON) <span id="snapstate" class="small"></span></label>
+  <textarea id="snap" class="json" spellcheck="false"></textarea>
+  <div id="snapsum" class="small"></div>
+  <div class="row"><div><label for="mode">Sources</label><select id="mode"></select></div>
+  <div><label for="ext">Extraction</label><select id="ext"></select></div></div>
+  <div id="urlbox" hidden><label for="urls">Supplied URLs (one per line). Only these pages are fetched; no web search runs.</label><textarea id="urls" class="urls" spellcheck="false"></textarea></div>
+  <div class="row"><div><label for="strat">Strategy</label><select id="strat"><option value="loop">loop (failure-informed)</option><option value="one_pass">one pass (baseline)</option></select></div>
+  <div><label for="rounds">Rounds</label><input id="rounds" type="number" value="3" min="1" max="5"></div></div>
+  <div class="row"><div><label for="fetches">Fetches</label><input id="fetches" type="number" value="12" min="1" max="30"></div>
+  <div><label for="wall">Max seconds</label><input id="wall" type="number" value="180" min="10" max="1800"></div>
+  <div><label for="cost">Max $</label><input id="cost" type="number" value="0.50" min="0" max="5" step="0.05"></div></div>
+  <p><button id="go">Find recipes</button> <span id="busy" class="small" role="status"></span></p>
+
+  <fieldset class="scen" aria-label="scenario testing">
+    <legend>Scenario testing (simulated inputs)</legend>
+    <div class="small">These controls build an explicit <b>simulated</b> kitchen snapshot or <b>assumed</b> capability profile and rerun the normal checks on the current results. They never change a verdict, a request constraint or a dietary rule, and they say nothing about the real kitchen or robot.</div>
+    <label class="inline"><input type="checkbox" id="a-skills"> Assume all cooking skills available</label>
+    <label class="inline"><input type="checkbox" id="a-equip"> Assume all equipment available</label>
+    <label class="inline"><input type="checkbox" id="a-qty"> Assume sufficient quantities of listed ingredients</label>
+    <p><button class="sim" id="apply">Apply assumptions &amp; recheck</button></p>
+    <div class="lab">Deliberate scenario around one recipe</div>
+    <select id="target" aria-label="target recipe"><option value="">(run a search first)</option></select>
+    <div class="row" style="margin-top:6px"><select id="kind" aria-label="scenario kind"></select><input id="seed" type="number" value="1" aria-label="seed" style="max-width:90px"></div>
+    <p><button class="sim" id="gen">Generate &amp; recheck</button> <button class="sim ghost" id="rand">Random kitchen (seeded)</button></p>
+    <p><button class="ghost" id="reset">Reset to original inputs</button></p>
+    <div id="active" class="small"></div>
+  </fieldset>
+
+  <label for="runs">Saved runs</label><select id="runs"><option value="">—</option></select>
+</section>
+<section class="panel" aria-label="results">
+  <div class="tabs"><button class="on" data-t="recs">Recommendations</button><button data-t="trace">Trace</button><button data-t="handoff">Handoff</button><button data-t="cases">Regression cases</button></div>
+  <div id="t-recs"><p class="small">Run a request to see results.</p></div>
+  <div id="t-trace" hidden></div>
+  <div id="t-handoff" hidden><p class="small">Select a recipe card to recheck it and build its planning handoff.</p></div>
+  <div id="t-cases" hidden></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);let P=null,RUN=null,HL=null;
+// ORIG: the inputs chosen by the user (preset or edited); BASE: ORIG or a generated scenario; CUR: BASE + assumption switches
+let ORIG=null,BASE=null,CUR=null,VER=0,RUNVER=null,SCEN_DESC=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LBL={eligible:"Eligible (passes modeled constraints)",missing_ingredients:"Missing ingredients only",needs_assistance:"Needs assistance / another capability",needs_clarification:"Needs clarification",excluded:"Excluded"};
+async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function init(){P=await api("/api/presets");$("#req").value=P.examples[0];
+ $("#examples").innerHTML=P.examples.map(e=>`<button class="ex">${esc(e)}</button>`).join("");
+ document.querySelectorAll(".ex").forEach(x=>x.onclick=()=>{$("#req").value=x.textContent});
+ $("#kit").innerHTML=Object.keys(P.kitchens).map(k=>`<option ${k=="home_v1"?"selected":""}>${k}</option>`).join("");
+ $("#prof").innerHTML=`<option value="">(snapshot's own)</option>`+P.profiles.map(k=>`<option>${k}</option>`).join("");
+ $("#mode").innerHTML=P.modes.map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join("");
+ $("#urls").value=P.urls.join("\n");
+ $("#ext").innerHTML=`<option value="">cue pre-screen (no model)</option><option value="gold">recorded human extractions</option>`+P.llm.map(m=>`<option value="${m}">LLM: ${m}</option>`).join("")+(P.llm.length?"":`<option disabled>LLM: no API key found</option>`);
+ $("#kind").innerHTML=P.scenario_kinds.map(k=>`<option value="${k}">${k.replace(/_/g," ")}</option>`).join("");
+ $("#kit").onchange=()=>setOrig(structuredClone(P.kitchens[$("#kit").value]),$("#prof").value||null);
+ $("#prof").onchange=()=>setOrig(ORIG.snapshot,$("#prof").value||null);
+ $("#snap").onchange=onSnapEdit;
+ $("#mode").onchange=()=>{$("#urlbox").hidden=$("#mode").value!="urls"};
+ $("#ext").onchange=()=>{if($("#ext").value.startsWith("openrouter")||$("#ext").value.startsWith("gpt")){if(+$("#fetches").value>4)$("#fetches").value=4;if(+$("#wall").value<300)$("#wall").value=420;if(+$("#cost").value>0.2)$("#cost").value=0.15}};
+ $("#kit").onchange();
+ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+ $("#go").onclick=go;$("#apply").onclick=applyAssume;$("#gen").onclick=()=>genScenario("generate");$("#rand").onclick=()=>genScenario("random");$("#reset").onclick=resetInputs;
+ $("#runs").onchange=async()=>{if($("#runs").value){RUN=await api("/api/run/"+$("#runs").value);RUNVER=null;$("#req").value=RUN.result.request.text;render(true)}};loadRuns();loadCases()}
+function setOrig(snap,prof){ORIG={snapshot:snap,profile:prof};BASE=structuredClone(ORIG);SCEN_DESC=[];["#a-skills","#a-equip","#a-qty"].forEach(s=>$(s).checked=false);setCur(structuredClone(ORIG))}
+function setCur(c){CUR=c;VER++;$("#snap").value=JSON.stringify(CUR.snapshot,null,1);showInputs()}
+function onSnapEdit(){let s;try{s=JSON.parse($("#snap").value)}catch(e){$("#snapstate").innerHTML=`<span class="err">invalid JSON: ${esc(e.message)}</span>`;return}
+ // a hand edit becomes the new original input (scenario assumptions are cleared so nothing hidden carries over)
+ ORIG={snapshot:s,profile:typeof CUR.profile=="string"||CUR.profile==null?CUR.profile:ORIG.profile};BASE=structuredClone(ORIG);SCEN_DESC=[];
+ ["#a-skills","#a-equip","#a-qty"].forEach(x=>$(x).checked=false);CUR=structuredClone(ORIG);VER++;showInputs()}
+function profName(p){return p==null?"(snapshot's own)":typeof p=="string"?p:p.name}
+function showInputs(){const s=CUR.snapshot;$("#snapstate").textContent="";
+ $("#snapsum").innerHTML=`${esc(s.id)}@v${esc(s.version)} · ${(s.ingredients||[]).length} ingredients · ${(s.equipment||[]).length} equipment · profile ${esc(profName(CUR.profile))}`;
+ const sim=[...(s.scenario?.assumptions||[]),...((CUR.profile&&CUR.profile.scenario)?CUR.profile.scenario.assumptions:[])];
+ $("#active").innerHTML=sim.length?`<div class="simbox"><b class="t">Active simulated inputs</b><ul class="bl">${sim.map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`:"No simulated inputs: using the original kitchen and profile.";
+ staleBanner()}
+function staleBanner(){const b=$("#stale");if(!b)return;b.hidden=!(RUN&&RUNVER!==null&&RUNVER!==VER)||RUNVER==null}
+async function loadRuns(){const r=await api("/api/runs");$("#runs").innerHTML=`<option value="">—</option>`+r.map(x=>`<option>${x}</option>`).join("")}
+function tab(t){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t==t));["recs","trace","handoff","cases"].forEach(x=>$("#t-"+x).hidden=x!=t)}
+function budget(){return {max_fetches:+$("#fetches").value,max_rounds:+$("#rounds").value,max_wall_s:+$("#wall").value,max_cost_usd:+$("#cost").value}}
+async function go(){const ext=$("#ext").value;$("#go").disabled=true;const ver=VER;
+ try{const j=await api("/api/run",{request:$("#req").value,followups:[$("#fu").value],snapshot:CUR.snapshot,profile:CUR.profile,
+  strategy:$("#strat").value,mode:$("#mode").value,urls:$("#urls").value.split("\n"),llm:ext&&ext!="gold"?ext:null,gold_replay:ext=="gold",budget:budget()});
+  for(;;){await sleep(800);const s=await api("/api/job/"+j.job);$("#busy").textContent=`running ${s.elapsed_s}s · ${s.events} trace events · ${s.last}`;
+   if(s.status=="done"){RUN=s.run;RUNVER=ver;render(false);break}if(s.status=="error")throw new Error(s.error);if(s.status=="unknown")throw new Error("job lost (server restarted?)")}
+  loadRuns()}
+ catch(e){$("#t-recs").innerHTML=`<p class="err">Error: ${esc(e.message)}</p>`}finally{$("#go").disabled=false;$("#busy").textContent=""}}
+async function recheck(){if(!RUN){alert("Run a search first: rechecks re-evaluate a run's recipes.");return}
+ const ver=VER;$("#busy").textContent="rechecking…";try{RUN=await api("/api/recheck",{run_id:RUN.result.run_id,snapshot:CUR.snapshot,profile:CUR.profile});RUNVER=ver;render(false);loadRuns()}
+ catch(e){alert("Recheck failed: "+e.message)}finally{$("#busy").textContent=""}}
+async function applyAssume(){try{const r=await api("/api/scenario",{action:"assume",flags:{skills:$("#a-skills").checked,equipment:$("#a-equip").checked,quantities:$("#a-qty").checked},snapshot:BASE.snapshot,profile:BASE.profile});
+ setCur({snapshot:r.snapshot,profile:r.profile});await recheck()}catch(e){alert(e.message)}}
+async function genScenario(action){if(action=="generate"&&!$("#target").value){alert("Pick a target recipe (run a search first).");return}
+ try{const r=await api("/api/scenario",{action,kind:$("#kind").value,seed:+$("#seed").value,run_id:RUN&&RUN.result.parent_run||RUN&&RUN.result.run_id,candidate_id:$("#target").value,snapshot:ORIG.snapshot,profile:ORIG.profile});
+  BASE={snapshot:r.snapshot,profile:r.profile};["#a-skills","#a-equip","#a-qty"].forEach(x=>$(x).checked=false);setCur(structuredClone(BASE));await recheck()}catch(e){alert("Scenario: "+e.message)}}
+function resetInputs(){setOrig(structuredClone(P.kitchens[$("#kit").value]),$("#prof").value||null);if(RUN)recheck()}
+function cons(){return RUN.result.request.constraints}
+function render(saved){const R=RUN.result;HL=null;
+ $("#replay").innerHTML=saved?`<span class="replay">SAVED RUN: recorded results, not a new search</span>`:"";
+ const recs=Object.fromEntries(R.recommendations.map(r=>[r.candidate_id,r]));
+ const tgt=R.scenario?.snapshot?.target?.id;
+ let h=`<div id="stale" class="warn" hidden><b>Inputs changed since these results.</b> The labels below were computed with the earlier kitchen/profile. <button class="ghost" id="rc">Recheck against current inputs</button> Selecting a recipe always rechecks against the current inputs.</div>`;
+ if(R.scenario){const all=Object.values(R.scenario).flatMap(x=>x.assumptions||[]);
+  h+=`<div class="simbox"><b class="t">SIMULATED INPUTS: results are under these assumptions, not the real kitchen or robot</b><ul class="bl">${all.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`;
+  if(RUN.scenario_check){const c=RUN.scenario_check;h+=`<div>Scenario check for the target recipe: <b class="${c.ok?"v-pass":"v-fail"}">${c.ok?"as built":"NOT as built"}</b> · expected ${esc(JSON.stringify(c.expected))} · got ${esc(JSON.stringify(c.got))} · label ${esc(c.label)}</div>`}
+  h+=`</div>`}
+ h+=`<div><b>Constraints</b> <span class="small">(click one to see where it was applied)</span><br>`+cons().map(c=>`<span class="chip ${c.force}" data-c="${c.id}" title="${esc(c.source_text)}">${c.id} · ${c.force} · ${esc(c.kind)}: ${esc(c.value)}${c.scope.includes("shared")?"":" ("+c.scope.join(",")+")"}</span>`).join("")+`</div>`;
+ if(R.request.servings)h+=`<div class="small">Servings: ${R.request.servings} (${esc(R.request.servings_source)})</div>`;
+ if(R.request.assumptions.length)h+=`<div class="small">Request assumptions: ${R.request.assumptions.map(esc).join(" · ")}</div>`;
+ const m=R.metrics,src=R.providers.search||"";
+ h+=`<div class="status"><b>${esc(R.status)}</b> · stop: ${esc(R.stop_reason)} · kitchen ${esc(R.snapshot.id)}@v${R.snapshot.version} · profile ${esc(R.profile.name)} (${esc(R.profile.environment)}) · ${R.strategy}${R.parent_run?` · <b>recheck</b> of ${esc(R.parent_run)} (no new search)`:""}<br>sources: ${esc(src)}${src.includes("supplied-URL")?" <b>(supplied-URL mode)</b>":""} · extraction: ${esc(R.providers.extract)} · searches ${m.searches}, fetches ${m.fetches} (${m.fetch_errors} failed) · ${m.wall_s}s${m.llm?` · model ${esc(m.llm.served.map(s=>s.model+" via "+s.provider).join(", ")||m.llm.model_requested)} · ${m.llm.calls} calls · $${m.llm.cost_usd} (${esc(m.llm.cost_source.join(","))})${m.llm.errors.length?` · <span class="err">${m.llm.errors.length} model errors</span>`:""}`:""}</div>`;
+ h+=`<p><button class="ghost" id="savebtn">Save this run as a regression case…</button></p><div id="savecase" hidden></div>`;
+ if(R.status=="needs_clarification"&&!R.recommendations.length)h+=`<div class="status"><b>Question before searching:</b><br>${R.next_steps.map(esc).join("<br>")}</div>`;
+ const grp=(t,ids)=>`<div class="group"><h3>${t} (${ids.length})</h3><div class="cards">${ids.map(i=>card(recs[i],i==tgt)).join("")||'<p class="small">none</p>'}</div></div>`;
+ const shown=new Set([...R.shortlist,...R.conditional,...R.excluded]);const rest=R.recommendations.map(r=>r.candidate_id).filter(i=>!shown.has(i));
+ h+=grp("Eligible under the supplied snapshot",R.shortlist)+grp("Conditional alternatives",R.conditional)+grp("Excluded",R.excluded)+(rest.length?grp("Other results (beyond the display limit)",rest):"");
+ if(R.next_steps.length&&R.status!="needs_clarification")h+=`<div class="group"><h3>Next steps (labeled; nothing relaxed automatically)</h3><ul class="bl">${R.next_steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`;
+ $("#t-recs").innerHTML=h;$("#rc").onclick=recheck;$("#savebtn").onclick=saveDialog;staleBanner();
+ document.querySelectorAll(".chip[data-c]").forEach(c=>c.onclick=()=>highlight(c.dataset.c));
+ document.querySelectorAll("button[data-sel]").forEach(b=>b.onclick=()=>select(b.dataset.sel));
+ const cs=Object.values(R.candidates),prevT=$("#target").value,selT=tgt||(cs.some(c=>c.id==prevT)?prevT:"");
+ $("#target").innerHTML=cs.length?cs.map(c=>`<option value="${c.id}" ${c.id==selT?"selected":""}>${esc(c.title)}</option>`).join(""):`<option value="">(no recipes in this run)</option>`;
+ renderTrace();renderHandoff();tab("recs");showResults()}
+function showResults(){const r=document.querySelector('section[aria-label="results"]');if(r.getBoundingClientRect().top<0)r.scrollIntoView({block:"start"})}
+function card(r,isT){if(!r)return"";const d=Object.entries(r.dimensions).filter(([k])=>k!="extraction"||r.dimensions.extraction!="pass");
+ const bl=r.blockers.slice(0,8).map(b=>`<li><span class="v-${b.verdict}">${b.dimension}/${b.verdict}</span> ${esc(b.explanation)} <span class="chg">→ ${esc(b.change_needed)}</span></li>`).join("");
+ const p=r.preference;return `<div class="card ${isT?"target":""}" data-cid="${r.candidate_id}"><h4>${esc(r.title)}</h4>${isT?`<div class="small" style="color:var(--sim)">scenario target</div>`:""}
+ <span class="badge b-${r.label}">${LBL[r.label]}</span> <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="small">source</a>
+ <div class="dims">${d.map(([k,v])=>`<span class="dim v-${v}">${k}: ${v}</span>`).join("")}</div>
+ ${r.variant_changes.length?`<div class="small">Variant: ${r.variant_changes.map(esc).join("; ")}</div>`:""}
+ ${p.matched.length||p.missed.length?`<div class="small">Preferences matched: ${p.matched.map(esc).join(", ")||"none"}; missed: ${p.missed.map(esc).join(", ")||"none"}</div>`:""}
+ ${bl?`<ul class="bl">${bl}</ul>`:""}${r.blockers.length>8?`<div class="small">+${r.blockers.length-8} more blockers (see Trace)</div>`:""}<p><button class="ghost" data-sel="${r.candidate_id}">Select → recheck &amp; handoff</button></p></div>`}
+function highlight(cid){HL=HL==cid?null:cid;document.querySelectorAll(".chip[data-c]").forEach(c=>c.classList.toggle("on",c.dataset.c==HL));
+ const R=RUN.result;document.querySelectorAll(".card").forEach(el=>{const r=R.recommendations.find(x=>x.candidate_id==el.dataset.cid);
+  const hit=HL&&r.results.some(x=>x.constraint_id==HL&&x.verdict!="pass");el.classList.toggle("hl",!!hit);el.classList.toggle("dim",!!HL&&!hit)});renderTrace()}
+function renderTrace(){const T=RUN.trace;const titles=Object.fromEntries(Object.values(RUN.result.candidates).map(c=>[c.id,c.title]));
+ const counts={};T.forEach(e=>counts[e.stage]=(counts[e.stage]||0)+1);
+ let h=`<div class="small">${T.length} events · ${Object.entries(counts).map(([k,v])=>`${k} ${v}`).join(" · ")}${HL?` · highlighting ${HL}`:""}</div>`;
+ h+=T.map(e=>{const hit=HL&&e.constraint_ids.includes(HL);const sc=e.stage=="scenario"||(e.output&&e.output.scenario);return `<div class="ev ${hit?"hl":""} ${sc?"scen":""}"><span class="st">${esc(e.stage)}</span>${e.candidate_id?`<b>${esc(titles[e.candidate_id]||e.candidate_id)}</b>: `:""}${esc(e.summary)}${e.error?` <span class="err">${esc(e.error)}</span>`:""}${e.latency_ms!=null?` <span class="small">${e.latency_ms} ms</span>`:""}${e.cost_usd?` <span class="small">$${e.cost_usd}</span>`:""}${e.evidence&&e.evidence.length?`<div class="small">evidence: ${e.evidence.slice(0,4).map(v=>esc(v.kind+": "+v.text)).join(" | ")}</div>`:""}</div>`}).join("");
+ $("#t-trace").innerHTML=h}
+async function select(cid){$("#busy").textContent="rechecking selection against current inputs…";
+ try{RUN=await api("/api/select",{run_id:RUN.result.run_id,candidate_id:cid,snapshot:CUR.snapshot,profile:CUR.profile});const keep=RUNVER;render(false);RUNVER=keep;staleBanner();renderHandoff(cid);tab("handoff");showResults()}
+ catch(e){alert("Select failed: "+e.message)}finally{$("#busy").textContent=""}}
+function renderHandoff(cid){const H=RUN.handoffs;const k=cid||Object.keys(H).pop();if(!k){$("#t-handoff").innerHTML=`<p class="small">Select a recipe card to recheck it and build its planning handoff.</p>`;return}const h=H[k];
+ const v=h.validation;let s=`<h3 style="margin-top:0">${esc(h.recipe.title)} <span class="badge b-${h.eligibility=="eligible"?"eligible":"excluded"}">${h.eligibility.toUpperCase()}</span></h3>
+ <div class="small">${esc(h.note)}</div>`;
+ if(h.scenario){s+=`<div class="simbox"><b class="t">Built from SIMULATED inputs</b><ul class="bl">${Object.values(h.scenario).flatMap(x=>x.assumptions||[]).map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`}
+ s+=`<div class="status">Rechecked at selection against <b>${esc(h.snapshot)}</b> (content ${esc(v.snapshot_fingerprint||"?")}) with <b>${esc(h.profile)}</b> → ${LBL[h.label]}${v.stale_snapshot?" · <b>kitchen changed since the search</b>":""}${v.profile_changed?" · <b>profile changed since the search</b>":""}${v.label_changed_on_recheck?` · label at search: ${esc(v.label_at_search)}`:""} · cycles: ${v.cycles.length?esc(v.cycles.join(",")):"none"} · unsupported steps: ${v.unsupported_steps.length}</div>`;
+ if(h.remaining_blockers.length)s+=`<b>Remaining blockers</b><ul class="bl">${h.remaining_blockers.map(b=>`<li><span class="v-${b.verdict}">${b.dimension}/${b.verdict}</span> ${esc(b.explanation)} <span class="chg">→ ${esc(b.change_needed)}</span></li>`).join("")}</ul>`;
+ s+=`<b>Steps</b> <span class="small">(dependencies: ${esc(h.dependency_source)})</span><div class="tbl"><table><tr><th>id</th><th>after</th><th>capability</th><th>source wording</th></tr>${h.steps.map(x=>`<tr><td>${x.id}</td><td>${x.depends_on.join(", ")||"–"}</td><td class="v-${x.capability}">${x.capability}</td><td>${esc(x.text)}<div class="small">${esc(x.operations.join(", "))} · ${esc(x.capability_notes.join("; "))}</div></td></tr>`).join("")}</table></div>`;
+ s+=`<b>Ingredients</b><div class="tbl"><table>${h.requirements.ingredients.map(i=>`<tr><td>${esc(i.source_line)}</td><td class="v-${i.kitchen}">${esc(i.kitchen)}</td><td class="small">${esc(i.kitchen_note||"")}</td></tr>`).join("")}</table></div>`;
+ if(h.assumptions.length)s+=`<b>Assumptions</b><ul class="bl">${h.assumptions.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`;
+ s+=`<details><summary>Raw handoff JSON</summary><pre>${esc(JSON.stringify(h,null,1))}</pre></details>`;$("#t-handoff").innerHTML=s}
+function saveDialog(){const R=RUN.result,box=$("#savecase");box.hidden=false;
+ const opts=["", "eligible","missing_ingredients","needs_assistance","needs_clarification","excluded"];
+ box.innerHTML=`<b>Save as a manual regression case</b><div class="small">Stored in eval/manual_cases/, separate from the untouched evaluation sets. Saves the question, kitchen, profile, assumptions, source recording and this actual result. Leave an expectation blank to not check it. A case whose actual result differs from your expectation is saved as a <b>failing</b> case.</div>
+ <label for="cauthor">Expectation written by</label><select id="cauthor"><option value="jack">Jack (manual)</option><option value="claude">Claude</option></select>
+ <label for="cname">Case name</label><input id="cname" value="${esc(R.request.text.slice(0,50))}">
+ <label for="cstat">Expected status (actual: ${esc(R.status)})</label><select id="cstat">${["","success","partial","no_match","needs_clarification"].map(o=>`<option value="${o}">${o||"(don't check)"}</option>`).join("")}</select>
+ <div class="lab">Expected label per recipe</div><div class="tbl"><table>${R.recommendations.map(r=>`<tr><td>${esc(r.title)}</td><td class="small">actual: ${esc(r.label)}</td><td><select data-exp="${r.candidate_id}" aria-label="expected label for ${esc(r.title)}">${opts.map(o=>`<option value="${o}">${o||"(don't check)"}</option>`).join("")}</select></td></tr>`).join("")}</table></div>
+ <label for="cnotes">Expected behaviour (your words)</label><textarea id="cnotes" rows="3"></textarea>
+ <p><button id="csave">Save case</button> <button class="ghost" id="ccancel">Cancel</button> <span id="cmsg" class="small"></span></p>`;
+ $("#ccancel").onclick=()=>box.hidden=true;
+ $("#csave").onclick=async()=>{const labels={};document.querySelectorAll("select[data-exp]").forEach(s=>{if(s.value)labels[s.dataset.exp]=s.value});
+  if(!$("#cnotes").value.trim()&&!Object.keys(labels).length&&!$("#cstat").value){$("#cmsg").innerHTML=`<span class="err">State at least one expectation (status, a label, or notes).</span>`;return}
+  try{const r=await api("/api/save_case",{run_id:R.run_id,name:$("#cname").value,expected:{status:$("#cstat").value||null,labels,notes:$("#cnotes").value,author:$("#cauthor").value}});
+   const c=r.cases.find(x=>x.id==r.case);$("#cmsg").innerHTML=`saved <code>${esc(r.path)}</code> · ${c&&c.matches_expectation_at_save?'<span class="v-pass">matches your expectation</span>':'<span class="v-fail">differs from your expectation (kept as a failing case)</span>'}`;loadCases()}
+  catch(e){$("#cmsg").innerHTML=`<span class="err">${esc(e.message)}</span>`}}}
+async function loadCases(){const cs=await api("/api/cases");
+ $("#t-cases").innerHTML=`<p class="small">Manually explored cases (eval/manual_cases/). They are kept apart from the untouched evaluation sets; replay them offline with <code>python -m recipe_agent cases</code>.</p>`+
+ (cs.length?`<div class="tbl"><table><tr><th>case</th><th>question</th><th>inputs</th><th>at save</th><th>expected behaviour (author)</th></tr>${cs.map(c=>`<tr><td>${esc(c.name)}<div class="small">${esc(c.id)}</div></td><td>${esc(c.question)}</td><td class="small">${esc(c.kind)} · ${esc(c.mode)} · ${esc(c.extraction)}${c.scenario?' · <b style="color:var(--sim)">simulated</b>':""}</td><td class="${c.matches_expectation_at_save?"v-pass":"v-fail"}">${c.matches_expectation_at_save?"meets expectation":"FAILING"}</td><td class="small"><b>${esc(c.author)}</b>: ${esc(c.notes)}</td></tr>`).join("")}</table></div>`:`<p class="small">No cases saved yet.</p>`)}
+init();
+</script>
+</body>
+</html>

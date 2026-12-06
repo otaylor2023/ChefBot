@@ -1,0 +1,16 @@
+# Reviewed mass-per-volume equivalents (g per ml) for a few common ingredients, so "2 tablespoons butter" can be
+# compared with "200 g butter". Approximate kitchen values (e.g. butter: 1 US tbsp ~ 14 g; flour, spooned: 1 cup ~
+# 125 g; granulated sugar: 1 cup ~ 200 g). Only names listed here convert; everything else stays unknown.
+# Status: DRAFT for Jack's review (2026-12-05). The explanation of every converted comparison names this table.
+version: draft-1
+g_per_ml:
+  butter: 0.96
+  water: 1.0
+  milk: 1.03
+  sugar: 0.85
+  flour: 0.53
+  rice: 0.78
+  olive oil: 0.91
+  vegetable oil: 0.92
+  honey: 1.42
+  salt: 1.2

@@ -1,0 +1,817 @@
+{
+ "id": "20261205_170637_vegetarian-soup-should-be-found-among-supplied-u",
+ "name": "vegetarian soup should be found among supplied URLs",
+ "created_at": "2026-12-05T17:06:37",
+ "origin": "manual exploration (UI); not part of the evaluation sets",
+ "kind": "run",
+ "question": "A vegetarian soup for two, ready in under an hour",
+ "followups": [],
+ "request": {
+  "id": "req_d4ec7b9f",
+  "text": "A vegetarian soup for two, ready in under an hour",
+  "meal": null,
+  "servings": 2,
+  "servings_source": "for two",
+  "guests": [],
+  "constraints": [
+   {
+    "id": "c1",
+    "kind": "diet",
+    "value": "vegetarian",
+    "force": "hard",
+    "scope": [
+     "shared"
+    ],
+    "source_text": "A vegetarian soup for two, ready in under an hour",
+    "origin": "parsed",
+    "note": null
+   },
+   {
+    "id": "c2",
+    "kind": "dish",
+    "value": "soup",
+    "force": "soft",
+    "scope": [
+     "shared"
+    ],
+    "source_text": "A vegetarian soup for two, ready in under an hour",
+    "origin": "parsed",
+    "note": null
+   },
+   {
+    "id": "c3",
+    "kind": "max_time",
+    "value": "60",
+    "force": "hard",
+    "scope": [
+     "shared"
+    ],
+    "source_text": "A vegetarian soup for two, ready in under an hour",
+    "origin": "parsed",
+    "note": null
+   }
+  ],
+  "assumptions": [
+   "'vegetarian' has no 'must'/'prefer' wording; treated as a requirement",
+   "'under an hour' treated as a time limit; say 'ideally' to make it a preference"
+  ],
+  "clarifications": [],
+  "history": []
+ },
+ "snapshot": {
+  "id": "kitchen-home",
+  "version": 1,
+  "captured_at": "2026-12-05T17:00:00Z",
+  "capability_profile": "home_cook",
+  "ingredients": [
+   {
+    "id": "k1",
+    "name": "egg",
+    "quantity": {
+     "amount": 6.0,
+     "unit": "count",
+     "raw": "6"
+    },
+    "state": "raw",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k2",
+    "name": "spinach",
+    "quantity": {
+     "amount": 300.0,
+     "unit": "g",
+     "raw": "300 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k3",
+    "name": "onion",
+    "quantity": {
+     "amount": 3.0,
+     "unit": "count",
+     "raw": "3"
+    },
+    "state": "whole",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k4",
+    "name": "garlic",
+    "quantity": {
+     "amount": 8.0,
+     "unit": "clove",
+     "raw": "8 cloves"
+    },
+    "state": "whole",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k5",
+    "name": "chicken breast",
+    "quantity": {
+     "amount": 500.0,
+     "unit": "g",
+     "raw": "500 g"
+    },
+    "state": "raw",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k6",
+    "name": "rice",
+    "quantity": {
+     "amount": 1000.0,
+     "unit": "g",
+     "raw": "1000 g"
+    },
+    "state": "raw",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k7",
+    "name": "chickpeas",
+    "quantity": {
+     "amount": 2.0,
+     "unit": "can",
+     "raw": "2 cans"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": true,
+     "vegan": true
+    },
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k8",
+    "name": "tomato",
+    "quantity": {
+     "amount": 4.0,
+     "unit": "count",
+     "raw": "4"
+    },
+    "state": "whole",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k9",
+    "name": "coconut milk",
+    "quantity": {
+     "amount": 1.0,
+     "unit": "can",
+     "raw": "1 can"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k10",
+    "name": "tamari",
+    "quantity": {
+     "amount": 250.0,
+     "unit": "ml",
+     "raw": "250 ml"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": true
+    },
+    "composition": null,
+    "evidence": "bottle label: 'gluten-free tamari'",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k11",
+    "name": "soy sauce",
+    "quantity": {
+     "amount": 250.0,
+     "unit": "ml",
+     "raw": "250 ml"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": false
+    },
+    "composition": null,
+    "evidence": "bottle label lists wheat",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k12",
+    "name": "butter",
+    "quantity": {
+     "amount": 200.0,
+     "unit": "g",
+     "raw": "200 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k13",
+    "name": "milk",
+    "quantity": {
+     "amount": 1000.0,
+     "unit": "ml",
+     "raw": "1000 ml"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k14",
+    "name": "cheddar cheese",
+    "quantity": {
+     "amount": 200.0,
+     "unit": "g",
+     "raw": "200 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k15",
+    "name": "spaghetti",
+    "quantity": {
+     "amount": 500.0,
+     "unit": "g",
+     "raw": "500 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": false
+    },
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k16",
+    "name": "bell pepper",
+    "quantity": {
+     "amount": 3.0,
+     "unit": "count",
+     "raw": "3"
+    },
+    "state": "whole",
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k17",
+    "name": "ginger",
+    "quantity": {
+     "amount": 50.0,
+     "unit": "g",
+     "raw": "50 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k18",
+    "name": "potato",
+    "quantity": {
+     "amount": 1000.0,
+     "unit": "g",
+     "raw": "1000 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k19",
+    "name": "curry powder",
+    "quantity": {
+     "amount": 147.868,
+     "unit": "ml",
+     "raw": "10 tablespoons"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": null
+    },
+    "composition": null,
+    "evidence": "jar, no label facts recorded",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k20",
+    "name": "tofu",
+    "quantity": {
+     "amount": 400.0,
+     "unit": "g",
+     "raw": "400 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k21",
+    "name": "cornstarch",
+    "quantity": {
+     "amount": 295.736,
+     "unit": "ml",
+     "raw": "20 tablespoons"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k22",
+    "name": "lemon",
+    "quantity": {
+     "amount": 2.0,
+     "unit": "count",
+     "raw": "2"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {},
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   },
+   {
+    "id": "k23",
+    "name": "flour",
+    "quantity": {
+     "amount": 1000.0,
+     "unit": "g",
+     "raw": "1000 g"
+    },
+    "state": null,
+    "available": true,
+    "accessible": null,
+    "location": null,
+    "facts": {
+     "gluten_free": false
+    },
+    "composition": null,
+    "evidence": "supplied snapshot",
+    "quantity_assumption": null
+   }
+  ],
+  "equipment": [
+   {
+    "id": "e1",
+    "name": "stovetop",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e2",
+    "name": "oven",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e3",
+    "name": "12-inch skillet",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e4",
+    "name": "nonstick frying pan",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e5",
+    "name": "saucepan",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e6",
+    "name": "large pot",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e7",
+    "name": "baking sheet",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e8",
+    "name": "chef's knife",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e9",
+    "name": "cutting board",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e10",
+    "name": "mixing bowl",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e11",
+    "name": "spatula",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e12",
+    "name": "wooden spoon",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e13",
+    "name": "whisk",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e14",
+    "name": "box grater",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e15",
+    "name": "colander",
+    "available": true,
+    "note": null
+   },
+   {
+    "id": "e16",
+    "name": "pot lid",
+    "available": true,
+    "note": null
+   }
+  ],
+  "staples": [
+   "salt",
+   "black pepper",
+   "pepper",
+   "water",
+   "olive oil",
+   "vegetable oil",
+   "cumin",
+   "turmeric",
+   "paprika",
+   "oregano"
+  ],
+  "inventory_complete": true,
+  "equipment_complete": true,
+  "notes": [
+   "FIXTURE: a hand-written home kitchen standing in for perception. Amounts as the user would state them."
+  ],
+  "scenario": null
+ },
+ "profile": {
+  "name": "home_cook",
+  "version": "1",
+  "environment": "human",
+  "agent": null,
+  "interface": null,
+  "evidence": [
+   "a person can perform every verbs.yaml operation given the equipment (assumption stated by the user)"
+  ],
+  "operations": {
+   "crack": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "cut": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "beat": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "mix": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "knead": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "shape": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "blend": {
+    "status": "supported",
+    "primitives": [],
+    "note": "needs a blender (equipment check)",
+    "preconditions": [],
+    "evidence": null
+   },
+   "measure": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "season": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "transfer": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "portion": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "melt": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "cook": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "bake": {
+    "status": "supported",
+    "primitives": [],
+    "note": "needs an oven (equipment check)",
+    "preconditions": [],
+    "evidence": null
+   },
+   "cool": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "wait": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "drain": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "garnish": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "preheat": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "heat": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "prepare_container": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "cover": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "uncover": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "turn_off": {
+    "status": "supported",
+    "primitives": [],
+    "note": null,
+    "preconditions": [],
+    "evidence": null
+   },
+   "other": {
+    "status": "unknown",
+    "primitives": [],
+    "note": "verb outside the vocabulary: review",
+    "preconditions": [],
+    "evidence": null
+   }
+  },
+  "default_status": "unsupported",
+  "scenario": null
+ },
+ "scenario": null,
+ "strategy": "loop",
+ "budget": {
+  "max_rounds": 1,
+  "max_fetches": 3,
+  "max_results": 3,
+  "results_per_query": 8,
+  "max_wall_s": 420,
+  "max_cost_usd": 0.15,
+  "max_conditional": 5
+ },
+ "providers": {
+  "search": "record(supplied-URL mode (no web search))",
+  "fetch": "record(supplied-URL mode (no web search))",
+  "extract": "openrouter:anthropic/claude-haiku-5.5"
+ },
+ "mode": "urls",
+ "extraction": "openrouter:anthropic/claude-haiku-5.5",
+ "source_run": "20261205_170246_fddd_urls_loop",
+ "parent_run": null,
+ "expected": {
+  "status": "partial",
+  "labels": {},
+  "notes": "Written by Claude during browser testing, 2026-12-05. Expected at least one eligible vegetarian soup (cookieandkate lentil soup is in the list). Actual: no_match because that page returned HTTP 403 to the fetcher. Kept as a FAILING case.",
+  "author": "claude"
+ },
+ "actual": {
+  "status": "no_match",
+  "labels": {
+   "r_162fd787": "needs_clarification",
+   "r_f0a45108": "excluded"
+  },
+  "titles": {
+   "r_f0a45108": "Homemade Miso Soup with Tofu",
+   "r_162fd787": "Easy Miso Soup"
+  },
+  "shortlist": []
+ },
+ "matches_expectation_at_save": false
+}
