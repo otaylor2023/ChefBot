@@ -1,4 +1,4 @@
-"""FixtureActuator: open and close fixtures (doors, drawers).
+"""FixtureActuator: open and close fixtures (doors, drawers), turn appliances on and off, cover and uncover pots.
 
 Scripted in sim for v0.1; a real implementation (arm on the handle) keeps the
 same interface.
@@ -17,6 +17,8 @@ CLOSED = "closed"
 ON = "on"
 OFF = "off"
 UNKNOWN = "unknown"
+COVERED = "covered"
+UNCOVERED = "uncovered"
 
 
 class FixtureActuator(ABC):
@@ -36,6 +38,14 @@ class FixtureActuator(ABC):
     def set_power(self, appliance: Detection, on: bool) -> ActuationResult:
         """Turn a burner (its knob) or an appliance on or off."""
         return ActuationResult(False, True, f"the {appliance.label} cannot be turned on or off here")
+
+    def get_cover(self, target: Detection) -> str:
+        """COVERED | UNCOVERED for a pot or pan, UNKNOWN for anything else (or with no lid model)."""
+        return UNKNOWN
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> ActuationResult:
+        """Put a lid on `target` (`lid`, or the nearest free lid) or take its lid off and set it aside."""
+        return ActuationResult(False, True, f"the {target.label} cannot be covered here")
 
     def swept_xy(self, fixture: Detection, open: bool) -> np.ndarray | None:
         """World xy points (N, 2) the fixture passes through on its way to the

@@ -86,6 +86,7 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
         build_map(env, map_dir)
     stack: RoboCasaStack = wire_stack(env, map_dir, RobotConfig.load())
     kitchen = RoboCasaKitchen(env, stack.robot._fixture_actuator, Timing.load(spec.get("timing")))
+    stack.detector.doneness_of = kitchen.doneness  # check_doneness: the cook model, as a doneness classifier would see it
     rules = spec.get("success") or {}
 
     def success(tools_called: list[str]) -> dict:

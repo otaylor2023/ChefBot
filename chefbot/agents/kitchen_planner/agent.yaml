@@ -10,6 +10,7 @@ skills:                     # its registry: the name it calls each skill by -> o
                             # offered when it fits the session's env and interface. The robot-moving tools:
   align: align/robotapi_v1
   close: close/robotapi_v1
+  cover: cover/robotapi_v1          # cover, uncover, check_doneness: offered with the chefbot library only
   go_to: go_to/robotapi_v1
   lift_out: lift_out/robotapi_v1
   lower_into: lower_into/robotapi_v1
@@ -22,11 +23,13 @@ skills:                     # its registry: the name it calls each skill by -> o
   stir: stir/robotapi_v1
   turn_off: turn_off/robotapi_v1
   turn_on: turn_on/robotapi_v1
+  uncover: uncover/robotapi_v1
 tools: go_to, align, pick, ...
 tools:                      # the tools it gets from chefbot/tools (the ones that do not move the robot)
   - detect                  # perception
   - nearby
   - holding
+  - check_doneness
   - get_pose
   - wait                    # motion
   - get_status

@@ -1,5 +1,6 @@
 # The RoboCasa kitchen (chefbot/environments/robocasa/kitchen_state.py): MuJoCo geometry gives on / inside / held, and
-# heat accumulates on food inside cookware on a lit burner. In lists, $name stands for that whole group.
+# heat accumulates on food inside cookware on a lit burner, down in a toaster that is on, or in (cookware in) an oven
+# or microwave that is on. In lists, $name stands for that whole group.
 kinds:
   cookware: [pan, pot, saucepan, kettle]
   containers: [$cookware, bowl, mug, cup, fridge, microwave, oven, dishwasher, sink, toaster]
@@ -9,11 +10,15 @@ kinds:
          apple, banana, orange, kiwi, strawberry, grapes]               # fruit: served raw (default cook stages if heated)
   openable: [fridge, microwave, oven, dishwasher]
   utensils: [wooden spoon, spoon, spatula, whisk, ladle]   # stirred with, held
+  lids: [saucepan lid, pot lid, lid]   # cover / uncover put one on cookware (environments/robocasa/lids.py)
+  powered: [toaster, oven, microwave]  # turn_on / turn_off (environments/robocasa/appliances.py)
   serving: [plate]   # things sit "on" it (not a container); listed so its 3D model names a kind
 spoiled: [burnt, overcooked]
 represents:
   cooked: {shows: "<food>: cook state = <stage>", how: "seconds inside cookware on a lit burner, staged by timing.yaml"}
   heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
+  temp_c: {shows: "oven: on (for m:ss)", how: "the oven on or off (its knob at about 180 C); no temperature", approximate: true}
+  covered: {shows: "<cookware>: covered by <lid>", how: "a lid resting over the cookware's opening (scripted cover)"}
 # The 3D model each job object uses (a path under robocasa/models/assets/objects; objaverse/ when no set is named).
 # A web job gets a RoboCasa section only when every object has one.
 models:
@@ -46,3 +51,6 @@ models:
   kiwi: aigen_objs/kiwi/kiwi_0
   strawberry: aigen_objs/strawberry/strawberry_0
   grapes: aigen_objs/grapes/grapes_0
+  bread: aigen_objs/bread/bread_0
+  saucepan: lightwheel/saucepan/Saucepan002
+  saucepan_lid: lightwheel/saucepan/Saucepan002/Saucepan002_Lid

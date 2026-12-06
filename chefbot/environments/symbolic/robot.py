@@ -14,7 +14,8 @@ from typing import Callable
 
 import numpy as np
 
-from chefbot.environments.symbolic.world import CRACKER, OPENABLE, POWERED, UNPICKABLE, UTENSILS, Rates, World, label_of
+from chefbot.environments.symbolic.world import (COOKWARE, CRACKER, LIDS, OPENABLE, POWERED, UNPICKABLE, UTENSILS, Rates,
+                                                World, label_of)  # fmt: skip
 from chefbot.interface.clock import Clock
 from chefbot.interface.robot_api import (
     ALL_CAPABILITIES,
@@ -168,6 +169,45 @@ class SymbolicRobot(RobotAPI):
             return self._r(MotionStatus.SUCCESS, f"the {appliance.label} is now {state} (scripted)", scripted=True)
 
         self._act(self._t("power"), effect, "")
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        def effect() -> MotionResult | None:
+            world = self.world
+            pot = self._find(target) if target.label in COOKWARE else None
+            if pot is None:
+                return self._r(MotionStatus.UNSUPPORTED, f"the {target.label} is not something a lid goes on")
+            if not self._in_reach(world.position(pot)):
+                return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is out of reach; align to it first")
+            on = world.covered(pot)
+            if not covered:
+                if world.held is not None:
+                    return self._r(MotionStatus.ALREADY_HOLDING, f"holding the {world.things[world.held].kind}: put it down first")
+                if on is None:
+                    return self._r(MotionStatus.SUCCESS, f"the {target.label} is not covered", scripted=True)
+                world.uncover(pot)
+                return self._r(MotionStatus.SUCCESS, f"took the {world.things[on].kind} off the {target.label} and set it down beside it (scripted)", scripted=True)
+            if on is not None:
+                return self._r(MotionStatus.SUCCESS, f"the {target.label} is already covered with the {world.things[on].kind}", scripted=True)
+            if world.held is not None and world.things[world.held].kind in LIDS:
+                name = world.held
+            elif world.held is not None:
+                return self._r(MotionStatus.ALREADY_HOLDING, f"holding the {world.things[world.held].kind}, not a lid: put it down first")
+            elif lid is not None:
+                name = self._find(lid) if lid.label in LIDS else None
+                if name is None:
+                    return self._r(MotionStatus.NO_PLACEMENT, f"no {lid.label} where it was seen")
+            else:
+                free = [t.name for t in world.things.values() if t.kind in LIDS and t.where is not None
+                        and world.kind_of(t.where[1]) not in COOKWARE]  # fmt: skip
+                name = self._nearest(world.position(pot), free, 1.0)
+                if name is None:
+                    return self._r(MotionStatus.NO_PLACEMENT, f"no free lid within reach of the {target.label}")
+            why = world.cover(pot, name)
+            if why is not None:
+                return self._r(MotionStatus.NO_PLACEMENT, why)
+            return self._r(MotionStatus.SUCCESS, f"the {target.label} is now covered with the {world.things[name].kind} (scripted)", scripted=True)
+
+        self._act(self._t("place"), effect, "")
 
     def capabilities(self) -> frozenset[str]:
         return ALL_CAPABILITIES
