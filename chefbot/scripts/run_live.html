@@ -93,6 +93,7 @@ tr.wrong td{color:var(--red);font-weight:600}
     </div>
     <div class="opts">
       <label>kitchen <select id="env"><option value="robocasa">RoboCasa</option><option value="symbolic">symbolic</option></select></label>
+      <label>library <select id="lib"><option value="chefbot">chefbot (27 RoboCasa foods, lids, doneness)</option><option value="jack">jack (as it ran)</option></select></label>
       <label>seed <input id="seed" type="number" value="0" min="0" style="width:60px"></label>
       <label>budget $ <input id="cost" type="number" value="3" min="0.5" max="10" step="0.5" style="width:64px"></label>
       <label><input id="video" type="checkbox" checked> record video</label>
@@ -244,11 +245,11 @@ $('replayBtn').onclick=()=>{ if(!D) return; clearTimeout(replayT); shown=0; open
     $('status').textContent=`Replaying: step ${shown} of ${D.steps.length}`; replayT=setTimeout(tick, D.steps[shown-1].section==='exec'?500:900)}; tick(); };
 
 $('runBtn').onclick=()=>{const dish=$('dish').value.trim(); if(!dish){$('dish').focus();return}
-  $('confirmText').textContent=`This starts a real run with paid LLM calls (recipe search, planner, agent), capped at $${(+$('cost').value).toFixed(2)} for the cooking part, plus about $0.05 to $0.20 for finding the recipe. Dish: “${dish}”, ${$('env').value}, seed ${$('seed').value}.`;
+  $('confirmText').textContent=`This starts a real run with paid LLM calls (recipe search, planner, agent), capped at $${(+$('cost').value).toFixed(2)} for the cooking part, plus about $0.05 to $0.20 for finding the recipe. Dish: “${dish}”, ${$('env').value}, ${$('lib').value} library, seed ${$('seed').value}.`;
   $('confirm').style.display='flex'};
 $('no').onclick=()=>{$('confirm').style.display='none'};
 $('yes').onclick=async()=>{ $('confirm').style.display='none'; clearTimeout(replayT);
-  const r=await (await fetch('/api/cook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dish:$('dish').value.trim(),env:$('env').value,seed:+$('seed').value,max_cost:+$('cost').value,video:$('video').checked})})).json();
+  const r=await (await fetch('/api/cook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dish:$('dish').value.trim(),env:$('env').value,seed:+$('seed').value,max_cost:+$('cost').value,video:$('video').checked,library:$('lib').value})})).json();
   if(r.error){$('status').textContent=r.error;return}
   liveId=r.id; D={steps:[],maps:{},fixtures:{},header:{}}; shown=Infinity; open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML='';
   $('runBtn').disabled=true; $('stopBtn').disabled=false; $('log').style.display='block'; poll(); };

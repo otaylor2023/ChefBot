@@ -431,7 +431,7 @@ class Server:
             self.cache[key] = (sig, data)
         return data
 
-    def start_cook(self, dish: str, env: str, seed: int, max_cost: float, video: bool) -> str:
+    def start_cook(self, dish: str, env: str, seed: int, max_cost: float, video: bool, lib: str = "chefbot") -> str:
         child = dict(os.environ, PYTHONPATH=str(REPO))
         if self.dotenv and self.dotenv.exists():
             for line in self.dotenv.read_text().splitlines():
@@ -442,7 +442,8 @@ class Server:
         jid = time.strftime("%Y%m%d_%H%M%S") + "_" + slug
         log = REPO / "runs" / "live" / f"{jid}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [self.python, "-u", "-m", "chefbot.scripts.cook", dish, "--env", env, "--seed", str(seed), "--max-cost", str(max_cost)]
+        cmd = [self.python, "-u", "-m", "chefbot.scripts.cook", dish, "--env", env, "--seed", str(seed), "--max-cost", str(max_cost),
+               "--library", lib if lib in ("chefbot", "jack") else "chefbot"]
         if video and env == "robocasa":
             cmd.append("--video")
         fh = open(log, "w")
@@ -598,7 +599,8 @@ def handler(srv: Server):
                     if not dish:
                         return self._send({"error": "type a dish"}, code=400)
                     jid = srv.start_cook(dish, body.get("env") or "robocasa", int(body.get("seed") or 0),
-                                         min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video")))
+                                         min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video")),
+                                         body.get("library") or "chefbot")
                     return self._send({"id": jid})
                 if u.path == "/api/stop":
                     srv.stop(body.get("id", ""))
