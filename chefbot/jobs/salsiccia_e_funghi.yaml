@@ -1,0 +1,49 @@
+# Sausage and mushrooms in one pan (Tier B: existing RoboCasa models). Both foods cook under either library.
+# Poured onto the plate after the sausage, the mushroom lands on it: "mushroom: on sausage" counts as served.
+name: salsiccia_e_funghi
+goal: "Salsiccia e funghi: the sausage browned in the pan, then the mushroom, both served on the plate"
+prompt: "Make salsiccia e funghi: brown the sausage in the pan, then cook the mushroom, and serve both on the plate."
+limits: {max_turns: 200, max_llm_cost_usd: 4.0}
+steps:
+  - id: s1
+    goal: "Put the pan on a burner"
+    done_when: "the pan is on a burner"
+  - id: s2
+    goal: "Brown the sausage in the pan until it is cooked"
+    done_when: "the sausage is inside the pan on a lit burner and its cook state is 'cooked' (not 'raw', 'cooking' or 'burnt')"
+    depends_on: [s1]
+    hint: "about 4 minutes of heat; it burns after 8"
+  - id: s3
+    goal: "Serve the sausage on the plate"
+    done_when: "the sausage is on the plate"
+    depends_on: [s2]
+    hint: "turn the burner off, pick up the pan and pour it out over the plate"
+  - id: s4
+    goal: "Cook the mushroom in the same pan until it is cooked"
+    done_when: "the mushroom is inside the pan on a lit burner and its cook state is 'cooked' (not 'raw', 'warm' or 'burnt')"
+    depends_on: [s3]
+    hint: "the pan back on the burner, the mushroom in, burner on: cooked after 2.5 minutes, burnt after 7. In RoboCasa the mushroom finds no free spot in the pan beside the sausage, so they go in one after the other"
+  - id: s5
+    goal: "Turn off the burner and serve the mushroom on the plate with the sausage"
+    done_when: "every burner is off and the mushroom and the sausage are both on the plate"
+    depends_on: [s4]
+symbolic:
+  objects:
+    - {name: sausage, on: counter_2}
+    - {name: mushroom, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["sausage: on plate", "mushroom: on (plate|sausage)", "sausage: cook state = cooked", "mushroom: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: sausage, model: aigen_objs/sausage/sausage_0, surface: counter}
+    - {category: mushroom, model: mushroom/mushroom_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["sausage: on plate", "mushroom: on (plate|sausage)", "sausage: cook state = cooked", "mushroom: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]

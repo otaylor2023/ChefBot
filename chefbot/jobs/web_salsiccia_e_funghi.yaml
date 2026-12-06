@@ -67,3 +67,33 @@ symbolic:
     - burnt
     - overcooked
     - 'fridge: open'
+# Added by hand on 5 Dec 2026 (no LLM): what web_job.py builds now that the mushroom has a 3D model (everything on the
+# counters, as the RoboCasa jobs do; the sausage is not put in the fridge), except that the mushroom may lie on the
+# sausage on the plate.
+robocasa:
+  layout: 2
+  style: 2
+  success:
+    require:
+    - 'mushroom: on (plate|sausage)'   # poured after the sausage it lands on it
+    - 'sausage: on plate'
+    - 'mushroom: cook state = cooked'
+    - 'sausage: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+  objects:
+  - category: mushroom
+    model: mushroom/mushroom_0
+    surface: counter
+  - category: sausage
+    model: aigen_objs/sausage/sausage_0
+    surface: counter
+  - category: pan
+    model: pan/pan_24
+    surface: counter
+  - category: plate
+    model: plate/plate_0
+    surface: counter

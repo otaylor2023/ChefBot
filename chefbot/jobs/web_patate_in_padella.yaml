@@ -62,3 +62,30 @@ symbolic:
     - burnt
     - overcooked
     - 'fridge: open'
+# Added by hand on 5 Dec 2026 (no LLM): what web_job.py builds with the chefbot library's models (the potato's is
+# there). Run it with --library chefbot.
+robocasa:
+  layout: 2
+  style: 2
+  success:
+    require:
+    - 'potato: on plate'
+    - 'potato: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+  objects:
+  - category: potato
+    model: aigen_objs/potato/potato_1
+    surface: counter
+  - category: pan
+    model: pan/pan_24
+    surface: counter
+  - category: bowl
+    model: bowl/bowl_2
+    surface: counter
+  - category: plate
+    model: plate/plate_0
+    surface: counter
