@@ -28,6 +28,12 @@ from chefbot.agent.tools.plan_tools import Operator, PlanTools, terminal_operato
 from chefbot.agent.tools.registry import ToolRegistry
 from chefbot.agent.tools.time_tools import TimeTools
 from chefbot.agent.world.map import WorldMap
+
+
+def _now_iso() -> str:
+    import datetime as dt
+
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
 from chefbot.interface.clock import Clock
 from chefbot.interface.detector import Detector
 from chefbot.interface.observer import Observer
@@ -193,8 +199,10 @@ class AgentRunner:
             s.robot.stop()
             outcome = ("interrupted", "stopped by the operator")
         except Exception as exc:  # leave a log behind, then re-raise
+            import traceback
+
             s.robot.stop()
-            s.log.record("run_end", s.turn, outcome="crashed", summary=repr(exc))
+            s.log.record("run_end", s.turn, outcome="crashed", summary=repr(exc), traceback=traceback.format_exc())
             self._write_end(("crashed", repr(exc)))
             raise
         s.log.record("run_end", s.turn, outcome=outcome[0], summary=outcome[1])
@@ -204,6 +212,22 @@ class AgentRunner:
     # -- one turn -----------------------------------------------------------
 
     def _turn(self) -> None:
+        """One pass of the agent loop. Whatever happens in it (an action, a reply without a tool call, an LLM error),
+        it ends with one `turn` record (_log_turn): the trajectory has every turn, in order."""
+        s = self.s
+        self._rec = {"wall_at": _now_iso(), "sim_t0": round(s.clock.now(), 2), "phase": None}
+        try:
+            self._turn_body()
+        finally:
+            self._log_turn()
+
+    def _log_turn(self) -> None:
+        s, rec = self.s, self._rec
+        rec["sim_t1"] = round(s.clock.now(), 2)
+        rec["active_step"] = (s.store.active().id if s.store.active() else None)
+        s.log.record("turn", s.turn, **rec)
+
+    def _turn_body(self) -> None:
         s = self.s
         if self._before_turn is not None:
             self._before_turn(s)
@@ -216,23 +240,38 @@ class AgentRunner:
             s.log.event(s.turn, event)
         messages = s.context.build(s.task_state.render(events))
         tools = s.registry.schemas
+        rec = self._rec
+        rec["events_in"] = [getattr(e, "kind", str(e)) for e in events]
+        rec["context"] = s.context.describe(messages)
+        llm_started = self._wall()
         try:
             reply = self._llm.chat(messages, tools=tools, parallel_tool_calls=False)
         except LLMError as exc:
             s.totals.llm_errors += 1
-            s.log.record("llm_error", s.turn, error=str(exc))
+            rec.update(phase="llm_error", llm={"latency_s": round(self._wall() - llm_started, 3), "error": str(exc)[:500]},
+                       request=s.log.request(s.turn, messages, tools, {"error": str(exc)}))  # fmt: skip
+            s.log.record("llm_error", s.turn, error=str(exc), request=rec["request"])
             self._count_error(f"llm_error: {exc}")
             return
         s.totals.prompt_tokens += reply.prompt_tokens
         s.totals.completion_tokens += reply.completion_tokens
         s.totals.cost_usd += reply.cost_usd
         request = s.log.request(s.turn, messages, tools, reply)
+        usage = (reply.raw or {}).get("usage") or {} if isinstance(reply.raw, dict) else {}
+        rec.update(request=request, llm={
+            "model": reply.model, "provider": (reply.raw or {}).get("provider") if isinstance(reply.raw, dict) else None,
+            "latency_s": round(self._wall() - llm_started, 3), "prompt_tokens": reply.prompt_tokens,
+            "completion_tokens": reply.completion_tokens,
+            "cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+            "cost_usd": reply.cost_usd, "text": reply.text,
+            "tool_calls": [c.name for c in reply.tool_calls]})  # fmt: skip
 
         if not reply.tool_calls:
             self._reprompts += 1
             s.totals.reprompts += 1
+            rec["phase"] = "reprompt"
             s.log.record("reprompt", s.turn, text=reply.text, request=request)
-            s.context.add_turn([reply.assistant_message(), {"role": "user", "content": REPROMPT}])
+            s.context.add_turn([reply.assistant_message(), {"role": "user", "content": REPROMPT}], s.turn)
             if self._reprompts > s.config.max_reprompts:
                 self._count_error("no_tool_call")
             return
@@ -268,7 +307,8 @@ class AgentRunner:
             tool_messages.append(tool_message(extra.id, ToolResult(
                 False, "one_call_per_turn", f"Only the first tool call ({call.name}) ran. Call {extra.name} next turn if you still need it.",
             )))  # fmt: skip
-        s.context.add_turn([reply.assistant_message(), *tool_messages])
+        s.context.add_turn([reply.assistant_message(), *tool_messages], s.turn)
+        rec.update(phase="action", called=call.name, ok=result.success, error=result.error)  # not "tool": readers pick actions by it
 
         plan_diff = [f"{e.step}: {e.change}" for e in s.store.edits[edits_before:]]
         s.log.action(

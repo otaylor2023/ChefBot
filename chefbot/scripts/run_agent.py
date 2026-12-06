@@ -151,6 +151,7 @@ def run(
         raise SystemExit(f"{task_path} has no hand-written plan (no steps:): run it with --plan-from prompt")
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     run_dir = out / f"{stamp}_{world.name}_{env}_s{seed}"
+    inputs = _save_inputs(run_dir, task_path, memory, lessons)  # the job as it ran, the memory it started from
     llm = llm or OpenRouterClient(config.model, temperature=config.temperature, provider=config.provider)
     if judge is None and env == "real":
         judge = UncheckedJudge()  # no ground truth on the real robot: a completed step is taken as done
@@ -222,7 +223,7 @@ def run(
                  "runs": len(live_lessons.store.runs)} if live_lessons is not None else None,
         reference_plan=plan.to_dict(), models={"agent": config.model, "judge": config.judge_model},
         tools=[s["function"]["name"] for s in session.registry.schemas],
-        config=config.__dict__, git_commit=git_commit(REPO), **world.info,
+        config=config.__dict__, git_commit=git_commit(REPO), **inputs, **world.info,
     )  # fmt: skip
     for t, what in world.applied:
         session.log.record("disturbance", 0, at=t, what=what)
@@ -316,8 +317,15 @@ def run(
                 reflection = _reflect(llm, live_lessons, prompt or world.task.get("prompt") or plan.goal, outcome[0], outcome[1],
                                       actions, run_dir=run_dir, turn=session.turn + 1, t=world.clock.now())  # fmt: skip
             live_lessons.close(outcome[0], outcome[1], session.turn)
+    _save_outputs(run_dir, memory, lessons)  # the memory it left, for the trajectory's "memory in and out"
     end_path = run_dir / "end.json"
     end = json.loads(end_path.read_text())
+    try:  # the verifier's score in the run folder (bench/metrics.py): success, partial credit, the rules that failed
+        from chefbot.bench.metrics import rescore
+
+        end["score"] = {k: v for k, v in rescore(run_dir).items() if k in ("success", "partial", "rules", "rules_ok", "missing")}
+    except Exception as exc:  # noqa: BLE001 (a job without success rules, a symbolic-only job)
+        end["score"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     end["ground_truth"] = verdict
     end["disturbances_applied"] = world.applied
     if reflection is not None:  # its cost counts in the run's totals
@@ -448,6 +456,39 @@ def _tracking_held(handler, holds, held: dict):
         return result
 
     return call
+
+def _save_inputs(run_dir: Path, task_path: Path, memory: Path | None, lessons: Path | None) -> dict:
+    """What the run starts from, kept in its folder (Harbor keeps the task and its checksum): job.yaml (the job as it
+    ran), memory_in.yaml and lessons_in.json (if they exist). Returns start.json's fields for them: the job's sha256,
+    the command line, the versions of what ran it."""
+    import hashlib
+    import platform
+    import shutil
+    from importlib import metadata
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    data = Path(task_path).read_bytes()
+    (run_dir / "job.yaml").write_bytes(data)
+    for src, name in ((memory, "memory_in.yaml"), (lessons, "lessons_in.json")):
+        if src is not None and Path(src).exists():
+            shutil.copy(src, run_dir / name)
+    versions = {"python": platform.python_version()}
+    for pkg in ("robosuite", "robocasa", "mujoco"):
+        try:
+            versions[pkg] = metadata.version(pkg)
+        except metadata.PackageNotFoundError:
+            pass
+    return {"task_sha256": hashlib.sha256(data).hexdigest(), "command": [Path(sys.executable).name, *sys.argv],
+            "cwd": str(Path.cwd()), "versions": versions}  # fmt: skip
+
+
+def _save_outputs(run_dir: Path, memory: Path | None, lessons: Path | None) -> None:
+    import shutil
+
+    for src, name in ((memory, "memory_out.yaml"), (lessons, "lessons_out.json")):
+        if src is not None and Path(src).exists():
+            shutil.copy(src, run_dir / name)
+
 
 def _job_library(argv: list[str]) -> tuple[str | None, str | None]:
     """The library the --task file asks for (its top-level `library:`), and the task path; (None, path) if it names none."""

@@ -49,13 +49,32 @@ class ContextBuilder:
         self._system = {"role": "system", "content": content}
         self._window_n = window_n
         self._turns: list[list[dict]] = []  # each: assistant message (+ tool result or re-prompt)
+        self._turn_ids: list[int | None] = []  # the agent-loop turn each one came from (trajectory, viewer)
+        self._kept_before: list[int | None] = []
 
-    def add_turn(self, messages: list[dict]) -> None:
+    def add_turn(self, messages: list[dict], turn: int | None = None) -> None:
         self._turns.append(messages)
+        self._turn_ids.append(turn)
 
     def build(self, task_state: str) -> list[dict]:
         window = [m for turn in self._turns[-self._window_n :] for m in turn]
         return [self._system, *window, {"role": "user", "content": task_state}]
+
+    def describe(self, messages: list[dict]) -> dict:
+        """What the last build() sent, for the trajectory: the parts' sizes in characters, the earlier turns kept in
+        the window, and the ones that dropped out of it since the previous build (the agent no longer sees them)."""
+        kept = self._turn_ids[-self._window_n :] if self._window_n else []
+        dropped = [t for t in self._kept_before if t not in kept]
+        self._kept_before = list(kept)
+
+        def chars(m: dict) -> int:
+            c = m.get("content")
+            text = c if isinstance(c, str) else "".join(x.get("text", "") for x in (c or []) if isinstance(x, dict))
+            return len(text) + sum(len(json.dumps(tc)) for tc in m.get("tool_calls") or [])
+
+        return {"system_chars": chars(messages[0]), "window_chars": sum(chars(m) for m in messages[1:-1]),
+                "task_state_chars": chars(messages[-1]), "messages": len(messages), "window_turns": kept,
+                "window_n": self._window_n, "dropped_turns": dropped}  # fmt: skip
 
 
 def tool_message(call_id: str, result: ToolResult) -> dict:
