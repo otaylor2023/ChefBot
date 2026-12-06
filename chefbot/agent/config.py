@@ -57,6 +57,8 @@ class LoopConfig:
     log_full_requests: bool = True
     tools_exclude: tuple = ()  # tools never offered (on top of what the robot cannot do)
     tools_only: tuple = ()  # if set, only these tools (and the loop's plan / time tools if listed)
+    kitchen_view: str = "relevant"  # KITCHEN: "relevant" (what the current steps need, the rest summed up) | "full"
+    kitchen_max_chars: int | None = 2500  # the executor's KITCHEN block is cut to this (None: no cap)
 
     @classmethod
     def load(cls, path: str | Path | None = None, **overrides) -> "LoopConfig":
@@ -69,6 +71,8 @@ class LoopConfig:
         for key in ("tools_exclude", "tools_only"):
             if key in raw:
                 raw[key] = tuple(raw[key] or ())
+        if raw.get("kitchen_view", "relevant") not in ("relevant", "full"):
+            raise ValueError("loop.kitchen_view must be relevant or full")
         if raw.get("time_mode", "paused") not in ("paused", "realtime"):
             raise ValueError("loop.time_mode must be paused or realtime")
         return cls(**raw)

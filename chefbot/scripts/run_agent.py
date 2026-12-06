@@ -232,10 +232,8 @@ def run(
         if recorder is not None:
             recorder.close()
         world.close()
-        if memory is not None:  # what this run learned about the kitchen, for the next one
-            for gone in session.registry.tools.missing():
-                world.world_map.remove(gone)
-            world.world_map.save(memory)
+        if memory is not None:  # what this run learned about the kitchen, for the next one, with how sure of each
+            session.registry.tools.save_map(memory)
         reflection = None
         if live_lessons is not None:  # what this run taught, for the next ones (its own outcome, never ground truth)
             if reflect:  # the reflection turn: the agent writes its own lessons with note_lesson (memory/reflect.py)
@@ -396,6 +394,8 @@ def main() -> int:
     parser.add_argument("--no-reflect", action="store_true",
                         help="with --lessons: skip the reflection turn at the end (the agent writing its own lessons)")
     parser.add_argument("--no-user", action="store_true", help="nobody answers the planner's questions (an ablation)")
+    parser.add_argument("--kitchen-view", choices=["relevant", "full"],
+                        help="the executor's KITCHEN block: what the current steps need (relevant) or every object (full)")
     parser.add_argument("--window", type=int, help="calls kept verbatim in the executor's context (the agent's loop.window_n)")
     parser.add_argument("--interface", choices=INTERFACES, help="the robot API of the session (default: the agent's first)")
     parser.add_argument("--video", action="store_true", help="record the run (robocasa): runs/<run>/video.mp4")
@@ -413,6 +413,7 @@ def main() -> int:
                         help="answer to request_replan (non-interactive runs: continue or abort)")  # fmt: skip
     args = parser.parse_args()
     config = agents.load(args.agent).loop_config(model=args.model, judge_model=args.judge_model, max_turns=args.max_turns, window_n=args.window,
+                                                 kitchen_view=args.kitchen_view,
                                                  max_llm_cost_usd=args.max_llm_cost_usd)  # fmt: skip
     operator = terminal_operator if args.operator == "terminal" else (lambda reason, a=args.operator: a)
     result = run(args.task, args.seed, args.out, config, operator=operator, quiet=args.quiet, noise=args.noise,

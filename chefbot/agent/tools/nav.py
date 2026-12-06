@@ -6,6 +6,7 @@ there. Nothing here knows the robot's geometry or which env it is running in.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import time
 
@@ -13,7 +14,8 @@ import numpy as np
 
 from chefbot.agent.config import AgentConfig
 from chefbot.agent.world.detections import DetectionEntry, Detections
-from chefbot.agent.world.kitchen import MAP, SEEN, YOU, KitchenBelief
+from chefbot.agent.world import belief
+from chefbot.agent.world.kitchen import MAP, SEEN, TOLD, YOU, KitchenBelief
 from chefbot.agent.world.map import MapEntry, WorldMap, label_of
 from chefbot.agent.world.nearby import NearbyView, build_nearby
 from chefbot.interface.detector import Detector
@@ -45,8 +47,6 @@ class NavTools:
         self._on_done = None
         # Set by the agent loop (TimeTools): blocking waits wake on events.
         self.time = None
-        # Map objects looked for close to where the map has them, and not seen: name -> times.
-        self.not_found: dict[str, int] = {}
         # Things asked for and not found: label -> map fixtures that were in view each time.
         self.searched: dict[str, set[str]] = {}
         # The held tool: what it is lowered into, and whether its trigger is squeezed.
@@ -114,10 +114,13 @@ class NavTools:
         for m in in_range:
             if m.kind != "object" or m.label not in requested:
                 continue
-            if m.name in seen:
-                self.not_found.pop(m.name, None)
-            elif _in_front(pose, m):  # it should have been in view
-                self.not_found[m.name] = self.not_found.get(m.name, 0) + 1
+            if m.name in seen:  # there after all (_learn confirms it where it can say what it is on)
+                if m.misses:
+                    self._map.put(dataclasses.replace(m, misses=0, seen_t=self.now(), conf=None, note=None,
+                                                      source=YOU if m.source == YOU else SEEN))  # fmt: skip
+                continue
+            if _in_front(pose, m) and not self.enclosed(m.name):  # it should have been in view: less sure of it
+                self._map.put(dataclasses.replace(m, misses=m.misses + 1))
         fixtures = {m.name for m in in_range if m.kind == "fixture" and m.label != "burner" and _in_front(pose, m)}
         found_labels = {e.label for e in found}
         for label in requested:
@@ -224,8 +227,12 @@ class NavTools:
             if e.map_name is None or self._map.get(name).inside != self._top(holder):
                 # Seen somewhere the map does not have it: the map follows.
                 self._map.put(MapEntry(name, (float(e.position_world[0]), float(e.position_world[1])),
-                                       kind="object", inside=self._top(holder)))  # fmt: skip
+                                       kind="object", inside=self._top(holder), source=SEEN, seen_t=now))  # fmt: skip
                 e.map_name = name
+            else:  # seen where the map has it: confirmed (still yours if you put it there)
+                m = self._map.get(name)
+                self._map.put(dataclasses.replace(m, source=YOU if m.source == YOU else SEEN, seen_t=now, conf=None,
+                                                  misses=0, note=None))  # fmt: skip
             old = self.kitchen.where.get(name)
             if old is None or old.value != holder:
                 self.kitchen.put(name, holder, SEEN, now)
@@ -257,10 +264,22 @@ class NavTools:
         """You put `obj` down on / in `target`: the map has it there now."""
         holder = target.map_name or target.id
         xy = target.target_world
-        self._map.put(MapEntry(obj, (float(xy[0]), float(xy[1])), kind="object", inside=self._top(holder)))
-        self.kitchen.put(obj, holder, YOU, self.now())
+        now = self.now()
+        self._map.put(MapEntry(obj, (float(xy[0]), float(xy[1])), kind="object", inside=self._top(holder),
+                               source=YOU, seen_t=now))  # fmt: skip
+        self.kitchen.put(obj, holder, YOU, now)
         for inner in self.held_contents(obj):  # what was in it comes back with it
-            self._map.put(MapEntry(inner, (float(xy[0]), float(xy[1])), kind="object", inside=self._top(holder)))
+            self._map.put(MapEntry(inner, (float(xy[0]), float(xy[1])), kind="object", inside=self._top(holder),
+                                   source=YOU, seen_t=now))  # fmt: skip
+
+    def record_told(self, obj: str, holder: str) -> None:
+        """Someone said `obj` is on / in `holder` (a map place): believed, less than seeing it."""
+        place = self._map.get(holder)
+        if place is None:
+            return
+        now = self.now()
+        self._map.put(MapEntry(obj, place.location, kind="object", inside=self._top(holder), source=TOLD, seen_t=now))
+        self.kitchen.put(obj, holder, TOLD, now)
 
     def record_pick(self, obj: str) -> None:
         self.kitchen.forget(obj)
@@ -289,10 +308,17 @@ class NavTools:
         on = "in" if _is_container(fact.value) else "on"
         ago = _ago(self.now() - fact.t)
         if fact.source == YOU:
-            return f"you put the {label_of(obj)} {on} {fact.value} {ago} ago"
-        if fact.source == SEEN:
-            return f"the {label_of(obj)} was seen {on} {fact.value} {ago} ago"
-        return f"the map has the {label_of(obj)} {on} {fact.value}"
+            where = f"you put the {label_of(obj)} {on} {fact.value} {ago} ago"
+        elif fact.source == SEEN:
+            where = f"the {label_of(obj)} was seen {on} {fact.value} {ago} ago"
+        elif fact.source == TOLD:
+            where = f"you were told the {label_of(obj)} is {on} {fact.value} ({ago} ago)"
+        else:
+            where = f"the map has the {label_of(obj)} {on} {fact.value}"
+        entry = self._map.get(obj)
+        if entry is not None and entry.misses:
+            where += f"; but looking there did not find it ({entry.misses}x)"
+        return where
 
     def fixture_of_handle(self, entry: DetectionEntry) -> str | None:
         """The map fixture a handle (or another fixture part) belongs to."""
@@ -322,9 +348,62 @@ class NavTools:
             name = fact.value if fact is not None else (entry.inside or name)
         return name
 
+    # -- how sure of each map object (agent/world/belief.py) ------------------
+
+    def enclosed(self, obj: str) -> bool:
+        """`obj` is in a closed container you have not seen open (a fridge, a cabinet): no look can see it."""
+        entry = self._map.get(obj)
+        return entry is not None and entry.inside is not None and self.closed(entry.inside)
+
+    def closed(self, fixture: str) -> bool:
+        """`fixture` is a door you have not seen or left open (what is inside it is out of sight)."""
+        if label_of(fixture) not in _OPENABLE:
+            return False
+        state = self.kitchen.states.get(fixture)
+        return state is None or state.value != "open"
+
+    def save_map(self, path) -> None:
+        """The map for the next run (run_agent --memory), each object with how sure you are of it now."""
+        self._map.save(path, now=self.now(), closed=self.closed)
+
+    def confidence(self, obj: str) -> float:
+        entry = self._map.get(obj)
+        if entry is None:
+            return 1.0 if self.held and obj in (self.held["id"], *self.held_contents(self.held["id"])) else 0.0
+        return belief.confidence(entry, self.now(), self.enclosed(obj))
+
+    @property
+    def not_found(self) -> dict[str, int]:
+        """Map objects looked for at their map spot and not seen there: name -> times."""
+        return {e.name: e.misses for e in self._map.list() if e.kind == "object" and e.misses}
+
     def missing(self) -> set[str]:
-        """Map objects not found at their map spot twice or more: the map is wrong about them."""
-        return {name for name, times in self.not_found.items() if times >= _MISSING_AFTER}
+        """Map objects believed below belief.LOST (looked for where the map has them, not found): the map is
+        wrong about them. They stay on the map, at that confidence, until seen again."""
+        return {e.name for e in self._map.list() if e.kind == "object" and self.confidence(e.name) < belief.LOST}
+
+    def belief_view(self) -> list[dict]:
+        """The belief as plain data (run log, viewer): one row per object on the map or in the gripper."""
+        now, rows = self.now(), []
+        for e in self._map.list():
+            if e.kind != "object":
+                continue
+            conf = self.confidence(e.name)
+            fact = self.kitchen.where.get(e.name)
+            row = {"name": e.name, "label": e.label, "in": fact.value if fact else e.inside, "fixture": e.inside,
+                   "xy": [round(v, 3) for v in e.location], "source": e.source, "conf": round(conf, 3),
+                   "band": belief.band(conf), "misses": e.misses, "enclosed": self.enclosed(e.name),
+                   "seen_ago": None if e.seen_t is None else round(now - e.seen_t, 1)}  # fmt: skip
+            if e.note:
+                row["note"] = e.note
+            rows.append(row)
+        if self.held:
+            for obj in [self.held["id"], *self.held_contents(self.held["id"])]:
+                fact = self.kitchen.where.get(obj)
+                rows.append({"name": obj, "label": label_of(obj), "in": fact.value if fact else "gripper", "fixture": None,
+                             "xy": None, "source": YOU, "conf": 1.0, "band": "sure", "misses": 0, "enclosed": False,
+                             "seen_ago": 0.0})  # fmt: skip
+        return rows
 
     def _nearby(self) -> NearbyView:
         view = build_nearby(self._map, self.detections, self._robot.get_base_pose(), self._cfg.nearby_radius)
@@ -470,7 +549,6 @@ class NavTools:
 
 
 _LOOKED_CLOSE = 2.0  # m: a map object this close that a detect asked for and did not see is "not found"
-_MISSING_AFTER = 2  # not found at its map spot this many times: treated as missing
 _SEARCH_RANGE = 1.5  # m: a fixture this close and in front counts as searched by a detect
 _SEARCH_HALF_ANGLE = math.radians(60)
 
@@ -509,6 +587,7 @@ def _described(entry, entries) -> dict:
 _SAME_SPOT = 0.3  # m: an object seen this close to where you thought it was has not moved
 _PARTS = {"burner", "faucet", "knob", "shelf"}  # parts of fixtures, never loose objects
 _CONTAINERS = {"fridge", "cabinet", "microwave", "drawer", "oven", "toaster", "pan", "pot", "bowl", "mug", "sink", "egg cracker"}
+_OPENABLE = {"fridge", "cabinet", "microwave", "oven", "drawer", "dishwasher"}  # closed: what is inside cannot be seen
 
 
 def _is_container(name: str) -> bool:
