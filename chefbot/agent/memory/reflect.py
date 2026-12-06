@@ -60,8 +60,6 @@ def reflect(llm, live: LiveLessons, request: str, outcome: str, summary: str, ac
             run_dir: Path | None = None, turn: int | None = None, t: float | None = None) -> dict:  # fmt: skip
     """Ask once; run each note_lesson call. Returns {"notes": [...], "cost_usd", "tokens", "error"}. Never raises: a
     failed reflection must not lose the run's counts."""
-    from chefbot.agent.loop.llm import parse_arguments
-
     messages = [{"role": "system", "content": PROMPT},
                 {"role": "user", "content": run_summary(request, outcome, summary, live, actions)}]  # fmt: skip
     out = {"notes": [], "refused": [], "cost_usd": 0.0, "prompt_tokens": 0, "completion_tokens": 0, "error": None, "text": None}
@@ -76,7 +74,7 @@ def reflect(llm, live: LiveLessons, request: str, outcome: str, summary: str, ac
             if call.name != "note_lesson":
                 continue
             try:
-                text = parse_arguments(call).get("text", "")
+                text = json.loads(call.arguments or "{}").get("text", "")
             except Exception:  # noqa: BLE001
                 text = ""
             result = live.tools.note_lesson(text)

@@ -79,7 +79,8 @@ def test_jacks_kitchen_planner_session_is_what_it_was():
                                                     "place", "pour", "release", "squeeze", "stir", "turn_off", "turn_on"]
         assert session.tools == ("detect", "nearby", "holding", "get_pose", "wait", "get_status", "stop", "complete",
                                  "set_status", "add_step", "skip_step", "request_replan", "finish", "set_timer",
-                                 "cancel_timer", "watch")  # fmt: skip
+                                 "cancel_timer", "watch", "recall_lessons", "note_lesson")  # fmt: skip
+        # recall_lessons, note_lesson: listed, but offered only in a run with a lessons file (run_agent --lessons)
 
 
 def test_under_the_chefbot_library():
