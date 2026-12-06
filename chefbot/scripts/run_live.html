@@ -258,7 +258,7 @@ async function poll(){ if(!liveId) return;
   let d; try{ d=await (await fetch('/api/live?id='+encodeURIComponent(liveId))).json() }catch(e){ pollT=setTimeout(poll,2000); return }
   const L=d.live||{};
   if(!d.retry){ const before=D.steps.length; D=d; if(D.steps.length!==before) followNewest(); else render(); }
-  $('status').textContent=L.running?`Running: ${L.stage}`:`Finished (exit ${L.exit}): ${L.stage}`;
+  $('status').innerHTML=L.running?`Running: ${esc(L.stage)}`:L.exit===0?`Finished: ${esc(L.stage)}`:`<b style="color:#B91C1C">Stopped at “${esc(L.stage)}”: ${esc(d.error||'exit '+L.exit)}</b>`;
   $('log').textContent=L.log||'';
   if(L.running) pollT=setTimeout(poll,1500); else { $('runBtn').disabled=false; $('stopBtn').disabled=true; loadRuns(); }
 }

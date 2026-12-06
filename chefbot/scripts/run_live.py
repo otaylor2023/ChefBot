@@ -471,6 +471,16 @@ class Server:
         log = j["log"].read_text(errors="replace") if j["log"].exists() else ""
         stage = re.findall(r"^== (.+)$", log, re.M)
         code = j["proc"].poll()
+        if code not in (None, 0):  # the cook stopped: its reason, as a red step where the trajectory ends
+            tail = [x for x in log.splitlines() if x.strip() and not x.startswith(" ") and not x.startswith("==")]
+            why = tail[-1] if tail else f"exit {code}"
+            last = data["steps"][-1]["section"] if data.get("steps") else "recipe"
+            data["steps"].append({"key": "stopped", "num": len(data["steps"]) + 1, "section": last, "role": "code",
+                                  "title": "The run stopped", "meta": stage[-1] if stage else "", "bad": True, "turn": None,
+                                  "summary": why, "src": "chefbot/scripts/cook.py",
+                                  "cells": [{"role": "code", "head": "why", "body": why, "bad": True},
+                                            {"role": "code", "head": "cook.py output", "body": log[-4000:], "fold": True}]})
+            data["error"] = why
         data["live"] = {"id": jid, "running": code is None, "exit": code, "stage": stage[-1] if stage else "starting",
                         "log": "\n".join(log.splitlines()[-12:]), "cmd": j["cmd"]}
         return data
