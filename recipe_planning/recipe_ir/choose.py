@@ -62,21 +62,66 @@ CUES = {
 }
 
 
+# words that end in s but are not plurals, and plurals whose singular is not the regular rule
+_NOT_PLURAL = {"hummus", "couscous", "asparagus", "citrus", "octopus", "molasses", "swiss", "grits", "gras", "pastis",
+               "bitters", "series", "species", "bus", "plus", "this", "is", "was", "has", "yes", "less",
+               "us", "gas", "brussels", "chess", "anise"}
+_IRREGULAR = {"leaves": "leaf", "halves": "half", "loaves": "loaf", "knives": "knife", "calves": "calf",
+              "cookies": "cookie", "brownies": "brownie", "veggies": "veggie", "smoothies": "smoothie", "pies": "pie",
+              "ties": "tie", "movies": "movie", "rotinis": "rotini", "potatoes": "potato", "tomatoes": "tomato",
+              "mangoes": "mango", "avocadoes": "avocado", "children": "child", "teeth": "tooth", "feet": "foot",
+              "geese": "goose", "mice": "mouse", "dice": "dice", "rice": "rice", "cheeses": "cheese"}
+
+
 def _singular(w: str) -> str:
-    if len(w) > 3 and w.endswith("ies"):
+    """Singular of one lower-case word: 'blueberries' -> 'blueberry', 'leaves' -> 'leaf', 'radishes' -> 'radish',
+    'tomatoes' -> 'tomato', 'olives' -> 'olive'; non-plurals ending in s stay ('hummus', 'molasses', 'glass')."""
+    if w in _IRREGULAR:
+        return _IRREGULAR[w]
+    if w in _NOT_PLURAL or len(w) <= 3 or w.endswith(("ss", "us", "is")):
+        return w
+    if w.endswith("ies"):
         return w[:-3] + "y"
-    if len(w) > 3 and w.endswith(("oes", "ches", "shes")):
+    if w.endswith(("ches", "shes", "xes", "sses", "zzes")):
         return w[:-2]
-    if len(w) > 2 and w.endswith("s") and not w.endswith("ss"):
+    if w.endswith("s"):
         return w[:-1]
     return w
+
+
+_MODIFIERS = {"yellow", "white", "red", "green", "orange", "purple", "brown", "black", "golden", "sweet", "smoked", "hot",
+              "mild", "spicy", "dark", "light", "large", "small", "medium", "fresh", "dried", "salted", "unsalted",
+              "regular", "whole", "skim", "plain", "raw", "toasted", "cooked", "canned", "frozen", "kosher", "sea", "fine",
+              "coarse", "flat", "curly", "baby", "russet", "gold", "sharp", "aged", "extra",
+              # noun modifiers that name a variety of the food that follows ("olive or avocado oil" -> olive oil)
+              "olive", "avocado", "coconut", "canola", "vegetable", "sesame", "peanut", "almond", "oat", "soy",
+              "rice", "corn", "maple", "agave", "cacao", "japanese", "chinese", "italian", "english", "persian",
+              "thai", "greek", "roma", "cherry", "grape", "button", "cremini", "shiitake", "portobello", "bell", "firm",
+              "soft", "silken"}
+_MOD_LIST = None
+
+
+def _collapse_modifier_list(s: str) -> str:
+    """'red, orange, or yellow bell pepper' -> 'red bell pepper' (a list of modifiers before one food noun)."""
+    global _MOD_LIST
+    if _MOD_LIST is None:
+        mod = "|".join(sorted(_MODIFIERS, key=len, reverse=True))
+        _MOD_LIST = re.compile(rf"\b({mod})(?:\s*,\s*(?:{mod}))+\s*,?\s*(?:or|and)\s+(?:{mod})\b", re.I)
+    return _MOD_LIST.sub(lambda m: m.group(1), s)
 
 
 def normalize_name(raw: str) -> str:
     """'- 3 cups julienned broccoli stems' -> 'broccoli stem'; '2 large eggs, beaten' -> 'egg'."""
     s = re.sub(r"\([^)]*\)", " ", raw)
+    s = _collapse_modifier_list(s)
     s = s.split(",")[0]
-    s = re.split(r"\b(?:for|plus|or)\b", s)[0] if not s.lower().startswith(("for", "or")) else s
+    if not s.lower().startswith(("for", "or")):
+        # "yellow or white onion", "sweet or smoked paprika": the first alternative is only a modifier, so the
+        # food noun comes from the second ("yellow onion"); "butter or oil" keeps the first ("butter")
+        m = re.match(r"^(.*?)\b(\w+)\s+or\s+[\w-]+\s+(\w+)\b", s)
+        if m and m.group(2).lower() in _MODIFIERS:
+            s = f"{m.group(1)}{m.group(2)} {m.group(3)}"
+        s = re.split(r"\b(?:for|plus|or)\b", s)[0]
     s = _QTY.sub("", s)
     for _ in range(3):
         s = re.sub(r"^\s*(?:" + _UNITS + r")\s*(?:of\s+)?", "", s, flags=re.I)

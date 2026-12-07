@@ -115,8 +115,38 @@ def _convert(q: Quantity, unit: str, name: str | None) -> Quantity | None:
     return Quantity(amount=round(amt, 3), unit=unit, raw=q.raw)
 
 
-def compare(need: Quantity, have: Quantity | None, scale: float | None, name: str | None = None) -> tuple[str, str]:
-    """-> (verdict, explanation). verdict: pass | fail | unknown. `name` enables the reviewed g<->ml table."""
+def fact_factors(unit_facts) -> list[tuple[str, str, float, str]]:
+    """Explicit per-item unit facts -> [(unit_a, unit_b, units of b per unit of a, label)], both directions."""
+    out = []
+    for f in unit_facts or []:
+        a = parse_quantity(f"{f.amount:g} {f.unit}")
+        b = parse_quantity(f"{f.equals:g} {f.equals_unit}")
+        if not (a.amount and b.amount and a.unit and b.unit) or a.unit == b.unit:
+            continue
+        label = f"{f.amount:g} {f.unit} = {f.equals:g} {f.equals_unit} ({f.source})"
+        out += [(a.unit, b.unit, b.amount / a.amount, label), (b.unit, a.unit, a.amount / b.amount, label)]
+    return out
+
+
+def _convert_facts(q: Quantity, unit: str, factors) -> tuple[Quantity, list[str]] | None:
+    """Convert through stated facts only (at most two steps, e.g. clove -> g -> ml with two facts)."""
+    frontier = [(q.unit, q.amount, [])]
+    for _ in range(2):
+        nxt = []
+        for u, amt, used in frontier:
+            for a, b, k, label in factors:
+                if a == u and label not in used:
+                    if b == unit:
+                        return Quantity(amount=round(amt * k, 3), unit=unit, raw=q.raw), used + [label]
+                    nxt.append((b, amt * k, used + [label]))
+        frontier = nxt
+    return None
+
+
+def compare(need: Quantity, have: Quantity | None, scale: float | None, name: str | None = None,
+            unit_facts=None) -> tuple[str, str]:
+    """-> (verdict, explanation). verdict: pass | fail | unknown. `name` enables the reviewed g<->ml table;
+    `unit_facts` are the kitchen item's explicit unit facts (contracts.UnitFact)."""
     if need.amount is None:
         return "unknown", "the recipe states no amount"
     if scale is None:
@@ -128,6 +158,10 @@ def compare(need: Quantity, have: Quantity | None, scale: float | None, name: st
     if need.unit != have.unit and (conv := _convert(have, need.unit, name)) is not None:
         note = f" (converted with densities.yaml {DENSITY['version']}: {name})"
         have = conv
+    if need.unit != have.unit and unit_facts and (cf := _convert_facts(have, need.unit, fact_factors(unit_facts))):
+        orig = fmt(have.amount, have.unit)
+        have, used = cf
+        note = f" ({orig}, converted with the kitchen's stated fact: {'; '.join(used)})"
     if need.unit != have.unit:
         return "unknown", (f"needs {fmt(amount, need.unit)} but the kitchen lists {fmt(have.amount, have.unit)}; "
                            "no conversion between these units without a density or size")

@@ -20,7 +20,7 @@ class Tracer:
     def event(self, stage: str, summary: str, *, parent: str | None = None, candidate_id: str | None = None,
               constraint_ids: list[str] | None = None, input: Any = None, output: Any = None,
               evidence: list[EvidenceRef] | None = None, error: str | None = None, t0: float | None = None,
-              cost_usd: float | None = None) -> str:
+              cost_usd: float | None = None, meta: dict | None = None) -> str:
         self._n += 1
         eid = f"e{self._n:04d}"
         ev = TraceEvent(run_id=self.run_id, event_id=eid, parent_id=parent, stage=stage,
@@ -28,7 +28,7 @@ class Tracer:
                         candidate_id=candidate_id, constraint_ids=constraint_ids or [], input=input, output=output,
                         evidence=evidence or [], error=error,
                         latency_ms=round((time.perf_counter() - t0) * 1000, 2) if t0 is not None else None,
-                        cost_usd=cost_usd)
+                        cost_usd=cost_usd, meta=meta)
         self.events.append(ev)
         if self.path:
             with self.path.open("a") as f:

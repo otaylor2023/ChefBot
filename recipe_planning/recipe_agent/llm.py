@@ -24,6 +24,8 @@ class UsageMeter(BaseExtractor):
         self.served: list[dict] = []
         self.errors: list[str] = []
         self.raws: list[str] = []       # raw responses of the current interpret() call, in order (for recording)
+        self.log: list[dict] = []        # one row per call: kind (extract | retry | repair), error, latency, cost
+        self._kind = "extract"
 
     def _note(self, call):
         self.calls += 1
@@ -45,12 +47,16 @@ class UsageMeter(BaseExtractor):
         if call.error:
             self.errors.append(call.error[:200])
         self.raws.append(call.raw or "")
+        self.log.append({"kind": self._kind, "error": (call.error or None) and call.error[:160],
+                         "latency_s": round(u.latency_s, 2), "cost_usd": round(c or 0.0, 6)})
         return call
 
     def extract(self, source, retry=False, prev_error=None):
+        self._kind = "retry" if retry else "extract"
         return self._note(self.inner.extract(source, retry=retry, prev_error=prev_error))
 
     def repair(self, source, previous, findings):
+        self._kind = "repair"
         return self._note(self.inner.repair(source, previous, findings))
 
     def totals(self) -> dict:
@@ -64,26 +70,78 @@ def text_key(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+def ir_cache_dir(model: str) -> Path:
+    """Shared Recipe IR cache, one folder per model and extraction-prompt version (a prompt change starts a new
+    cache). RECIPE_IR_CACHE overrides the root (tests use a temporary folder)."""
+    import os
+    from recipe_ir.llm_extractor import PROMPT_VERSION
+    root = Path(os.environ.get("RECIPE_IR_CACHE") or Path(__file__).resolve().parents[1] / "runs" / "ir_cache")
+    return root / (model.replace(":", "_").replace("/", "_") + f"_p{PROMPT_VERSION}")
+
+
+def ir_cached_paths(model: str, text: str) -> list[Path]:
+    d = ir_cache_dir(model)
+    k = text_key(text)
+    if not (d / f"{k}.meta.json").exists():
+        return []
+    return sorted(d.glob(f"{k}_*.json"), key=lambda p: int(p.stem.rsplit("_", 1)[1]))
+
+
 class Interpreter:
     """callable(text) -> recipe_ir Interpretation | None, with .meter for usage.
     record_dir: if set, every model response is saved as <record_dir>/<sha16(text)>_<n>.json so a replay can
-    reproduce the extraction without calling the model (RecordedInterpreter)."""
+    reproduce the extraction without calling the model (RecordedInterpreter).
+    Shared cache (use_cache=True): a recipe text already extracted with this model and prompt version is replayed
+    from runs/ir_cache (no model call, $0; the recorded responses go through the same validation again). Only
+    results with status valid or recipe_findings are stored, so a failed or transient extraction is retried next
+    time. .last: {"cached": bool, "key": ..., "original": {cost_usd, latency_s, calls} of the first extraction}."""
 
-    def __init__(self, model: str, reasoning_effort: str | None = None, record_dir: Path | None = None):
+    def __init__(self, model: str, reasoning_effort: str | None = None, record_dir: Path | None = None,
+                 use_cache: bool = True):
         self.meter = UsageMeter(make_extractor(model, reasoning_effort=reasoning_effort))
         self.model = model
         self.record_dir = record_dir
+        self.use_cache = use_cache
+        self.last: dict = {}
+
+    def has_cached(self, text: str) -> bool:
+        return bool(self.use_cache and ir_cached_paths(self.model, text))
 
     def __call__(self, text: str):
-        self.meter.raws = []
+        k = text_key(text)
+        paths = ir_cached_paths(self.model, text) if self.use_cache else []
+        if paths:
+            meta = json.loads((ir_cache_dir(self.model) / f"{k}.meta.json").read_text())
+            replay = UsageMeter(ReplayExtractor(paths))
+            out = interpret(text, extractor=replay)
+            self.last = {"cached": True, "key": k, "original": meta.get("original"), "calls": replay.log,
+                         "status": out.status if out else None}
+            if self.record_dir is not None:          # keep the run self-contained for replay
+                self.record_dir.mkdir(parents=True, exist_ok=True)
+                for n, p in enumerate(paths):
+                    (self.record_dir / f"{k}_{n}.json").write_text(p.read_text())
+                (self.record_dir / f"{k}.meta.json").write_text(json.dumps({**meta, "from_cache": True}))
+            return out
+        self.meter.raws, self.meter.log = [], []
+        c0, l0, n0 = self.meter.cost, self.meter.latency_s, self.meter.calls
         out = interpret(text, extractor=self.meter)
+        orig = {"cost_usd": round(self.meter.cost - c0, 6), "latency_s": round(self.meter.latency_s - l0, 1),
+                "calls": self.meter.calls - n0}
+        self.last = {"cached": False, "key": k, "original": orig, "calls": list(self.meter.log),
+                     "status": out.status if out else None}
+        meta = {"model": self.model, "served": self.meter.served, "calls": len(self.meter.raws), "original": orig}
         if self.record_dir is not None:
             self.record_dir.mkdir(parents=True, exist_ok=True)
-            k = text_key(text)
             for n, raw in enumerate(self.meter.raws):
                 (self.record_dir / f"{k}_{n}.json").write_text(raw)
-            (self.record_dir / f"{k}.meta.json").write_text(json.dumps(
-                {"model": self.model, "served": self.meter.served, "calls": len(self.meter.raws)}))
+            (self.record_dir / f"{k}.meta.json").write_text(json.dumps(meta))
+        if self.use_cache and out is not None and out.status in ("valid", "recipe_findings") \
+                and all(r.strip() for r in self.meter.raws):
+            d = ir_cache_dir(self.model)
+            d.mkdir(parents=True, exist_ok=True)
+            for n, raw in enumerate(self.meter.raws):
+                (d / f"{k}_{n}.json").write_text(raw)
+            (d / f"{k}.meta.json").write_text(json.dumps({**meta, "status": out.status}))   # written last = complete
         return out
 
 

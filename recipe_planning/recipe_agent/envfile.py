@@ -26,4 +26,4 @@ def load_env(start: Path | None = None) -> Path | None:
 
 
 def key_status() -> dict[str, bool]:
-    return {k: bool(os.environ.get(k)) for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "BRAVE_API_KEY")}
+    return {k: bool(os.environ.get(k)) for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "BRAVE_API_KEY", "SERP_API_KEY")}

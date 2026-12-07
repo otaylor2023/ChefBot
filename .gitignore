@@ -23,3 +23,13 @@ recipe_planning/eval/manual_cases/*/trace.jsonl
 recipe_planning/eval/manual_cases/*/handoff_*.json
 recipe_planning/eval/real_source/captures/
 recipe_planning/eval/real_source/runs/
+recipe_planning/catalog/
+recipe_planning/eval/parser_cases/results/*/raw/
+recipe_planning/eval/parser_cases/results/*/responses.json
+# local run artifacts and model outputs (kept on disk, not committed)
+recipe_planning/eval/results/
+recipe_planning/eval/exploratory/results/
+recipe_planning/eval/real_source/results/
+recipe_planning/eval/real_source/results_postfix/
+recipe_planning/eval/campaign/runs/
+recipe_planning/py_files.tar.gz

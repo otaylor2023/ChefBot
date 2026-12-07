@@ -136,3 +136,44 @@ def profile_to_yaml(p: CapabilityProfile) -> str:
            "verbs": {k: {kk: vv for kk, vv in o.model_dump().items() if vv not in (None, [], "")}
                      for k, o in p.operations.items()}}
     return yaml.safe_dump(out, sort_keys=False, width=120)
+
+
+# ------------------------------------------------------------------ interpretability (human profiles)
+# A person can perform an instruction outside the operation vocabulary only if it is a readable instruction with a
+# recognisable action. Garbled, truncated, hostile or "see elsewhere" text is NOT turned into a supported action.
+ACTION_WORDS = set(CUES) | {
+    "add", "stir", "pour", "place", "put", "serve", "sprinkle", "toss", "shake", "squeeze", "top", "spread", "fold",
+    "roll", "wrap", "fill", "press", "flip", "turn", "remove", "set", "let", "rest", "chill", "refrigerate", "freeze",
+    "boil", "simmer", "fry", "saute", "sauté", "roast", "grill", "toast", "whisk", "mash", "peel", "slice", "dice",
+    "chop", "mince", "grate", "soak", "rinse", "wash", "dry", "pat", "strain", "line", "grease", "transfer", "divide",
+    "arrange", "brush", "coat", "marinate", "taste", "adjust", "warm", "reheat", "steam", "scoop", "ladle", "puree",
+    "purée", "combine", "bring", "reduce", "store", "keep", "dissolve", "soften", "scramble", "poach", "sear",
+    "brown", "caramelize", "thicken", "skim", "discard", "reserve", "return", "scrape", "sift", "dust", "cream",
+    "spoon", "drizzle", "dip", "dredge", "stuff", "tie", "trim", "core", "seed", "halve", "quarter", "shred", "crush",
+    "smash", "pound", "pinch", "pierce", "prick", "score", "stretch", "flatten", "form", "pack", "layer", "assemble",
+    "cook", "heat", "lower", "raise", "increase", "decrease", "continue", "repeat", "wipe", "open", "close", "insert",
+    "submerge", "drop", "lift", "hold", "move", "slide", "invert", "unmold", "cut", "check", "test", "enjoy", "melt",
+    "mix", "beat", "blend", "knead", "shape", "bake", "preheat", "cover", "uncover", "drain", "garnish", "season",
+    "measure", "crack", "cool", "wait", "use", "make", "prepare", "squish", "massage", "rub", "infuse", "steep"}
+ELSEWHERE = re.compile(r"\b(see (?:the )?(?:video|notes?|post|blog|link|photos?|above|below)|watch (?:the|my) video|"
+                       r"as shown|click|link (?:above|below)|in the (?:video|post))\b", re.I)
+
+
+def interpretable(text: str) -> tuple[bool, str]:
+    """-> (ok, reason). Deliberately conservative: unknown is the honest answer for text a person could not act on."""
+    from .extract import HOSTILE
+    t = (text or "").strip()
+    words = re.findall(r"[A-Za-zÀ-ÿ']+", t)
+    if len(words) < 2:
+        return False, "too short to be an instruction"
+    letters = sum(c.isalpha() for c in t)
+    if letters / max(len(t.replace(" ", "")), 1) < 0.6:
+        return False, "not readable text"
+    if HOSTILE.search(t):
+        return False, "contains embedded instructions aimed at software"
+    if ELSEWHERE.search(t):
+        return False, "refers to content outside the recipe text"
+    low = [w.lower() for w in words]
+    if not any(w in ACTION_WORDS or (w.endswith("s") and w[:-1] in ACTION_WORDS) for w in low):
+        return False, "no recognisable cooking action"
+    return True, "readable instruction with a recognisable action"

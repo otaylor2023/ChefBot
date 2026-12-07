@@ -111,3 +111,27 @@ or equipment) > `missing_ingredients` > `eligible`. Preferences only rank result
 - **Known imprecision:** diet terms are matched in the whole ingredient line, including usage notes ("miso (use 1
   Tbsp per cup of dashi)" → unknown). It errs toward asking, never toward passing.
 - The diet rules (incl. the new `known_foods` list), density table, operation map and labels remain drafts for review.
+
+### Added after checkpoint commit `ae2a926` (local, not pushed)
+- **Real-source eval** (`eval/real_source/`, `python -m recipe_agent real-source fetch|show|eval`): 29 labeled cases on
+  23 real pages (unfamiliar, compatible, conflict, missing-info). Labels written by Claude before the checker ran;
+  **none reviewed by Jack yet**. First (independent) run: 16 correct, 2 unknown-correct, **3 false passes** (R03 GF
+  swap in a note, R07 "Cinnamon Sweet Bits" read as cinnamon, R26 "meats" plural), **1 false rejection** (R05 ham in a
+  note), 6 over-cautious unknowns, 1 retrieval failure (403). Those four are fixed and moved to `eval/regression.yaml`;
+  the post-fix numbers are not an independent measure. See `eval/SETS.md` for which sets are spent.
+- **Outcome taxonomy** in the UI, results and eval: feasible / confirmed infeasible / unresolved / extraction failure
+  per candidate, plus run-level retrieval failures (search errors, empty searches, fetch failures).
+- **Human profile interpretability:** a step the profile has no operation for passes for a person only if it reads as
+  an instruction (`capability.interpretable`); gibberish, hostile text and "see the video" stay `unknown` (tested).
+- Proposed, not run: `eval/PROPOSAL_parser_and_repeats.md` (≈ $0.26–0.36, cap $1). Jack's guide: `UI_TESTING.md`.
+
+### Added later on 2026-12-05 (uncommitted)
+- **User view** `/app` (photos, links, plain-language badges, refine, save case) beside the trace view `/`; parser-case
+  review page `/review` (only Jack's click records a review).
+- **Local recipe catalog** (`catalog.py`, `python -m recipe_agent catalog build|stats`): seeded sample of sitemap posts
+  from 6 recipe sites, robots.txt respected, ~1 request/s; only pages with Recipe JSON-LD kept; stored git-ignored in
+  `catalog/`. Catalog runs are offline and take about a second.
+- **Model request parser** `request_llm.py` (not yet called: pending approval) and `MealRequest.unsupported`;
+  `parser_eval.py` scoring, freeze and run guards; `extract_repeats.py` repeat-extraction measures. All tested offline.
+- **Normalization fixes** (regression tests in `tests/test_normalization.py`), kept apart from diet policy; policy
+  coverage gaps measured on the catalog in `eval/POLICY_PROPOSAL_known_foods.md` (not applied).

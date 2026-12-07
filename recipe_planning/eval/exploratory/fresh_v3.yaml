@@ -1,0 +1,33 @@
+# FRESH-3 live set: written by Claude on 2026-12-05 BEFORE any parser, search or model saw these requests.
+# Agent-authored expectations, NOT reviewed by Jack. Not used for debugging.
+# rel: a title pattern that counts a recipe as RELEVANT to the request (null = open request; relevance not automatic)
+version: explore-fresh-3
+label_by: claude
+reviewed_by_jack: false
+cases:
+- {id: L01, cat: craving, live: true, turns: ["craving a big bowl of ramen tonight"], rel: "ramen|noodle soup",
+   soft: [{kind: dish, value: ramen}]}
+- {id: L02, cat: craving, live: true, turns: ["something lemony with chicken, nothing heavy"], rel: "lemon",
+   soft: [{kind: require_ingredient, value: chicken}], unsupported: [{match: "lemon", force: soft}, {match: "heavy|light", force: soft}]}
+- {id: L03, cat: diet, live: true, turns: ["my partner is vegan, I'm not; a dinner we can both eat for 2"], rel: null,
+   hard: [{kind: diet, value: vegan, scope: partner}], servings: 2}
+- {id: L04, cat: diet, live: true, turns: ["gluten-free pancakes for a weekend brunch"], rel: "pancake",
+   hard: [{kind: diet, value: gluten_free}], soft: [{kind: dish, value: pancakes}]}
+- {id: L05, cat: pantry, live: true, turns: ["I've got a lot of zucchini from the garden, what can I make?"], rel: "zucchini",
+   soft: [{kind: require_ingredient, value: zucchini}]}
+- {id: L06, cat: pantry, live: true, turns: ["eggs, rice and some frozen peas, dinner for one"], rel: "fried rice|egg|pea",
+   servings: 1, soft: [{kind: require_ingredient, value: egg}], tolerated: [{kind: require_ingredient, value: rice}, {kind: require_ingredient, value: pea}]}
+- {id: L07, cat: time, live: true, turns: ["20 minute weeknight pasta, I have one pot"], rel: "pasta|spaghetti|penne",
+   hard: [{kind: max_time, value: "20"}], soft: [{kind: dish, value: pasta}], unsupported: [{match: "one[- ]pot|pot", force: either}]}
+- {id: L08, cat: time, live: true, turns: ["something I can prep on Sunday and eat all week, 5 lunches"], rel: null,
+   servings: 5, unsupported: [{match: "make-ahead|meal prep|prep", force: soft}]}
+- {id: L09, cat: history, live: true, turns: ["we had pizza last night, something healthier tonight"], rel: null,
+   recent: [pizza], unsupported: [{match: "health", force: soft}], forbid: ["calorie targets"]}
+- {id: L10, cat: followup, live: true, turns: ["beef stir fry for 3", "actually make it with tofu, my sister is vegetarian"],
+   rel: "stir[- ]?fry", servings: 3, soft: [{kind: dish, value: stir fry}, {kind: require_ingredient, value: tofu}],
+   hard: [{kind: diet, value: vegetarian, scope: sister}], must_not: [{kind: require_ingredient, value: beef, why: "replaced"}]}
+- {id: L11, cat: equipment, live: true, turns: ["air fryer salmon for 2"], rel: "salmon", servings: 2,
+   soft: [{kind: require_ingredient, value: salmon}], unsupported: [{match: "air fryer", force: soft}],
+   note: "home_v1 has no air fryer: expect the kitchen-conflict note and air-fryer recipes marked as needing one"}
+- {id: L12, cat: vague, live: true, turns: ["surprise me, but nothing spicy"], rel: null,
+   unsupported: [{match: "spic", force: either}]}

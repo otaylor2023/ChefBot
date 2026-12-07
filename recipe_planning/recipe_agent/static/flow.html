@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChefBot Agent Flow</title>
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1f1f1c;--mute:#6c6a63;--line:#e3dfd5;--accent:#2d5d4a;
+--user:#7a4fb3;--userbg:#f1ebfa;--llm:#b5531c;--llmbg:#fcece2;--code:#2d6b8f;--codebg:#e5f0f6;--ext:#8a6d00;--extbg:#fbf3d6;
+--cache:#4f7d3a;--cachebg:#e7f2e0;--bad:#b3261e;--badbg:#f9e3e0;--edge:#a8a49a;--data:#3a6fd8}
+@media (prefers-color-scheme:dark){:root{--bg:#141412;--panel:#1d1c1a;--ink:#ecebe5;--mute:#a09d95;--line:#33322e;--accent:#86c6a5;
+--user:#c7a6f2;--userbg:#2b2238;--llm:#f2a072;--llmbg:#3a251a;--code:#86c1e6;--codebg:#1b2a33;--ext:#e8c95c;--extbg:#332b12;
+--cache:#9bd37f;--cachebg:#1f2e19;--bad:#ff8f86;--badbg:#3a1d1b;--edge:#6d6a63;--data:#8fb0ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:18px}header nav{margin-left:auto;font-size:13px;color:var(--mute)}
+.wrap{max-width:1400px;margin:0 auto;padding:14px 20px 60px}
+@media (max-width:640px){.wrap{padding:10px 16px 60px}header{padding:10px 16px}header nav{margin-left:0;width:100%}}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
+select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+button{cursor:pointer}
+.bar label{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}.bar select{max-width:min(520px,calc(100vw - 140px));min-width:0}button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media (prefers-color-scheme:dark){button.on{color:#10201a}}
+.tabs{display:inline-flex;gap:0}.tabs button{border-radius:0}.tabs button:first-child{border-radius:8px 0 0 8px}.tabs button:last-child{border-radius:0 8px 8px 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--mute);margin:4px 0 10px}
+.k{display:inline-flex;align-items:center;gap:5px}.k i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1.5px solid}
+.k-user i{background:var(--userbg);border-color:var(--user)}.k-llm i{background:var(--llmbg);border-color:var(--llm)}
+.k-code i{background:var(--codebg);border-color:var(--code)}.k-external i{background:var(--extbg);border-color:var(--ext)}
+.k-cache i{background:var(--cachebg);border-color:var(--cache)}
+.edge-k{display:inline-flex;align-items:center;gap:5px}.edge-k svg{width:30px;height:10px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+@media (max-width:980px){.panel{position:static;max-height:none}}
+.panel h3{margin:0 0 4px;font-size:15px}.panel .fn{font-family:ui-monospace,monospace;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.panel dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:8px 0}.panel dt{color:var(--mute)}.panel dd{margin:0;overflow-wrap:anywhere}
+.panel pre{font-size:11.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;overflow:auto;max-height:320px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chipk{display:inline-block;font-size:11.5px;border-radius:999px;padding:1px 8px;border:1px solid}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.ghead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:9px 12px;border-bottom:1px solid var(--line)}
+.ghead b{font-size:14px}.ghead .small{font-size:12.5px;color:var(--mute)}
+.gscroll{overflow-x:auto;position:relative}
+.canvas{position:relative}
+.lane{position:absolute;left:0;right:0;border-top:1px dashed var(--line);font-size:11px;color:var(--mute);padding:2px 6px;pointer-events:none}
+.node{position:absolute;width:124px;height:46px;border-radius:8px;border:1.5px solid;padding:3px 6px;font-size:11.5px;line-height:1.2;cursor:pointer;overflow:hidden;background:var(--panel)}
+.node .cm{font-style:normal;color:var(--accent)}.corr{color:var(--accent)}.node b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+.node span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.node.user{background:var(--userbg);border-color:var(--user)}.node.llm{background:var(--llmbg);border-color:var(--llm)}
+.node.code{background:var(--codebg);border-color:var(--code)}.node.external{background:var(--extbg);border-color:var(--ext)}
+.node.cache{background:var(--cachebg);border-color:var(--cache)}
+.node.bad{box-shadow:0 0 0 2px var(--bad)}.node.sel{outline:3px solid var(--ink);outline-offset:1px;z-index:2}
+.node.dim{opacity:.35}
+svg.edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.sys{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+.sys svg{display:block;min-width:900px;width:100%;height:auto}
+.comp rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}.comp.ran rect{stroke:var(--accent);stroke-width:2.5}
+.comp text{fill:var(--ink);font-size:12.5px}.comp .f{fill:var(--mute);font-size:10px;font-family:ui-monospace,monospace}
+.rules{margin:0 0 10px;font-size:13px}.rules summary{cursor:pointer}.rules table{border-collapse:collapse;margin-top:6px;font-size:12.5px;display:block;overflow-x:auto}.rules td,.rules th{text-align:left;padding:3px 10px 3px 0;border-bottom:1px solid var(--line)}
+.comp .ph{fill:var(--mute);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.comp .cnt{fill:var(--accent);font-weight:700;font-size:11px}.comp .cntb rect{fill:var(--panel);stroke:var(--accent);stroke-width:1.2}.comp{cursor:pointer}.comp.pick rect{stroke:var(--ink);stroke-width:3}
+.small{font-size:12.5px;color:var(--mute)}.err{color:var(--bad)}
+.evlist{list-style:none;padding:0;margin:4px 0;font-size:12.5px}.evlist li{margin:2px 0}
+</style>
+</head>
+<body>
+<header><h1>ChefBot · Agent flow</h1><span class="small">what ran, in what order, and why: from recorded trace events only</span>
+<nav><a id="chatlink" href="/chat">Conversation</a> · <a href="/">Trace view</a></nav></header>
+<div class="wrap">
+ <div class="bar">
+  <label>Conversation <select id="sess"></select></label>
+  <span class="tabs"><button id="tsys" type="button">System map</button><button id="trun" type="button" class="on">Run map</button></span>
+  <label id="turnpick">Show <select id="turn"><option value="all">all turns</option></select></label>
+  <label class="small"><input type="checkbox" id="data"> data dependencies</label>
+  <span id="step"><button type="button" id="prev" title="previous event">◀</button> <button type="button" id="play">Replay</button> <button type="button" id="next" title="next event">▶</button></span>
+ </div>
+ <div class="legend">
+  <span class="k k-user"><i></i>user action</span><span class="k k-llm"><i></i>LLM call</span><span class="k k-code"><i></i>deterministic code</span>
+  <span class="k k-external"><i></i>external request</span><span class="k k-cache"><i></i>cache hit</span>
+  <span class="edge-k"><svg viewBox="0 0 30 10"><path d="M0 5H26" stroke="var(--edge)" stroke-width="1.5" fill="none"/></svg>caused (execution order)</span>
+  <span class="edge-k"><svg viewBox="0 0 30 10"><path d="M0 5H26" stroke="var(--edge)" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/></svg>ran inside a tool</span>
+  <span class="edge-k"><svg viewBox="0 0 30 10"><path d="M0 5H26" stroke="var(--bad)" stroke-width="1.5" fill="none"/></svg>rejected → retry</span>
+  <span class="edge-k"><svg viewBox="0 0 30 10"><path d="M0 5H26" stroke="var(--data)" stroke-width="1.5" stroke-dasharray="1 3" fill="none"/></svg>data used by (toggle)</span>
+ </div>
+ <details class="rules" id="rules"><summary></summary><div></div></details>
+ <div class="main"><div id="view"></div><aside class="panel" id="panel"><div class="small">Click a node to see what it did, its inputs and outputs, what caused it and what came next.</div></aside></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api=p=>fetch(p).then(r=>r.json());
+const LANES=["user","llm","code","external","cache"],LANEL={user:"user",llm:"LLM",code:"code",external:"external",cache:"cache"};
+const NW=124,NH=46,GX=16,LH=58,TOP=8,LEFT=56;
+let SID=null,F=null,TAB="run",SEL=null,ORDER=[],PLAY=null;
+// ---------------- system map: components and POSSIBLE relationships read from the code (not a record of a run)
+const COMP=[
+ {id:"ui",x:0,y:1.5,ph:"User",n:"Conversation UI",fn:"chat.html → /api/agent/*",st:["turn","select"],p:"The person's messages, switch changes, answers and selections."},
+ {id:"parse",x:1,y:0,ph:"Interpretation",n:"Parse + validate",fn:"parsing.parse_conversation",st:["parse"],p:"Model parse of the whole conversation into the closed vocabulary, then deterministic validation and floor rules."},
+ {id:"request",x:1,y:2,ph:"Interpretation",n:"Request updates",fn:"t_update_request / t_assess_requirement",st:["request_update"],tool:["update_request","assess_requirement"],p:"Requirements the agent adds (must quote the person) and its assessments of requirements the checker cannot model."},
+ {id:"pool",x:2,y:0,ph:"Retrieval",n:"Candidate pool",fn:"Session._pool",st:["pool"],p:"Recipes found in earlier turns, rechecked against the current request and switches before the model is called."},
+ {id:"agent",x:2,y:1.5,ph:"Agent decisions",n:"Orchestrating model",fn:"OpenRouterChat.chat",st:["decision","model_call","stop"],p:"Chooses the next tool with a stated reason. Budgets are hard ceilings enforced by code."},
+ {id:"ask",x:2,y:3,ph:"Clarification",n:"Ask the person",fn:"Session.t_ask_user",tool:["ask_user"],p:"One short question with concrete choices; ends the turn."},
+ {id:"tools",x:3,y:1.5,ph:"Agent decisions",n:"Tool dispatch",fn:"Session._run_tool",st:["tool"],p:"Runs the chosen tool; everything it triggers is recorded as its children."},
+ {id:"corpus",x:4,y:0,ph:"Retrieval",n:"Corpus search",fn:"CatalogIndex.search (BM25)",st:["candidates"],tool:["search_corpus"],p:"Searches saved recipes (catalog + earlier web finds). Results come back already checked."},
+ {id:"facts",x:4,y:1,ph:"Facts",n:"Recipe facts",fn:"Session.t_recipe_facts",tool:["recipe_facts"],p:"Ingredients, steps, time, servings and page-published nutrition, with provenance."},
+ {id:"web",x:4,y:2,ph:"Web discovery",n:"Web search",fn:"web.make_live_search().search",st:["web_search"],tool:["search_web"],p:"External search provider (counted against the web-search limit)."},
+ {id:"present",x:3,y:3,ph:"Ranking & presentation",n:"Present + validators",fn:"Session.t_present",st:["result"],tool:["present"],p:"Rechecks each card, refuses claims the checks do not support (diet, full fit, timing), builds concerns from structured results."},
+ {id:"ir",x:4,y:3,ph:"Recipe IR",n:"Recipe IR",fn:"llm.Interpreter → run_pipeline",st:["recipe_ir"],tool:["detailed_check"],p:"Model extraction of steps and equipment; retry after a schema error; guarded repair."},
+ {id:"check",x:5,y:0.5,ph:"Checks",n:"Binding checker",fn:"evaluate_ctx → checks.evaluate",st:["check"],p:"Deterministic constraint, inventory, equipment and capability checks. Switched-off dimensions are 'not assessed'."},
+ {id:"cache",x:5,y:1.5,ph:"Web discovery",n:"Corpus cache",fn:"Corpus.candidate",st:["cache_hit"],p:"A search result already saved: no fetch."},
+ {id:"fetch",x:5,y:2.5,ph:"Web discovery",n:"Fetch pages",fn:"web.LiveFetcher.fetch",st:["fetch"],p:"Downloads a recipe page (counted against the fetch limit)."},
+ {id:"ingest",x:6,y:2.5,ph:"Web discovery",n:"Ingest + structure",fn:"build_candidate + structural_problem",st:["ingest","web"],p:"Parses the page; roundups and list pages are quarantined; good recipes are saved to the corpus."},
+ {id:"handoff",x:6,y:3.5,ph:"Selection & handoff",n:"Plan / handoff",fn:"handoff.build_handoff",st:["handoff"],p:"Exploratory plan (some switches off) or a handoff validated for this kitchen and cook."}];
+const CE=[["ui","parse"],["parse","pool"],["pool","check"],["pool","agent"],["agent","tools"],["tools","corpus"],["tools","facts"],["tools","request"],
+ ["tools","web"],["tools","present"],["tools","ask"],["tools","ir"],["corpus","check"],["web","cache"],["web","fetch"],["fetch","ingest"],["ingest","check"],
+ ["request","check"],["present","ui"],["ask","ui"],["ui","ir"],["ir","check"],["check","handoff"],["handoff","ui"]];
+function compOf(e){
+ if(e.stage=="tool"){const t=(e.input||{}).tool;const c=COMP.find(c=>(c.tool||[]).includes(t));return c?c.id:"tools"}
+ const c=COMP.find(c=>(c.st||[]).includes(e.stage));return c?c.id:null}
+function drawSystem(){
+ const W=170,H=86,BW=150,BH=56,used={},evs=groups().flatMap(g=>g.events);
+ for(const e of evs){const c=compOf(e);if(c)used[c]=(used[c]||0)+1;if(e.stage=="tool"){used.tools=(used.tools||0)+1}}
+ const pos=Object.fromEntries(COMP.map(c=>[c.id,{x:20+c.x*W,y:20+c.y*H}]));
+ let svg=`<svg viewBox="0 -4 ${30+7*W} ${44+4.5*H}" role="img" aria-label="system map"><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--edge)"/></marker></defs>`;
+ for(const [a,b] of CE){const p=pos[a],q=pos[b];const x1=p.x+BW/2,y1=p.y+BH/2,x2=q.x+BW/2,y2=q.y+BH/2;
+  const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1;const sx=x1+dx/L*Math.min(BW/2,Math.abs(BW/2*L/(dx||1e-6)))*0,sy=0;
+  const ex=clip(x1,y1,x2,y2,BW,BH),st=clip(x2,y2,x1,y1,BW,BH);
+  const both=used[a]&&used[b];
+  svg+=`<path d="M${st[0]} ${st[1]}L${ex[0]} ${ex[1]}" stroke="var(--edge)" stroke-width="${both?1.8:1}" stroke-dasharray="${both?"":"4 4"}" fill="none" marker-end="url(#ah)" opacity="${both?0.9:0.5}"/>`}
+ for(const c of COMP){const p=pos[c.id];const n=used[c.id]||0;
+  svg+=`<g class="comp ${n?"ran":""} ${SEL&&SEL.comp==c.id?"pick":""}" data-c="${c.id}" tabindex="0"><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="9"/>
+  <text class="ph" x="${p.x+8}" y="${p.y+14}">${esc(c.ph.length>16?c.ph.slice(0,15)+"…":c.ph)}</text><text x="${p.x+8}" y="${p.y+31}">${esc(c.n)}</text>
+  <text class="f" x="${p.x+8}" y="${p.y+47}">${esc(c.fn.length>22?c.fn.slice(0,21)+"…":c.fn)}</text>
+  ${n?`<g class="cntb"><rect x="${p.x+BW-30}" y="${p.y-9}" width="34" height="18" rx="9"/><text class="cnt" x="${p.x+BW-13}" y="${p.y+4}" text-anchor="middle">${n}×</text></g>`:""}</g>`}
+ svg+="</svg>";
+ $("#view").innerHTML=`<div class="sys">${svg}</div><p class="small">Boxes are components in the code; arrows are <b>possible</b> relationships read from the code, not a record. Outlined boxes and solid arrows ran in the selected conversation${$("#turn").value=="all"?"":" turn"} (count = recorded events). Click a box for its events.</p>`;
+ $("#view").querySelectorAll(".comp").forEach(g=>g.onclick=()=>pickComp(g.dataset.c));
+}
+function clip(x1,y1,x2,y2,BW,BH){const dx=x2-x1,dy=y2-y1;if(!dx&&!dy)return[x2,y2];const t=Math.min(Math.abs((BW/2+3)/(dx||1e-9)),Math.abs((BH/2+3)/(dy||1e-9)));return[x2-dx*t,y2-dy*t]}
+function pickComp(id){
+ const c=COMP.find(x=>x.id==id);SEL={comp:id};drawSystem();
+ const hits=[];groups().forEach(g=>g.events.forEach(e=>{if(compOf(e)==id||(id=="tools"&&e.stage=="tool"))hits.push([g,e])}));
+ $("#panel").innerHTML=`<h3>${esc(c.n)}</h3><div class="fn">${esc(c.fn)}</div><p>${esc(c.p)}</p>
+ <div class="small">${esc(c.ph)} · ${hits.length} recorded event(s) in this view</div>
+ <ul class="evlist">${hits.slice(0,60).map(([g,e])=>`<li><a href="#" data-g="${g.gi}" data-e="${e.event_id}">${esc(gname(g))} · ${esc(e.stage)}</a> ${esc(e.summary.slice(0,90))}</li>`).join("")}</ul>`;
+ $("#panel").querySelectorAll("a[data-g]").forEach(a=>a.onclick=ev=>{ev.preventDefault();setTab("run");pick(+a.dataset.g,a.dataset.e)})}
+// ---------------- run map
+const gname=g=>g.kind=="select"?"Selection (after turn "+g.turn+")":g.kind=="swap"?"Swap check (after turn "+g.turn+")":
+ g.kind=="setup"?"Setup change (after turn "+g.turn+")":g.kind=="recheck"?"Recheck (after turn "+g.turn+")":"Turn "+g.turn;
+const TRACED=["swap","setup","recheck"];
+function drawRules(){const R=F.rule_files||[],d=R.filter(r=>r.draft).length,n=R.filter(r=>!r.draft&&r.status.startsWith("no ")).length;
+ $("#rules summary").innerHTML=`Rule files: ${d} draft, ${n} with no review status recorded, ${R.length-d-n} reviewed <span class="small">(tests check the code against these rules; they don't validate the rules themselves)</span>`;
+ $("#rules div").innerHTML=`<table><tr><th>file</th><th>version</th><th>review status</th><th>reviewer note</th></tr>${R.map(r=>`<tr><td><code>${esc(r.file)}</code></td><td>${esc(r.version||"—")}</td><td class="${r.draft?"err":""}">${esc(r.status)}</td><td class="small">${esc(r.reviewer||"")}</td></tr>`).join("")}</table>`}
+function groups(){if(!F)return[];const v=$("#turn").value;return F.groups.filter(g=>v=="all"||g.key==v)}
+function drawRun(){
+ ORDER=[];let h="";
+ for(const g of groups()){
+  const ev=g.events,ix={};ev.forEach((e,i)=>ix[e.event_id]=i);
+  const width=LEFT+ev.length*(NW+GX)+20,height=TOP+LANES.length*LH+6;
+  // leaf events only: a tool's own timing includes the fetches/checks inside it (no double counting)
+  const sum=k=>ev.filter(e=>(e.meta||{}).kind==k&&!((e.meta||{}).children||[]).length).reduce((a,e)=>a+(e.latency_ms||0),0)/1000;
+  const res=ev.find(e=>e.stage=="result"),wall=res&&res.output&&res.output.wall_s;
+  const cost=ev.reduce((a,e)=>a+(e.cost_usd||0),0);
+  const off=Object.entries(g.context||{}).filter(([k,v])=>!v).map(([k])=>k);
+  h+=`<section class="group" data-g="${g.gi}"><div class="ghead"><b>${esc(gname(g))}</b><span>${esc(g.label.slice(0,140))}</span>
+   <span class="small">${ev.length} events${wall?` · ${wall}s wall`:""} · LLM ${sum("llm").toFixed(1)}s · external ${sum("external").toFixed(1)}s · code (leaf steps) ${sum("code").toFixed(2)}s · $${cost.toFixed(4)}${off.length?` · switches off: ${esc(off.join(", "))}`:""}</span>
+   <span class="small">${(()=>{const r=ev.map(e=>(e.meta||{}).code_rev).find(Boolean);return r?`code rev ${esc(r)}`:"recorded before code-revision tagging"})()}${ev.some(e=>(e.corrections||[]).length)?` · <span class="corr">${ev.filter(e=>(e.corrections||[]).some(c=>c.type!="annotation")).length} corrected, ${ev.filter(e=>(e.corrections||[]).some(c=>c.type=="annotation")).length} annotated (originals kept in the trace file; see ${esc(F.corrections_file||"corrections.jsonl")})</span>`:""}</span>
+   ${g.kind=="turn"&&res?`<a class="small" href="/chat#${SID}">open in conversation</a>`:""}</div>
+   <div class="gscroll"><div class="canvas" style="width:${width}px;height:${height}px">
+   ${LANES.map((k,i)=>`<div class="lane" style="top:${TOP+i*LH-4}px">${LANEL[k]}</div>`).join("")}
+   <svg class="edges" width="${width}" height="${height}">${edges(g,ev,ix)}</svg>
+   ${ev.map((e,i)=>{const k=(e.meta||{}).kind||"code";const bad=e.error||(e.meta||{}).outcome=="rejected"||(e.meta||{}).outcome=="error";
+    ORDER.push([g.gi,e.event_id]);
+    return `<div class="node ${k} ${bad?"bad":""}" data-g="${g.gi}" data-e="${e.event_id}" style="left:${LEFT+i*(NW+GX)}px;top:${TOP+LANES.indexOf(k)*LH}px" title="${esc(e.summary)}"><b>${esc(e.stage)}${e.latency_ms!=null?` · ${fmt(e.latency_ms)}`:""}${(e.corrections||[]).length?` <i class="cm" title="${(e.corrections||[]).some(c=>c.type!="annotation")?"corrected":"annotated"}">${(e.corrections||[]).some(c=>c.type!="annotation")?"✎":"ⓘ"}</i>`:""}</b><span>${esc(e.summary)}</span></div>`}).join("")}
+   </div></div></section>`}
+ if((F.ui_errors||[]).length&&$("#turn").value=="all")h+=`<section class="group"><div class="ghead"><b>Interface errors</b><span class="small">${F.ui_errors.length} logged by the conversation page (the person saw a neutral fallback, not this text)</span></div><ul class="evlist">${F.ui_errors.map(x=>`<li><span class="small">${esc(x.ts||"")}</span> · ${esc(x.where)}${x.card?` · card ${esc(x.card)}`:""}: <code>${esc(String(x.error).slice(0,200))}</code></li>`).join("")}</ul></section>`;
+ $("#view").innerHTML=h||`<p class="small">No recorded events for this conversation yet.</p>`;
+ $("#view").querySelectorAll(".node").forEach(n=>n.onclick=()=>pick(+n.dataset.g,n.dataset.e));
+ if(SEL&&SEL.e)mark()}
+function fmt(ms){return ms>=1000?(ms/1000).toFixed(1)+"s":ms>=10?Math.round(ms)+"ms":ms.toFixed(1)+"ms"}
+function cxy(i,k){return[LEFT+i*(NW+GX),TOP+LANES.indexOf(k||"code")*LH]}
+function edges(g,ev,ix){
+ let s=`<defs><marker id="a${g.gi}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--edge)"/></marker>
+ <marker id="r${g.gi}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--bad)"/></marker></defs>`;
+ const line=(a,b,st)=>{const ea=ev[a],eb=ev[b];const [x1,y1]=cxy(a,(ea.meta||{}).kind),[x2,y2]=cxy(b,(eb.meta||{}).kind);
+  const sx=x1+NW,sy=y1+NH/2,tx=x2,ty=y2+NH/2;
+  if(b<=a){const top=Math.min(y1,y2)-6;return `<path d="M${x1+NW/2} ${y1}C${x1+NW/2} ${top-30},${x2+NW/2} ${top-30},${x2+NW/2} ${y2}" ${st}/>`}
+  const mx=(sx+tx)/2;return `<path d="M${sx} ${sy}C${mx} ${sy},${mx} ${ty},${tx} ${ty}" ${st}/>`};
+ const kidOf={};
+ ev.forEach((e,i)=>((e.meta||{}).children||[]).forEach(c=>kidOf[c]=i));
+ ev.forEach((e,i)=>{const m=e.meta||{};
+  if(m.cause&&ix[m.cause]!=null&&kidOf[e.event_id]==null)s+=line(ix[m.cause],i,`stroke="var(--edge)" stroke-width="1.4" fill="none" marker-end="url(#a${g.gi})"`);
+  (m.children||[]).forEach(c=>{if(ix[c]!=null)s+=line(ix[c],i,`stroke="var(--edge)" stroke-width="1.2" stroke-dasharray="3 3" fill="none" marker-end="url(#a${g.gi})"`)});
+  if(m.outcome=="rejected"){const nx=ev.findIndex((x,j)=>j>i&&x.stage=="decision");if(nx>0)s+=line(i,nx,`stroke="var(--bad)" stroke-width="1.8" fill="none" marker-end="url(#r${g.gi})"`)}
+  if(m.loop){s+=`<text x="${cxy(i,m.kind)[0]+4}" y="${cxy(i,m.kind)[1]-3}" font-size="10.5" fill="var(--bad)">loop: ${esc((e.output&&e.output.call&&e.output.call.kind)||"retry")}</text>`}});
+ if($("#data").checked){
+  ev.forEach((e,i)=>{if(e.stage!="result"||!e.output)return;const cards=e.output.cards||[];
+   cards.forEach(c=>{const ce=c.check_event;if(ce&&ce.turn==g.turn&&ix[ce.event]!=null)s+=line(ix[ce.event],i,`stroke="var(--data)" stroke-width="1.3" stroke-dasharray="1 3" fill="none"`)})});
+  ev.forEach((e,i)=>{if(e.stage=="decision"){const p=ev.findIndex(x=>x.stage=="pool");if(p>=0&&p<i&&(e.meta||{}).step==1)s+=line(p,i,`stroke="var(--data)" stroke-width="1.3" stroke-dasharray="1 3" fill="none"`)}})}
+ return s}
+function pick(gi,eid){
+ SEL={g:gi,e:eid};const g=F.groups[gi];if(!g)return;const ev=g.events,e=ev.find(x=>x.event_id==eid);if(!e)return;
+ if($("#turn").value!="all"&&$("#turn").value!=g.key){$("#turn").value=g.key;drawRun()}
+ mark();
+ const n=document.querySelector(`.node[data-g="${gi}"][data-e="${eid}"]`);if(n)n.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
+ const m=e.meta||{},by=ev.find(x=>x.event_id==m.cause),next=ev.filter(x=>(x.meta||{}).cause==eid),i=ev.indexOf(e);
+ const parentTool=ev.find(x=>((x.meta||{}).children||[]).includes(eid));
+ const after=ev[i+1];
+ const link=x=>x?`<a href="#" data-e="${x.event_id}">${esc(x.stage)}</a> <span class="small">${esc(x.summary.slice(0,70))}</span>`:"—";
+ const status=e.error?`<span class="err">error: ${esc(e.error.slice(0,200))}</span>`:m.outcome=="rejected"?`<span class="err">rejected by validation; the agent retried</span>`:m.outcome||"recorded";
+ const cards=(e.output&&e.output.cards)||[];
+ const cardLinks=g.kind=="turn"&&cards.length?`<dt>cards</dt><dd>${cards.map(c=>`<a href="/chat#${SID}/t${g.turn}/${esc(c.id)}">${esc(c.title)}</a>`).join("<br>")}</dd>`:"";
+ const kc=m.kind||"code";
+ $("#panel").innerHTML=`<h3>${esc(e.stage)}</h3><span class="chipk" style="color:var(--${kc=="external"?"ext":kc});border-color:currentColor">${esc(LANEL[kc]||kc)}</span>
+ <div class="fn" style="margin-top:6px">${esc(m.fn||"(no function recorded)")}</div><p>${esc(e.summary)}</p>
+ <dl><dt>status</dt><dd>${status}</dd><dt>timing</dt><dd>${e.latency_ms!=null?fmt(e.latency_ms):"not timed (instant record)"}${m.latency_s?` (call ${m.latency_s}s)`:""}</dd>
+ <dt>cost</dt><dd>${e.cost_usd!=null?"$"+e.cost_usd.toFixed(4):"$0 (no model call)"}</dd><dt>cache</dt><dd>${kc=="cache"?"hit (reused, nothing recomputed)":"—"}</dd>
+ <dt>caused by</dt><dd>${parentTool?link(parentTool)+" <span class='small'>(ran inside)</span>":link(by)}</dd>
+ <dt>led to</dt><dd>${next.length?next.map(link).join("<br>"):"—"}</dd>
+ ${(m.children||[]).length?`<dt>inside</dt><dd>${m.children.map(c=>link(ev.find(x=>x.event_id==c))).join("<br>")}</dd>`:""}
+ <dt>next in order</dt><dd>${link(after)}</dd>${cardLinks}
+ <dt>group</dt><dd>${esc(gname(g))} · event ${esc(eid)} · ${esc(e.ts||"")}${m.code_rev?` · code rev ${esc(m.code_rev)}`:""}</dd></dl>
+ ${(e.corrections||[]).length?`<details open><summary>Corrections and annotations (${e.corrections.length}); the trace file keeps the original</summary><dl>${e.corrections.map(c=>c.type=="annotation"?
+   `<dt>note</dt><dd>${esc(c.note||c.reason||"")} <span class="small">(${esc(c.by||"")}, ${esc(c.at||"")})</span></dd>`:
+   `<dt>${esc(c.field)}</dt><dd>recorded: <code>${esc(JSON.stringify(c.original))}</code><br>shown: <code>${esc(JSON.stringify(c.corrected))}</code><br>${esc(c.reason||"")}${c.note?`<br><span class="small">${esc(c.note)}</span>`:""} <span class="small">(${esc(c.by||"")}, ${esc(c.at||"")})</span></dd>`).join("")}</dl></details>`:""}
+ ${e.input!=null?`<details><summary>Input (redacted)</summary><pre>${esc(JSON.stringify(e.input,null,1))}</pre></details>`:""}
+ ${e.output!=null?`<details ${e.stage=="check"?"open":""}><summary>Output (redacted)</summary><pre>${esc(JSON.stringify(e.output,null,1))}</pre></details>`:""}
+ ${(e.evidence||[]).length?`<details><summary>Evidence</summary><pre>${esc(JSON.stringify(e.evidence,null,1))}</pre></details>`:""}`;
+ $("#panel").querySelectorAll("a[data-e]").forEach(a=>a.onclick=x=>{x.preventDefault();pick(gi,a.dataset.e)});
+ history.replaceState(null,"",`#${SID}/${g.kind=="select"?"select/"+g.cid:TRACED.includes(g.kind)?g.kind+"/"+g.trace:g.turn}/${eid}`)}
+function mark(){
+ document.querySelectorAll(".node.sel").forEach(n=>n.classList.remove("sel"));
+ if(SEL&&SEL.e){const n=document.querySelector(`.node[data-g="${SEL.g}"][data-e="${SEL.e}"]`);if(n)n.classList.add("sel")}}
+function step(d){if(!ORDER.length)return;let i=SEL&&SEL.e?ORDER.findIndex(([g,e])=>g==SEL.g&&e==SEL.e):-1;i=Math.max(0,Math.min(ORDER.length-1,i+d));pick(...ORDER[i])}
+function setTab(t){TAB=t;$("#tsys").classList.toggle("on",t=="sys");$("#trun").classList.toggle("on",t=="run");
+ $("#step").style.display=t=="run"?"":"none";$("#data").parentElement.style.display=t=="run"?"":"none";t=="sys"?drawSystem():drawRun()}
+async function load(sid,sel){
+ SID=sid;$("#chatlink").href=`/chat#${sid}`;F=await api("/api/agent/flow/"+sid);drawRules();
+ F.groups.forEach((g,i)=>{g.gi=i;g.key=g.kind=="turn"?String(g.turn):g.kind[0]+i;if(g.kind=="select")g.cid=(g.label.match(/select (\S+)/)||[])[1]});
+ $("#turn").innerHTML=`<option value="all">all turns</option>`+F.groups.map(g=>`<option value="${g.key}">${esc(gname(g))}: ${esc(g.label.slice(0,50))}</option>`).join("");
+ SEL=null;setTab(TAB);
+ if(sel){const [a,b,c]=sel;let g;
+  if(a=="select")g=F.groups.find(x=>x.kind=="select"&&x.cid==b);else if(TRACED.includes(a))g=F.groups.find(x=>x.kind==a&&x.trace==b);else g=F.groups.find(x=>x.kind=="turn"&&String(x.turn)==a);
+  if(g){const eid=a=="select"||TRACED.includes(a)?c:b;const tgt=eid||(g.events.find(e=>e.stage=="result")||g.events[0]||{}).event_id;if(tgt){setTab("run");pick(g.gi,tgt)}}}}
+async function init(){
+ const S=await api("/api/agent/sessions");
+ const [sid,...rest]=location.hash.slice(1).split("/");
+ if(sid&&!S.find(x=>x.id==sid))S.unshift({id:sid,first:"",turns:"?"});
+ $("#sess").innerHTML=S.map(s=>`<option value="${esc(s.id)}">${esc(s.id)} · ${esc(s.first)} (${s.turns})</option>`).join("");
+ $("#sess").onchange=()=>{history.replaceState(null,"","#"+$("#sess").value);load($("#sess").value)};
+ $("#turn").onchange=()=>{SEL=null;TAB=="sys"?drawSystem():drawRun()};
+ $("#data").onchange=drawRun;$("#tsys").onclick=()=>setTab("sys");$("#trun").onclick=()=>setTab("run");
+ $("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
+ $("#play").onclick=()=>{if(PLAY){clearInterval(PLAY);PLAY=null;$("#play").textContent="Replay";return}
+  SEL=null;step(0);$("#play").textContent="Stop";PLAY=setInterval(()=>{const i=ORDER.findIndex(([g,e])=>SEL&&g==SEL.g&&e==SEL.e);if(i>=ORDER.length-1){clearInterval(PLAY);PLAY=null;$("#play").textContent="Replay";return}step(1)},700)};
+ const first=sid||(S[0]||{}).id;if(first){$("#sess").value=first;await load(first,rest.length?rest:null)}}
+init();
+</script>
+</body>
+</html>

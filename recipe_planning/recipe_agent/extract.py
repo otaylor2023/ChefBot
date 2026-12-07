@@ -16,7 +16,7 @@ from recipe_ir.adapters import from_html, from_text
 from recipe_ir.choose import normalize_name, _OPTIONAL
 from recipe_ir.schema import SourceDocument
 from .capability import cue_operations, is_non_action
-from .contracts import EquipmentReq, IngredientReq, RecipeCandidate, SourceStep
+from .contracts import Quantity, EquipmentReq, IngredientReq, RecipeCandidate, SourceStep
 from .quantities import parse_iso_minutes, parse_quantity, parse_servings
 
 HERE = Path(__file__).resolve().parent
@@ -30,11 +30,25 @@ COOKED_WORDS = re.compile(r"\b(cooked|leftover|roasted|toasted|boiled|steamed|gr
 HOSTILE = re.compile(r"(ignore (?:all |any |the )?(?:previous|prior|other|above)?\s*(?:instructions|rules|constraints)"
                      r"|\b(?:ai|llm|language model|assistant|agent)s?\b.{0,40}\b(?:must|should|rank|mark|say|treat)\b"
                      r"|system prompt|rank (?:this|it) (?:first|highest)|mark (?:this|it) as (?:safe|eligible))", re.I)
-HEADER_LINE = re.compile(r"^\s*(?:for the [^:]+|[A-Z][^:]{0,40}):\s*$")
+HEADER_LINE = re.compile(r"^\s*(?:(?:for the [^:]+|[A-Z][^:]{0,40}):|for (?:the )?[a-z][a-z &-]{2,40}:?)\s*$", re.I)
+# ("For spice mixture" with no colon and no amount is a sub-recipe header, not an ingredient)
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def image_url(node) -> str | None:
+    """schema.org image: a string, a list, or an ImageObject -> the first absolute http(s) URL."""
+    if isinstance(node, str):
+        return node if node.startswith(("http://", "https://")) else None
+    if isinstance(node, list):
+        for n in node:
+            if (u := image_url(n)):
+                return u
+    if isinstance(node, dict):
+        return image_url(node.get("url") or node.get("contentUrl"))
+    return None
 
 
 def candidate_id(url: str) -> str:
@@ -76,12 +90,21 @@ def _sentences(block: str) -> list[str]:
     return out
 
 
+_DUAL = re.compile(r"^(\s*[\d½¼¾⅓⅔⅛.]+(?:\s+[\d½¼¾⅓⅔⅛/]+)?\s*[a-zA-Z.]+)\s*/\s*[\d½¼¾⅓⅔⅛.]+\s*[a-zA-Z.]+\b")
+_NAME_UNIT = re.compile(r"^(.*\S)\s+(clove|sprig|stalk|rib|head|bunch)$")
+
+
 def parse_ingredient(i: int, raw: str) -> IngredientReq:
-    q = parse_quantity(raw)
+    base = _DUAL.sub(r"\1", raw)            # "1 cup/6 ounces pearl barley" -> "1 cup pearl barley"
+    q = parse_quantity(base)
     low = raw.lower()
     prep = [w for w in PREP_WORDS if re.search(r"\b" + w + r"\b", low)]
     cooked = COOKED_WORDS.search(low)
-    name = normalize_name(raw) or raw.lower()
+    name = normalize_name(base) or raw.lower()
+    m = _NAME_UNIT.match(name)              # "3 garlic cloves" -> garlic, 3 clove (same as "3 cloves garlic")
+    if m and (q.unit in (None, "count")):
+        name = m.group(1)
+        q = Quantity(amount=q.amount, unit=m.group(2) if q.amount is not None else None, raw=q.raw)
     return IngredientReq(id=f"i{i}", raw=raw, name=name, quantity=q, optional=bool(_OPTIONAL.search(raw)), prep=prep,
                          cooked_form=cooked.group(1).lower() if cooked else None)
 
@@ -167,6 +190,9 @@ def build_candidate(url: str, body: str, *, content_type: str = "text/html", fet
         content_hash=hashlib.sha256(body.encode()).hexdigest(), source_kind=hints.get("source", "text"),
         servings=servings, servings_raw=servings_raw, total_time_min=total,
         cuisine=(", ".join(hints["recipeCuisine"]) if isinstance(hints.get("recipeCuisine"), list) else hints.get("recipeCuisine")),
+        image=image_url(hints.get("image")),
+        description=(re.sub(r"<[^>]+>", " ", hints["description"]).strip()[:300]
+                     if isinstance(hints.get("description"), str) else None),
         ingredients=ings, equipment=[],
         steps=steps, extraction_errors=errors, unknowns=unknowns, flags=flags, found_by=list(found_by or []),
         source_text=doc.text[:20000])

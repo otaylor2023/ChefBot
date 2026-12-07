@@ -146,6 +146,14 @@ class Recorder:
         self.searches: dict[str, list[dict]] = {}
         self.name = f"record({getattr(search, 'name', '?')})"
 
+    @property
+    def last_error(self):
+        return getattr(self.s, "last_error", None)
+
+    @property
+    def last_meta(self):
+        return getattr(self.s, "last_meta", None)
+
     def search(self, q: Query, k: int = 8):
         res = self.s.search(q, k)
         self.searches[q.text()] = [asdict(r) for r in res]
@@ -313,18 +321,109 @@ class BraveSearch:
             raise RuntimeError("BRAVE_API_KEY is not set")
         self.timeout = timeout
         self.last_error = None
+        self.last_meta: dict = {}
 
     def search(self, q: Query, k: int = 8) -> list[SearchResult]:
         url = "https://api.search.brave.com/res/v1/web/search?" + urllib.parse.urlencode({"q": q.text() + " recipe", "count": k})
         req = urllib.request.Request(url, headers={"Accept": "application/json", "X-Subscription-Token": self.key})
+        self.last_error, self.last_meta = None, {}
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 data = json.loads(r.read(MAX_BYTES))
+                self.last_meta = {"status": r.status, **{h.lower(): r.headers.get(h) for h in
+                                  ("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset") if r.headers.get(h)}}
         except Exception as e:
             self.last_error = f"{type(e).__name__}: {e}"
             return []
         return [SearchResult(x["url"], x.get("title", ""), re.sub(r"<[^>]+>", "", x.get("description", "")), i + 1)
                 for i, x in enumerate(data.get("web", {}).get("results", [])[:k])]
+
+
+class SerpApiSearch:
+    """SerpApi (serpapi.com) Google results, key from SERP_API_KEY. The key is sent only to serpapi.com and is
+    scrubbed from every error string; recorded searches store results, never the request URL."""
+    name = "serpapi (Google)"
+    ENDPOINT = "https://serpapi.com/search.json"
+
+    def __init__(self, timeout: float = 25):
+        self.key = os.environ.get("SERP_API_KEY")
+        if not self.key:
+            raise RuntimeError("SERP_API_KEY is not set")
+        self.timeout = timeout
+        self.last_error = None
+        self.last_meta: dict = {}
+
+    def _scrub(self, s: str) -> str:
+        return s.replace(self.key, "***") if self.key else s
+
+    def search(self, q: Query, k: int = 8) -> list[SearchResult]:
+        self.last_error, self.last_meta = None, {}
+        url = self.ENDPOINT + "?" + urllib.parse.urlencode(
+            {"engine": "google", "q": q.text() + " recipe", "num": max(k, 10), "hl": "en", "gl": "us", "api_key": self.key})
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}),
+                                        timeout=self.timeout) as r:
+                data = json.loads(r.read(MAX_BYTES))
+        except urllib.error.HTTPError as e:
+            try:
+                msg = json.loads(e.read(20000)).get("error", "")
+            except Exception:
+                msg = ""
+            self.last_error = self._scrub(f"SerpApi HTTP {e.code}: {msg}"[:300])
+            return []
+        except Exception as e:
+            self.last_error = self._scrub(f"SerpApi {type(e).__name__}: {e}"[:300])
+            return []
+        if data.get("error"):
+            self.last_error = self._scrub(f"SerpApi: {data['error']}"[:300])
+            return []
+        meta = data.get("search_metadata") or {}
+        self.last_meta = {"serpapi_id": meta.get("id"), "status": meta.get("status")}
+        out = []
+        for x in data.get("organic_results", []):
+            link = x.get("link", "")
+            if link.startswith("http"):
+                out.append(SearchResult(link, x.get("title", ""), x.get("snippet", ""), len(out) + 1))
+        if not out:
+            self.last_error = "SerpApi returned no organic results"
+        return out[:k]
+
+
+def serpapi_account() -> dict:
+    """Quota from SerpApi's account endpoint (free; does not use a search). Returns counts only, never the key."""
+    key = os.environ.get("SERP_API_KEY")
+    if not key:
+        return {"error": "SERP_API_KEY is not set"}
+    try:
+        with urllib.request.urlopen("https://serpapi.com/account.json?" + urllib.parse.urlencode({"api_key": key}),
+                                    timeout=15) as r:
+            d = json.loads(r.read(200000))
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}".replace(key, "***")[:200]}
+    return {k: d.get(k) for k in ("plan_name", "searches_per_month", "plan_searches_left", "total_searches_left",
+                                  "this_month_usage", "account_rate_limit_per_hour")}
+
+
+PROVIDERS = ("brave", "serpapi", "duckduckgo")
+PROVIDER_KEY = {"brave": "BRAVE_API_KEY", "serpapi": "SERP_API_KEY", "duckduckgo": None}
+DEFAULT_PROVIDER = "brave"       # Jack's selection (2026-12-05): direct Brave Search API
+
+
+def live_search_provider() -> str:
+    """The live web-search provider, chosen EXPLICITLY: RECIPE_SEARCH_PROVIDER (brave | serpapi | duckduckgo),
+    default brave. Which keys happen to exist never changes the choice (SERP_API_KEY being present does not select
+    SerpApi), and there is no runtime fallback: a missing key for the selected provider is an error."""
+    p = (os.environ.get("RECIPE_SEARCH_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
+    if p not in PROVIDERS:
+        raise RuntimeError(f"RECIPE_SEARCH_PROVIDER={p!r} is not one of {PROVIDERS}")
+    return p
+
+
+def make_live_search():
+    p = live_search_provider()
+    if PROVIDER_KEY[p] and not os.environ.get(PROVIDER_KEY[p]):
+        raise RuntimeError(f"search provider {p} is selected but {PROVIDER_KEY[p]} is not set (no fallback)")
+    return {"serpapi": SerpApiSearch, "brave": BraveSearch, "duckduckgo": DuckDuckGoSearch}[p]()
 
 
 class UrlListSearch:
@@ -355,7 +454,7 @@ def make_providers(mode: str, fixtures: Path, cache_dir: Path | None = None, rep
         assert replay_dir is not None, "replay needs the cache directory of a recorded run"
         return ReplaySearch(replay_dir), ReplayFetcher(replay_dir)
     if mode == "live":
-        search = UrlListSearch(urls) if urls else (BraveSearch() if os.environ.get("BRAVE_API_KEY") else DuckDuckGoSearch())
+        search = UrlListSearch(urls) if urls else make_live_search()
         fetcher = LiveFetcher()
         if cache_dir:
             rec = Recorder(search, fetcher, cache_dir)

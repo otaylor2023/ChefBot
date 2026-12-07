@@ -32,4 +32,4 @@ verbs:
   cover: {status: supported}
   uncover: {status: supported}
   turn_off: {status: supported}
-  other: {status: supported, note: "a person reads and performs a step whose verb is outside the vocabulary (same rule as an unrecognised step)"}
+  other: {status: unknown, note: "handled by the interpretability check for human profiles: readable instruction with a recognisable action -> pass, otherwise unknown"}

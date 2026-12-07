@@ -34,6 +34,9 @@ class Constraint(_M):
     source_text: str                         # the request words it came from (evidence)
     origin: Literal["parsed", "clarification", "structured", "llm"] = "parsed"
     note: str | None = None
+    # max_time only: "under 15 min" is strict (< 15); "15 min or less", "at most 15", "in 15 min" are inclusive
+    # (<= 15). None means inclusive (older requests).
+    comparison: Literal["under", "at_most"] | None = None
 
 
 class Guest(_M):
@@ -49,6 +52,41 @@ class Clarification(_M):
     about: list[str] = Field(default_factory=list)   # constraint ids
 
 
+class Unsupported(_M):
+    """A requirement the parser CAPTURED but no rule can VERIFY (halal, low-FODMAP, 'not too spicy'). Recognizing it
+    is not support: a hard one blocks with a question, a soft one is stated as unchecked. Never mapped silently onto a
+    rule that only approximates it."""
+    id: str                                  # u1, u2 ...
+    text: str                                # the requirement as understood ("halal", "pescatarian", "not too spicy")
+    force: Force
+    scope: list[str] = Field(default_factory=lambda: ["shared"])
+    source_text: str
+    why: str                                 # why it cannot be checked
+    origin: Literal["parsed", "llm"] = "parsed"
+    constraint_id: str | None = None         # a placeholder constraint that stands for it, if one exists
+
+
+class RecentMeal(_M):
+    """Something the person already ate. Context only: it never becomes a constraint by itself."""
+    text: str                                # "Indian", "pasta", "chicken curry"
+    cuisine: str | None = None
+    dish: str | None = None
+    protein: str | None = None
+    when: str | None = None                  # "earlier", "last night", "twice this week"
+    source_text: str
+
+
+class Variety(_M):
+    """An explicit wish for something different (or the same again). Soft = ranking and search steering only;
+    hard only when the person says so ("anything but Indian"). Never inferred from a recent meal alone, except the
+    word 'already' ('I already had pasta'), which is recorded as a soft assumption."""
+    mode: Literal["different", "same"] = "different"
+    avoid: list[str] = Field(default_factory=list)       # cuisines / dishes / proteins to steer away from
+    force: Force = "soft"
+    source_text: str
+    inferred: bool = False                    # True when read from 'already had X' rather than stated outright
+
+
 class MealRequest(_M):
     id: str
     text: str
@@ -59,7 +97,10 @@ class MealRequest(_M):
     constraints: list[Constraint] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     clarifications: list[Clarification] = Field(default_factory=list)
+    unsupported: list[Unsupported] = Field(default_factory=list)
     history: list[str] = Field(default_factory=list)   # follow-up turns applied on top of `text`
+    recent_meals: list[RecentMeal] = Field(default_factory=list)
+    variety: Variety | None = None
 
     def hard(self) -> list[Constraint]:
         return [c for c in self.constraints if c.force == "hard"]
@@ -73,6 +114,17 @@ class Quantity(_M):
     amount: float | None                     # None = not stated
     unit: str | None                         # canonical: g, ml, count, or a named count unit (can, clove, ...)
     raw: str | None = None
+
+
+class UnitFact(_M):
+    """An explicit, supplied unit fact for ONE kitchen item ("1 clove = 5 g", "1 lemon = 45 ml juice"), e.g. weighed or
+    from the label. The checker converts only through facts like these (or the reviewed density table); it never
+    guesses a size or density."""
+    amount: float = 1.0
+    unit: str                                # "clove", "count", "tbsp" ...
+    equals: float
+    equals_unit: str                         # "g", "ml" ...
+    source: str = "supplied snapshot"        # where the fact comes from (weighed, label, ...)
 
 
 class InventoryItem(_M):
@@ -89,6 +141,7 @@ class InventoryItem(_M):
     # scenario testing only: "sufficient" = the amount is ASSUMED to cover any recipe (not measured). The inventory
     # check reports it as an assumption; it never changes presence, state, or dietary facts.
     quantity_assumption: Literal["sufficient"] | None = None
+    unit_facts: list[UnitFact] = Field(default_factory=list)
 
 
 class EquipmentItem(_M):
@@ -199,6 +252,8 @@ class RecipeCandidate(_M):
     servings_raw: str | None = None
     total_time_min: float | None = None
     cuisine: str | None = None               # recipeCuisine when the page states it
+    image: str | None = None                 # schema.org image URL from the page (display only; never checked)
+    description: str | None = None           # the page's own one-line description (display only)
     ingredients: list[IngredientReq]
     equipment: list[EquipmentReq]
     steps: list[SourceStep]
@@ -209,6 +264,7 @@ class RecipeCandidate(_M):
     ir_status: str | None = None             # recipe_ir interpret status when the LLM extractor ran
     ir: dict[str, Any] | None = None         # the Recipe IR (model_dump) when extracted
     found_by: list[str] = Field(default_factory=list)           # query ids that surfaced it
+    found_via: list[str] = Field(default_factory=list)          # roundup page(s) whose link led here (source trail)
     source_text: str = ""
 
 
@@ -247,6 +303,17 @@ class Recommendation(_M):
     snapshot: str
     profile: str
     rank: int | None = None
+    # why it is (not) usable, one of: feasible | confirmed_infeasible | unresolved | extraction_failure
+    # (retrieval failures have no candidate; they are counted per run in RunResult.outcomes)
+    outcome: Literal["feasible", "confirmed_infeasible", "unresolved", "extraction_failure"] = "unresolved"
+    outcome_reason: str = ""
+
+
+OUTCOME_TEXT = {"feasible": "Feasible under the modeled constraints",
+                "confirmed_infeasible": "Confirmed infeasible (a known fact fails)",
+                "unresolved": "Unresolved (a needed fact is unknown)",
+                "extraction_failure": "Extraction failure (the page's recipe could not be read)",
+                "retrieval_failure": "Retrieval failure (no page to read)"}
 
 
 class HandoffStep(_M):
@@ -295,3 +362,6 @@ class TraceEvent(_M):
     error: str | None = None
     latency_ms: float | None = None
     cost_usd: float | None = None
+    # graph metadata: kind (user | llm | code | external | cache), fn (module.function that ran), cause (event id
+    # that triggered it), children (events recorded while it ran), cards/candidates it produced
+    meta: dict | None = None

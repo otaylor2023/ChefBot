@@ -114,7 +114,7 @@ def e2e(sc, web, strategy, budget) -> dict:
             "abstain_correct": (not want) and not eligible, "abstain_unneeded": bool(want) and not eligible,
             "first_failure": stage, "searches": res.metrics["searches"], "fetches": res.metrics["fetches"],
             "rounds": len(res.rounds),
-            "constraint_retention": _retention(res)}
+            "constraint_retention": _retention(res), "outcomes": res.outcomes}
 
 
 def _retention(res) -> bool:
@@ -179,7 +179,9 @@ def summarize(rows) -> dict:
             "constraint_retention": f"{sum(e['constraint_retention'] for e in es)}/{len(es)}",
             "first_failure": dict(Counter(e["first_failure"] for e in es)),
             "searches": sum(e["searches"] for e in es), "fetches": sum(e["fetches"] for e in es),
-            "mean_eligible_shown": round(shown / len(es), 2)}
+            "mean_eligible_shown": round(shown / len(es), 2),
+            "outcomes": {k: sum(e.get("outcomes", {}).get(k, 0) for e in es) for k in
+                         ("feasible", "confirmed_infeasible", "unresolved", "extraction_failure", "retrieval_failure")}}
     by_layer = defaultdict(list)
     for r in rows:
         by_layer[r["layer"]].append(r["e2e"]["loop/standard"]["first_failure"] == "ok")
@@ -212,6 +214,12 @@ def report_md(s, rows, path) -> str:
           "Request success = at least one eligible result when the labeled feasible set is non-empty. Retrieval coverage = "
           "feasible pages fetched / feasible pages. Valid top-k = shown results that are in the feasible set.", "",
           f"loop/standard scenarios with no divergence, by layer: {s['loop_standard_ok_by_layer']}", "",
+          "### Candidate outcomes (all candidates evaluated, summed over scenarios)", "",
+          "| strategy/budget | feasible | confirmed infeasible | unresolved | extraction failure | retrieval failure |",
+          "|---|---|---|---|---|---|"] + [
+          f"| {k} | " + " | ".join(str(e["outcomes"][x]) for x in ("feasible", "confirmed_infeasible", "unresolved",
+                                                                  "extraction_failure", "retrieval_failure")) + " |"
+          for k, e in s["e2e"].items()] + ["",
           "## Divergences (first failing stage)", ""]
     for r in rows:
         c = r["check"]

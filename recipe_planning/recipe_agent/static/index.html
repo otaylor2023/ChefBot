@@ -63,7 +63,7 @@ pre{white-space:pre-wrap;font:12px/1.35 ui-monospace,Menlo,monospace;background:
 </style>
 </head>
 <body>
-<header><h1>ChefBot Recipe Agent</h1><span class="sub">Request + kitchen snapshot → recipes → checked, evidence-backed options → planning handoff. No robot execution.</span><span id="replay"></span></header>
+<header><h1>ChefBot Recipe Agent</h1><span class="sub">Request + kitchen snapshot → recipes → checked, evidence-backed options → planning handoff. No robot execution.</span><span id="replay"></span><nav class="sub"><a href="/chat">Conversation</a> · <a href="/flow">Agent flow (system + run map)</a> · <a href="/app">User view</a> · <a href="/review">Review parser cases</a></nav></header>
 <main>
 <section class="panel" aria-label="inputs">
   <label for="req">Meal request</label>
@@ -116,6 +116,7 @@ const $=s=>document.querySelector(s);let P=null,RUN=null,HL=null;
 // ORIG: the inputs chosen by the user (preset or edited); BASE: ORIG or a generated scenario; CUR: BASE + assumption switches
 let ORIG=null,BASE=null,CUR=null,VER=0,RUNVER=null,SCEN_DESC=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const OUT={feasible:["Feasible","v-pass"],confirmed_infeasible:["Confirmed infeasible","v-fail"],unresolved:["Unresolved","v-unknown"],extraction_failure:["Extraction failure","v-unknown"],retrieval_failure:["Retrieval failure","v-unknown"]};
 const LBL={eligible:"Eligible (passes modeled constraints)",missing_ingredients:"Missing ingredients only",needs_assistance:"Needs assistance / another capability",needs_clarification:"Needs clarification",excluded:"Excluded"};
 async function api(path,body){const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -136,7 +137,9 @@ async function init(){P=await api("/api/presets");$("#req").value=P.examples[0];
  $("#kit").onchange();
  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
  $("#go").onclick=go;$("#apply").onclick=applyAssume;$("#gen").onclick=()=>genScenario("generate");$("#rand").onclick=()=>genScenario("random");$("#reset").onclick=resetInputs;
- $("#runs").onchange=async()=>{if($("#runs").value){RUN=await api("/api/run/"+$("#runs").value);RUNVER=null;$("#req").value=RUN.result.request.text;render(true)}};loadRuns();loadCases()}
+ $("#runs").onchange=async()=>{if($("#runs").value){RUN=await api("/api/run/"+$("#runs").value);RUNVER=null;$("#req").value=RUN.result.request.text;render(true)}};loadRuns();loadCases();
+ const qr=new URLSearchParams(location.search).get("run");   // opened from the user view: show that run's trace
+ if(qr){try{RUN=await api("/api/run/"+encodeURIComponent(qr));RUNVER=null;$("#req").value=RUN.result.request.text;render(true)}catch(e){}}}
 function setOrig(snap,prof){ORIG={snapshot:snap,profile:prof};BASE=structuredClone(ORIG);SCEN_DESC=[];["#a-skills","#a-equip","#a-qty"].forEach(s=>$(s).checked=false);setCur(structuredClone(ORIG))}
 function setCur(c){CUR=c;VER++;$("#snap").value=JSON.stringify(CUR.snapshot,null,1);showInputs()}
 function onSnapEdit(){let s;try{s=JSON.parse($("#snap").value)}catch(e){$("#snapstate").innerHTML=`<span class="err">invalid JSON: ${esc(e.message)}</span>`;return}
@@ -183,7 +186,10 @@ function render(saved){const R=RUN.result;HL=null;
  if(R.request.servings)h+=`<div class="small">Servings: ${R.request.servings} (${esc(R.request.servings_source)})</div>`;
  if(R.request.assumptions.length)h+=`<div class="small">Request assumptions: ${R.request.assumptions.map(esc).join(" · ")}</div>`;
  const m=R.metrics,src=R.providers.search||"";
- h+=`<div class="status"><b>${esc(R.status)}</b> · stop: ${esc(R.stop_reason)} · kitchen ${esc(R.snapshot.id)}@v${R.snapshot.version} · profile ${esc(R.profile.name)} (${esc(R.profile.environment)}) · ${R.strategy}${R.parent_run?` · <b>recheck</b> of ${esc(R.parent_run)} (no new search)`:""}<br>sources: ${esc(src)}${src.includes("supplied-URL")?" <b>(supplied-URL mode)</b>":""} · extraction: ${esc(R.providers.extract)} · searches ${m.searches}, fetches ${m.fetches} (${m.fetch_errors} failed) · ${m.wall_s}s${m.llm?` · model ${esc(m.llm.served.map(s=>s.model+" via "+s.provider).join(", ")||m.llm.model_requested)} · ${m.llm.calls} calls · $${m.llm.cost_usd} (${esc(m.llm.cost_source.join(","))})${m.llm.errors.length?` · <span class="err">${m.llm.errors.length} model errors</span>`:""}`:""}</div>`;
+ h+=`<div class="status"><b>${esc(R.status)}</b> · stop: ${esc(R.stop_reason)} · kitchen ${esc(R.snapshot.id)}@v${R.snapshot.version} · profile ${esc(R.profile.name)} (${esc(R.profile.environment)}) · ${R.strategy}${R.parent_run?` · <b>recheck</b> of ${esc(R.parent_run)} (no new search)`:""}<br>search provider: <b>${esc(src.replace(/^record\((.*)\)$/,"$1"))}</b>${src.includes("supplied-URL")?" <b>(supplied-URL mode)</b>":""} · extraction: ${esc(R.providers.extract)} · searches ${m.searches}, fetches ${m.fetches} (${m.fetch_errors} failed) · ${m.wall_s}s${m.llm?` · model ${esc(m.llm.served.map(s=>s.model+" via "+s.provider).join(", ")||m.llm.model_requested)} · ${m.llm.calls} calls · $${m.llm.cost_usd} (${esc(m.llm.cost_source.join(","))})${m.llm.errors.length?` · <span class="err">${m.llm.errors.length} model errors</span>`:""}`:""}</div>`;
+ if(R.outcomes&&Object.keys(R.outcomes).length){const rt=R.retrieval||{};const fails=[...(rt.fetch_failures||[]).map(f=>`fetch ${esc(f.url)}: ${esc(f.error)}`),...(rt.search_errors||[]).map(f=>`search '${esc(f.query)}': ${esc(f.error)}`),...(rt.extraction_crashes||[]).map(f=>`extract ${esc(f.url)}: ${esc(f.error)}`)];
+  h+=`<div class="status" id="outcomes"><b>Why:</b> ${esc(R.why)}<br>${["feasible","confirmed_infeasible","unresolved","extraction_failure","retrieval_failure"].map(k=>`<span class="dim ${OUT[k][1]}">${OUT[k][0]}: ${R.outcomes[k]||0}</span>`).join(" ")}${rt.empty_searches?` <span class="small">· ${rt.empty_searches} search(es) returned nothing</span>`:""}${fails.length?`<details><summary class="small">${fails.length} retrieval/extraction problem(s)${R.parent_run?" (from the original run)":""}</summary><ul class="bl">${fails.map(f=>`<li>${f}</li>`).join("")}</ul></details>`:""}</div>`}
+ else if(R.why)h+=`<div class="status"><b>Why:</b> ${esc(R.why)}</div>`;
  h+=`<p><button class="ghost" id="savebtn">Save this run as a regression case…</button></p><div id="savecase" hidden></div>`;
  if(R.status=="needs_clarification"&&!R.recommendations.length)h+=`<div class="status"><b>Question before searching:</b><br>${R.next_steps.map(esc).join("<br>")}</div>`;
  const grp=(t,ids)=>`<div class="group"><h3>${t} (${ids.length})</h3><div class="cards">${ids.map(i=>card(recs[i],i==tgt)).join("")||'<p class="small">none</p>'}</div></div>`;
@@ -200,11 +206,11 @@ function showResults(){const r=document.querySelector('section[aria-label="resul
 function card(r,isT){if(!r)return"";const d=Object.entries(r.dimensions).filter(([k])=>k!="extraction"||r.dimensions.extraction!="pass");
  const bl=r.blockers.slice(0,8).map(b=>`<li><span class="v-${b.verdict}">${b.dimension}/${b.verdict}</span> ${esc(b.explanation)} <span class="chg">→ ${esc(b.change_needed)}</span></li>`).join("");
  const p=r.preference;return `<div class="card ${isT?"target":""}" data-cid="${r.candidate_id}"><h4>${esc(r.title)}</h4>${isT?`<div class="small" style="color:var(--sim)">scenario target</div>`:""}
- <span class="badge b-${r.label}">${LBL[r.label]}</span> <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="small">source</a>
+ <span class="badge b-${r.label}">${LBL[r.label]}</span> ${r.outcome?`<span class="dim ${OUT[r.outcome][1]}" title="${esc(r.outcome_reason)}">${OUT[r.outcome][0]}</span>`:""} <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="small">source</a>
  <div class="dims">${d.map(([k,v])=>`<span class="dim v-${v}">${k}: ${v}</span>`).join("")}</div>
  ${r.variant_changes.length?`<div class="small">Variant: ${r.variant_changes.map(esc).join("; ")}</div>`:""}
  ${p.matched.length||p.missed.length?`<div class="small">Preferences matched: ${p.matched.map(esc).join(", ")||"none"}; missed: ${p.missed.map(esc).join(", ")||"none"}</div>`:""}
- ${bl?`<ul class="bl">${bl}</ul>`:""}${r.blockers.length>8?`<div class="small">+${r.blockers.length-8} more blockers (see Trace)</div>`:""}<p><button class="ghost" data-sel="${r.candidate_id}">Select → recheck &amp; handoff</button></p></div>`}
+ ${r.outcome&&r.outcome!="feasible"?`<div class="small">Outcome: ${esc(r.outcome_reason)}</div>`:""}${bl?`<ul class="bl">${bl}</ul>`:""}${r.blockers.length>8?`<div class="small">+${r.blockers.length-8} more blockers (see Trace)</div>`:""}<p><button class="ghost" data-sel="${r.candidate_id}">Select → recheck &amp; handoff</button></p></div>`}
 function highlight(cid){HL=HL==cid?null:cid;document.querySelectorAll(".chip[data-c]").forEach(c=>c.classList.toggle("on",c.dataset.c==HL));
  const R=RUN.result;document.querySelectorAll(".card").forEach(el=>{const r=R.recommendations.find(x=>x.candidate_id==el.dataset.cid);
   const hit=HL&&r.results.some(x=>x.constraint_id==HL&&x.verdict!="pass");el.classList.toggle("hl",!!hit);el.classList.toggle("dim",!!HL&&!hit)});renderTrace()}

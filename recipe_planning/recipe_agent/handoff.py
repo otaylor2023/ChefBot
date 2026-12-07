@@ -8,7 +8,7 @@ No executable robot calls are produced.
 from __future__ import annotations
 from typing import Any
 from .checks import evaluate
-from .contracts import (CapabilityProfile, HandoffStep, KitchenSnapshot, MealRequest, PlanningHandoff, RecipeCandidate,
+from .contracts import (Blocker, CapabilityProfile, HandoffStep, KitchenSnapshot, MealRequest, PlanningHandoff, RecipeCandidate,
                         Recommendation)
 
 
@@ -96,7 +96,20 @@ def build_handoff(run_id: str, cand: RecipeCandidate, original: Recommendation |
                             "kitchen_note": r.explanation if r else None})
     equipment = [{"name": r.subject, "status": r.verdict, "note": r.explanation} for r in rec.results
                  if r.dimension == "equipment"]
-    eligible = rec.label == "eligible" and not cycle and not unsupported
+    # Recipe IR is required for an eligible handoff: without a valid extraction the steps are a sentence pre-screen and
+    # the dependency order is assumed. Failed or unavailable IR always blocks; it is never silently downgraded.
+    if cand.ir is not None and cand.ir_status == "valid":
+        ir_state = "valid"
+    elif cand.ir_status and cand.ir_status != "valid":
+        ir_state = f"failed: {cand.ir_status}"
+    else:
+        ir_state = "unavailable"
+    blockers = list(rec.blockers)
+    if ir_state != "valid":
+        blockers.append(Blocker(dimension="extraction", verdict="unknown", constraint_id="handoff:recipe_ir", subject=None,
+                                explanation=f"Recipe IR {ir_state}: steps and their order are not validated",
+                                change_needed="run Recipe IR extraction on this recipe and get a valid result"))
+    eligible = rec.label == "eligible" and not cycle and not unsupported and ir_state == "valid"
     job = None
     if cand.ir is not None:
         job = _compile_job(cand, prof)
@@ -108,8 +121,8 @@ def build_handoff(run_id: str, cand: RecipeCandidate, original: Recommendation |
         snapshot=latest.ref(), profile=f"{prof.name} v{prof.version}",
         eligibility="eligible" if eligible else "blocked", label=rec.label,
         requirements={"ingredients": ingredients, "equipment": equipment}, steps=hsteps, dependency_source=dep_source,
-        constraint_results=rec.results, assumptions=list(dict.fromkeys(assumptions)), remaining_blockers=rec.blockers,
-        validation={"schema_ok": True, "cycles": cycle, "unsupported_steps": unsupported,
+        constraint_results=rec.results, assumptions=list(dict.fromkeys(assumptions)), remaining_blockers=blockers,
+        validation={"schema_ok": True, "recipe_ir": ir_state, "cycles": cycle, "unsupported_steps": unsupported,
                     "unknown_capability_steps": unknown_steps, "stale_snapshot": stale,
                     "snapshot_fingerprint": latest.fingerprint(), "profile_changed": profile_changed,
                     "profile_fingerprint": prof.fingerprint(), "simulated_inputs": bool(scenario),

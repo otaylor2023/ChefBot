@@ -93,7 +93,10 @@ def test_selection_rechecks_a_changed_snapshot():
     res, _ = run("Gluten-free vegetarian dinner for two, no oven", budget=Budget(max_fetches=20, results_per_query=12))
     assert recs(res)["Stovetop Shakshuka"]["label"] == "eligible"
     h1 = _select(res, "Stovetop Shakshuka", V1)
-    assert h1.eligibility == "eligible" and not h1.validation["stale_snapshot"]
+    # fixture candidates have no Recipe IR: everything else passes, but missing IR blocks the handoff
+    assert h1.label == "eligible" and not h1.validation["stale_snapshot"]
+    assert h1.eligibility == "blocked" and h1.validation["recipe_ir"] == "unavailable"
+    assert [b.constraint_id for b in h1.remaining_blockers] == ["handoff:recipe_ir"]
     h2 = _select(res, "Stovetop Shakshuka", V2)                 # 4 eggs were used since the search
     assert h2.eligibility == "blocked" and h2.validation["stale_snapshot"] and h2.validation["label_changed_on_recheck"]
     assert any(b.dimension == "inventory" for b in h2.remaining_blockers)
@@ -152,3 +155,21 @@ def test_cli_run_and_select_without_robot_imports(tmp_path):
     code = ("import sys; sys.path.insert(0, '.'); import recipe_agent.__main__, recipe_agent.server, recipe_agent.evaluate; "
             "bad = [m for m in sys.modules if m == 'chefbot' or m.startswith('chefbot.')]; print(bad); assert not bad")
     subprocess.run([py, "-c", code], cwd=ROOT, check=True)
+
+
+def test_recipe_ir_gates_an_eligible_handoff():
+    """Valid Recipe IR is required: the same eligible recipe is blocked when IR failed or was never run."""
+    from recipe_agent.llm import gold_replay_interpreter
+    res, _ = run_agent(parse_request("scrambled eggs"), V1, HOME, FixtureSearch(WEB), FixtureFetcher(WEB),
+                       interpreter=gold_replay_interpreter(ROOT))
+    title = "Soft Scrambled Eggs with Chives"
+    assert recs(res)[title]["label"] == "eligible"
+    ok = _select(res, title, V1)
+    assert ok.eligibility == "eligible" and ok.validation["recipe_ir"] == "valid"
+    cid = recs(res)[title]["candidate_id"]
+    for status, ir in (("extraction_errors", None), ("invalid", None), (None, None)):
+        res.candidates[cid] = {**res.candidates[cid], "ir_status": status, "ir": ir}
+        h = _select(res, title, V1)
+        assert h.eligibility == "blocked", status
+        assert h.validation["recipe_ir"] == ("unavailable" if status is None else f"failed: {status}")
+        assert any(b.constraint_id == "handoff:recipe_ir" for b in h.remaining_blockers)

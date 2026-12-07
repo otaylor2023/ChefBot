@@ -126,7 +126,24 @@ aliases:
   no shellfish: shellfish_free
   no pork: pork_free
   pork-free: pork_free
-unmodeled: [kosher, halal, keto, paleo, low-fodmap, low fodmap, fodmap, diabetic, low-sodium, low sodium, low-carb,
+  # wording variants added 2026-12-05 (parsing only: each maps to an existing rule; no food's status changed)
+  no nuts: nut_free
+  nut free: nut_free
+  no peanuts: nut_free
+  peanut-free: nut_free
+  allergic to tree nuts: nut_free
+  egg free: egg_free
+  no egg: egg_free
+  shellfish-free: shellfish_free
+  shellfish free: shellfish_free
+  pork free: pork_free
+  allergic to dairy: dairy_free
+  allergic to milk: dairy_free
+  milk allergy: dairy_free
+  allergic to gluten: gluten_free
+  gluten intolerant: gluten_free
+  gluten intolerance: gluten_free
+unmodeled: [pescatarian, pescetarian, kosher, halal, keto, paleo, low-fodmap, low fodmap, fodmap, diabetic, low-sodium, low sodium, low-carb,
             low carb, whole30, nightshade]
 # SEARCH hints only (never substitutions): when an ingredient fails a rule, the loop may search for recipes that
 # use one of these instead. A found recipe is then checked like any other; nothing is swapped into a recipe.

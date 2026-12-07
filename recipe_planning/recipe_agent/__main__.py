@@ -169,7 +169,19 @@ def main(argv=None):
     p = sub.add_parser("report")
     p.add_argument("run_dir")
     p.add_argument("--html")
+    rs = sub.add_parser("real-source", help="real-page evaluation: fetch | show | eval")
+    rs.add_argument("what", choices=["fetch", "show", "eval"])
     sub.add_parser("cases", help="replay the manually saved regression cases (eval/manual_cases) offline")
+    pe = sub.add_parser("parser-eval", help="rule vs model request parser: status | freeze | run | score")
+    pe.add_argument("what", choices=["status", "freeze", "run", "score"])
+    pe.add_argument("--approve-spend", type=float)
+    pe.add_argument("--results")
+    cg = sub.add_parser("catalog", help="local recipe catalog from recipe-site sitemaps: build | stats")
+    cg.add_argument("what", choices=["build", "stats"])
+    cg.add_argument("--per-site", type=int, default=150)
+    cg.add_argument("--seed", type=int, default=1)
+    ex = sub.add_parser("explore", help="exploratory request suite: interpret | live (see recipe_agent/explore.py)")
+    ex.add_argument("rest", nargs=argparse.REMAINDER)
     x = sub.add_parser("export-profile")
     x.add_argument("agent_yaml")
     x.add_argument("--name")
@@ -189,9 +201,21 @@ def main(argv=None):
     elif a.cmd == "report":
         from recipe_agent.report import write_report
         print(write_report(Path(a.run_dir), Path(a.html) if a.html else None))
+    elif a.cmd == "real-source":
+        from recipe_agent.realsource import main as rsmain
+        rsmain(a.what)
     elif a.cmd == "cases":
         from recipe_agent.cases import run_cases
         sys.exit(1 if run_cases() else 0)
+    elif a.cmd == "parser-eval":
+        from recipe_agent.parser_eval import main as pmain
+        pmain(a.what, a.approve_spend, a.results)
+    elif a.cmd == "catalog":
+        from recipe_agent.catalog import main as cmain
+        cmain(a.what, a.per_site, a.seed)
+    elif a.cmd == "explore":
+        from recipe_agent.explore import main as xmain
+        xmain(a.rest)
     elif a.cmd == "export-profile":
         print(profile_to_yaml(profile_from_agent_config(a.agent_yaml, a.name)))
 

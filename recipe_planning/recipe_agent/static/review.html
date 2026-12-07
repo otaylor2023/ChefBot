@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parser Case Review</title>
+<style>
+:root{--bg:#f7f5f0;--panel:#fff;--ink:#22211e;--mute:#6f6d66;--line:#e6e2d8;--accent:#2d5d4a;
+--ok:#2f7d4f;--okbg:#e6f3ea;--warn:#9a6200;--warnbg:#fbf1dc;--bad:#a8322a;--badbg:#f8e4e1;--pref:#2d5d4a;--prefbg:#e8f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#151513;--panel:#1f1e1b;--ink:#ecebe6;--mute:#a19f97;--line:#34332f;--accent:#86c6a5;
+--ok:#78d39d;--okbg:#1d2e23;--warn:#f0c463;--warnbg:#332a14;--bad:#ff958a;--badbg:#3a1f1c;--pref:#86c6a5;--prefbg:#22312a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header nav{margin-left:auto;font-size:13px}a{color:var(--accent)}
+.wrap{max-width:1400px;margin:auto;padding:16px 20px 50px}
+.intro{color:var(--mute);max-width:900px}
+.prog{margin:10px 0 14px;font-weight:600}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:1100px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);position:sticky;top:0;background:var(--panel)}
+td.q{font-weight:600;min-width:230px}td.n{min-width:260px}
+.tag{display:inline-block;border-radius:6px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12.5px;white-space:nowrap}
+.must{background:var(--badbg);color:var(--bad)}.pref{background:var(--prefbg);color:var(--pref)}
+.either{background:var(--warnbg);color:var(--warn)}.cant{background:var(--warnbg);color:var(--warn);border:1px dashed currentColor}
+.no{text-decoration:line-through;color:var(--mute)}
+.small{font-size:12.5px;color:var(--mute)}
+.st{font-weight:600;font-size:12.5px}.st.agree{color:var(--ok)}.st.disagree{color:var(--bad)}.st.pend{color:var(--mute)}
+textarea{width:100%;min-width:160px;font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:5px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:12.5px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;padding:4px 9px;cursor:pointer;margin:3px 3px 0 0}
+button.ghost{background:transparent;color:var(--bad);border-color:var(--bad)}
+@media (max-width:640px){.wrap{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header><h1>Parser case review</h1><span class="small">24 fresh requests · expected answers written by Claude · nothing runs until you approve</span>
+<nav><a href="/app">User view</a> · <a href="/">Trace view</a></nav></header>
+<div class="wrap">
+<p class="intro">For each request, check what the parser <b>should</b> capture. <b>Must</b> = hard requirement, <b>prefer</b> = soft,
+<b>either</b> = wording leaves hard/soft open (both accepted), <b>can't verify</b> = must be captured but no rule can check it
+(it should block with a question or be stated as unchecked), <b>tolerated</b> = not scored either way, <span class="no">struck</span> = a
+specific wrong reading. <i>Whose</i> is the person the restriction belongs to (every hard restriction still applies to the shared meal).
+Click <b>Agree</b> or <b>Disagree</b> (say what to change). Your click is the only thing that marks a case reviewed; if a case is edited afterwards
+its review goes stale.</p>
+<div class="prog" id="prog"></div>
+<div class="tbl"><table><thead><tr><th>id</th><th>request</th><th>must (hard)</th><th>prefer (soft)</th><th>either / tolerated</th>
+<th>can't verify</th><th>servings</th><th>ambiguity · notes</th><th>your review</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const word=c=>c.kind=="max_time"?(c.value=="*"?"time limit (any)":`≤ ${c.value} min`):c.kind=="avoid_equipment"?`no ${c.value}`:
+ c.kind=="exclude_ingredient"?`no ${c.value}`:c.kind=="require_ingredient"?`with ${c.value}`:c.kind=="diet"?c.value.replace(/_/g,"-"):`${c.kind}: ${c.value}`;
+const who=s=>s&&s!="shared"?` <span class="small">(${esc(s)})</span>`:"";
+const tags=(l,cls)=>(l||[]).map(c=>`<span class="tag ${cls}">${esc(word(c))}${who(c.scope)}</span>`).join("");
+async function load(){
+ const d=await (await fetch("/api/parser_cases")).json();
+ const done=d.cases.filter(c=>c.review.state=="agree").length,dis=d.cases.filter(c=>c.review.state=="disagree").length;
+ $("#prog").textContent=`${done} agreed · ${dis} disagreed · ${d.cases.length-done-dis} not reviewed or stale · frozen: ${d.frozen?"yes":"no"}`;
+ $("#rows").innerHTML=d.cases.map(c=>{
+  const r=c.review,st=r.state=="agree"?"agree":r.state=="disagree"?"disagree":"pend";
+  return `<tr><td>${c.id}</td><td class="q">“${esc(c.question)}”</td>
+  <td>${tags(c.hard,"must")||'<span class="small">—</span>'}</td><td>${tags(c.soft,"pref")||'<span class="small">—</span>'}</td>
+  <td>${tags(c.either,"either")}${(c.tolerated||[]).map(t=>`<span class="tag" title="tolerated">${esc(word(t))}${t.force?` (${t.force} only)`:""} · tolerated</span>`).join("")}${!c.either&&!c.tolerated?'<span class="small">—</span>':""}</td>
+  <td>${(c.unsupported||[]).map(u=>`<span class="tag cant" title="${esc(u.why)}">${esc(u.why.split(" is ")[0]||u.match)} · ${u.force}${who(u.scope)}</span>`).join("")||'<span class="small">—</span>'}
+   ${(c.must_not||[]).map(m=>`<div><span class="tag no">${esc(word(m))}</span> <span class="small">${esc(m.why||"")}</span></div>`).join("")}</td>
+  <td>${c.servings??'<span class="small">not stated</span>'}</td>
+  <td class="small n">${esc(c.ambiguity||"")}${c.ambiguity&&c.notes?"<br>":""}${esc(c.notes||"")}</td>
+  <td><div class="st ${st}">${esc(r.state)}${r.at?` <span class="small">${esc(r.at.slice(5,16))}</span>`:""}</div>
+   <textarea rows="2" data-note="${c.id}" placeholder="what should change?">${esc(r.note||"")}</textarea>
+   <button data-v="agree" data-id="${c.id}">Agree</button><button class="ghost" data-v="disagree" data-id="${c.id}">Disagree</button></td></tr>`}).join("");
+}
+document.addEventListener("click",async e=>{const b=e.target.closest("button[data-v]");if(!b)return;
+ const note=document.querySelector(`[data-note="${b.dataset.id}"]`).value;
+ if(b.dataset.v=="disagree"&&!note.trim()){document.querySelector(`[data-note="${b.dataset.id}"]`).placeholder="say what should change, then Disagree";return}
+ b.disabled=true;await fetch("/api/parser_review",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({id:b.dataset.id,verdict:b.dataset.v,note})});load()});
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+ "version": 1,
+ "captured_at": "2026-12-05T22:00:00Z",
+ "capability_profile": "home_cook",
+ "staples": [
+  "salt",
+  "black pepper",
+  "water",
+  "vegetable oil"
+ ],
+ "equipment": [
+  "stovetop",
+  "12-inch skillet",
+  "chef's knife",
+  "cutting board",
+  "spatula"
+ ],
+ "id": "two-snap-missing-egg",
+ "notes": [
+  "FIXTURE: identical to two-snap-sufficient except there are no eggs (a required ingredient)."
+ ],
+ "ingredients": [
+  {
+   "name": "spring onion",
+   "quantity": "1 bunch",
+   "unit_facts": [
+    {
+     "amount": 1,
+     "unit": "bunch",
+     "equals": 6,
+     "equals_unit": "count",
+     "source": "FIXTURE: stated for this controlled test, not counted"
+    }
+   ]
+  },
+  {
+   "name": "peas",
+   "quantity": "400 g",
+   "state": "frozen"
+  },
+  {
+   "name": "light soy sauce",
+   "quantity": "250 ml",
+   "unit_facts": [
+    {
+     "amount": 15,
+     "unit": "ml",
+     "equals": 17,
+     "equals_unit": "g",
+     "source": "FIXTURE: stated for this controlled test as if read from the bottle label, not measured"
+    }
+   ]
+  },
+  {
+   "name": "rice",
+   "quantity": "600 g",
+   "state": "cooked"
+  }
+ ]
+}
