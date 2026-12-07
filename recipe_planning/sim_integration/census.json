@@ -1,0 +1,1504 @@
+{
+ "method": "model-free pre-screen of JSON-LD (not IR-validated); a recipe 'needs' a capability when its ingredients or instructions mention it",
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ },
+ "recipes": 2999,
+ "pass_prescreen_today": 0,
+ "pass_prescreen_today_titles": [],
+ "need_only_sim_foods": 14,
+ "blocked_by_exactly_one_capability (sim foods only)": {
+  "season": 1,
+  "cut": 1
+ },
+ "unlocked_if_added (recipes needing nothing else)": {
+  "cut": 1,
+  "season": 1,
+  "oil/fat": 0,
+  "cut+season": 2,
+  "season+oil/fat": 1,
+  "cut+season+oil/fat": 4,
+  "cut+season+oil/fat+cover": 5,
+  "cut+season+oil/fat+oven/bake": 7
+ },
+ "capability mentioned among sim-food-only recipes": {
+  "season": 12,
+  "cut": 9,
+  "oil/fat": 9,
+  "oven/bake": 7,
+  "chill/freeze": 3,
+  "cover": 3,
+  "drain": 2,
+  "microwave": 1,
+  "blend": 1
+ },
+ "top missing food kinds": [
+  [
+   "garlic",
+   852
+  ],
+  [
+   "granulated sugar",
+   376
+  ],
+  [
+   "baking powder",
+   328
+  ],
+  [
+   "king arthur unbleached all purpose flour",
+   268
+  ],
+  [
+   "sugar",
+   262
+  ],
+  [
+   "all purpose flour",
+   238
+  ],
+  [
+   "lemon juice",
+   229
+  ],
+  [
+   "ginger",
+   191
+  ],
+  [
+   "soy sauce",
+   179
+  ],
+  [
+   "baking soda",
+   167
+  ],
+  [
+   "maple syrup",
+   158
+  ],
+  [
+   "lemon",
+   145
+  ],
+  [
+   "instant yeast",
+   127
+  ],
+  [
+   "honey",
+   126
+  ],
+  [
+   "brown sugar",
+   115
+  ],
+  [
+   "sake",
+   104
+  ],
+  [
+   "shallot",
+   100
+  ],
+  [
+   "vegetable broth",
+   100
+  ],
+  [
+   "light brown sugar",
+   97
+  ],
+  [
+   "mirin",
+   87
+  ],
+  [
+   "cherry tomato",
+   84
+  ],
+  [
+   "heavy cream",
+   84
+  ],
+  [
+   "green onion",
+   84
+  ],
+  [
+   "coriander",
+   83
+  ],
+  [
+   "confectioner sugar",
+   80
+  ]
+ ],
+ "top need sets": [
+  [
+   [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   148
+  ],
+  [
+   [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   89
+  ],
+  [
+   [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   76
+  ],
+  [
+   [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   69
+  ],
+  [
+   [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   58
+  ],
+  [
+   [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   57
+  ],
+  [
+   [
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   54
+  ],
+  [
+   [
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   54
+  ],
+  [
+   [
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   52
+  ],
+  [
+   [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "knead/shape",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   52
+  ],
+  [
+   [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   45
+  ],
+  [
+   [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   39
+  ],
+  [
+   [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   37
+  ],
+  [
+   [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   35
+  ],
+  [
+   [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   35
+  ]
+ ],
+ "rows_with_at_most_one_missing_food": [
+  {
+   "url": "https://minimalistbaker.com/baked-rosemary-beet-chips/",
+   "title": "Baked Rosemary Beet Chips",
+   "needs": [
+    "cut",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.loveandlemons.com/roasted-garlic-recipe/",
+   "title": "Roasted Garlic",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic bulb"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/hasselback-potatoes/",
+   "title": "Hasselback Potatoes",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "recipe garlic butter"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/roasted-tomatoes/",
+   "title": "Roasted Tomatoes",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "cherry tomato"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/magical-vegan-cashew-whipped-cream/",
+   "title": "Magical Vegan Cashew Whipped Cream",
+   "needs": [
+    "blend",
+    "chill/freeze",
+    "cover",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "cashew"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/perfect-roasted-carrots-quick-easy/",
+   "title": "Perfect Roasted Carrots (Quick &amp; Easy)",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "microwave",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "maple syrup"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/tortillas-de-maiz-corn-tortillas-recipe",
+   "title": "Tortillas de Ma\u00edz (Corn Tortillas)",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "knead/shape",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "masa harina"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/taco-seasoning/",
+   "title": "Homemade Taco Seasoning",
+   "needs": [
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.themediterraneandish.com/pearl-couscous-recipe/",
+   "title": "How to Cook Pearl Couscous (Israeli Couscous)",
+   "needs": [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "pearl couscous"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/caramelized-onions/",
+   "title": "Caramelized Onions",
+   "needs": [
+    "cut",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/easy-does-it-latkes-recipe",
+   "title": "Easy-Does-It Latkes",
+   "needs": [
+    "blend",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "king arthur unbleached all purpose flour"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/stovetop-popcorn/",
+   "title": "Stovetop Popcorn",
+   "needs": [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "popcorn kernel"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/pistachio-butter/",
+   "title": "Pistachio Butter",
+   "needs": [
+    "blend",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "shelled pistachio"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/mashed-potatoes-with-shio-koji/",
+   "title": "Creamy Mashed Potatoes with Shio Koji",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "heavy cream"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/glazed-carrots/",
+   "title": "Glazed Carrots",
+   "needs": [
+    "cover",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "brown sugar"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/greek-mountain-tea-guide/",
+   "title": "Greek Mountain Tea",
+   "needs": [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "tea"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/classic-tomato-sandwiches/",
+   "title": "Tomato Sandwiches",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "mayonnaise"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/garlic-confit/",
+   "title": "Garlic Confit",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic clove"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/katsuo-dashi-bonito-stock/",
+   "title": "Katsuo Dashi (Bonito Stock)",
+   "needs": [
+    "chill/freeze",
+    "drain",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "katsuobushi"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/gluten-free-teff-crepes-recipe",
+   "title": "Gluten-Free Teff Cr\u00eapes",
+   "needs": [
+    "blend",
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "teff flour"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/hummus-breakfast-mug/",
+   "title": "Hummus Breakfast Mug",
+   "needs": [
+    "microwave",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "hummus"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/air-fryer-carrots/",
+   "title": "Air Fryer Carrots",
+   "needs": [
+    "cut",
+    "microwave",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.budgetbytes.com/ranch-broccoli-pasta/",
+   "title": "Ranch Broccoli Pasta",
+   "needs": [
+    "drain",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "broccoli floret"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/broccoli-blanched-with-sesame-oil/",
+   "title": "Broccoli Blanched with Sesame Oil",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "drain",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.budgetbytes.com/dilly-vegetable-dip/",
+   "title": "Dilly Vegetable Dip",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "sour cream"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/yuzu-kosho-recipe/",
+   "title": "Yuzu Kosho",
+   "needs": [
+    "blend",
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "green chilis"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/zaatar-olive-oil-fried-eggs/",
+   "title": "Za'atar Olive Oil Fried Eggs",
+   "needs": [
+    "cover",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "za atar"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/panisse-chicpea-fries/",
+   "title": "Panisses",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "chickpea flour"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/make-soft-boiled-eggs/",
+   "title": "How to Make Perfect Soft Boiled Eggs",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.themediterraneandish.com/balsamic-glaze/",
+   "title": "Balsamic Glaze (Balsamic Reduction)",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "balsamic vinegar"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/carrot-feta-salad/",
+   "title": "Roasted Carrot and Feta Salad",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "crumbled feta cheese"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/crispy-baked-potato-wedges/",
+   "title": "Crispy Baked Potato Wedges",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.justonecookbook.com/royal-milk-tea/",
+   "title": "Royal Milk Tea",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "drain",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "black tea leaf"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/chinese-steamed-eggs/",
+   "title": "Chinese Steamed Eggs",
+   "needs": [
+    "cover",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.loveandlemons.com/mashed-potatoes/",
+   "title": "Best Mashed Potatoes Recipe",
+   "needs": [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/breakfast-panzanella/",
+   "title": "Breakfast Panzanella",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "leftover panzanella"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/yeast-free-cashew-parmesan-5-minutes/",
+   "title": "Yeast-Free Cashew Parmesan",
+   "needs": [
+    "blend",
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "cashew"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/smoked-soy-sauce-recipe/",
+   "title": "Smoked Soy Sauce",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "soy sauce"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/japanese-sweet-potato/",
+   "title": "Baked Japanese Sweet Potato",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "japanese sweet potato"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/poached-eggs/",
+   "title": "Poached Eggs Recipe",
+   "needs": [
+    "drain",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "white vinegar"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/easy-self-rising-biscuits-recipe",
+   "title": "Easy Self-Rising Biscuits",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "king arthur unbleached self rising flour"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/perfect-hard-boiled-eggs-every-time-3-ways/",
+   "title": "Perfect Hard Boiled Eggs Every Time (3 Ways!)",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "water to cover"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/crispy-smashed-potatoes/",
+   "title": "Smashed Potatoes",
+   "needs": [
+    "cover",
+    "drain",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.loveandlemons.com/popovers-recipe/",
+   "title": "Popovers",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "all purpose flour"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/3-ingredient-tahini-sauce-everything/",
+   "title": "3 Ingredient Tahini Sauce For Everything",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "tahini"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/gluten-free-biscuits-made-with-baking-mix-recipe",
+   "title": "Gluten-Free Biscuits made with baking mix",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "king arthur gluten free all purpose biscuit baking mix"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/cacio-e-pepe/",
+   "title": "Cacio e Pepe",
+   "needs": [
+    "cut",
+    "drain",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "dry spaghetti"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/boiled-potatoes-garlic-fresh-herbs/",
+   "title": "Garlic and Herb Boiled Potatoes",
+   "needs": [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/quick-and-easy-pancakes-made-with-all-purpose-baking-mix-recipe",
+   "title": "Quick-and-Easy Pancakes made with All-Purpose Baking Mix",
+   "needs": [
+    "new food kinds",
+    "oil/fat"
+   ],
+   "unknown_foods": [
+    "king arthur all purpose baking mix"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/pico-de-gallo/",
+   "title": "Pico de Gallo",
+   "needs": [
+    "chill/freeze",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "lime"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/roasted-pumpkin-seeds/",
+   "title": "Roasted Pumpkin Seeds",
+   "needs": [
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "pumpkin seed"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/shiratama-dango/",
+   "title": "Shiratama Dango",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "knead/shape",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "shiratamako"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/honey-butter/",
+   "title": "Honey Butter",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "honey"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/egyptian-fried-boiled-eggs-recipe/",
+   "title": "Egyptian fried boiled eggs Recipe (Bied Meza\u2019lil)",
+   "needs": [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "vegetable"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/baked-eggs-mediterranean/",
+   "title": "Sheet Pan Eggs and Veggies",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "roma tomato"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/roasted-artichoke-hearts/",
+   "title": "Roasted Artichoke Hearts",
+   "needs": [
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "artichoke heart"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/green-tea-latte/",
+   "title": "Matcha Latte",
+   "needs": [
+    "drain",
+    "microwave",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "matcha"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/vegan-roasted-tomato-basil-soup/",
+   "title": "Roasted Tomato Basil Soup",
+   "needs": [
+    "blend",
+    "cover",
+    "cut",
+    "grill",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/homemade-pasta-recipe/",
+   "title": "Homemade Pasta",
+   "needs": [
+    "cut",
+    "knead/shape",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "all purpose flour"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/padron-peppers-pimientos-de-padron/",
+   "title": "Blistered Padron Peppers (Pimientos de Padr\u00f3n)",
+   "needs": [
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "padr\u00f3n pepper"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/easy-hollandaise-sauce/",
+   "title": "Easy Hollandaise Sauce",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "lemon juice"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/oat-flour/",
+   "title": "Oat Flour",
+   "needs": [
+    "blend",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "rolled oat"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/oven-roasted-frozen-broccoli/",
+   "title": "Oven Roasted Frozen Broccoli",
+   "needs": [
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "broccoli floret"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/sourdough-starter/",
+   "title": "Sourdough Starter",
+   "needs": [
+    "cover",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "all purpose flour"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/grilled-broccoli/",
+   "title": "Grilled Broccoli",
+   "needs": [
+    "cut",
+    "grill",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "lemon wedge"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/roasted-delicata-squash/",
+   "title": "Roasted Delicata Squash",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "delicata squash"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/poultry-seasoning-blend/",
+   "title": "Poultry Seasoning Blend",
+   "needs": [
+    "blend",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.justonecookbook.com/roast-chestnuts/",
+   "title": "Roasted Chestnuts",
+   "needs": [
+    "cover",
+    "cut",
+    "grill",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "chestnut"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/scrambled-eggs-recipe/",
+   "title": "How to Make Scrambled Eggs",
+   "needs": [
+    "cut",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.themediterraneandish.com/roasted-broccoli/",
+   "title": "Roasted Broccoli with Lemon",
+   "needs": [
+    "cut",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.themediterraneandish.com/crispy-quinoa/",
+   "title": "Crispy Quinoa",
+   "needs": [
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "2 cups cooked, (cooled quinoa (leftover, or from 1 cup uncooked quinoa. see note.))"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/baked-chili-cheese-fritos/",
+   "title": "Baked Chili Cheese Fritos",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "yellow corn tortilla"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/japanese-shredded-cabbage-salad/",
+   "title": "Japanese Shredded Cabbage Salad",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "drain",
+    "knead/shape",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "green cabbage"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/roasted-carrots/",
+   "title": "Roasted Carrots",
+   "needs": [
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "honey"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/curry-ramen/",
+   "title": "Curry Ramen from Netflix Midnight Diner: Tokyo Stories",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "serving leftover japanese curry"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/garlic-mashed-potatoes/",
+   "title": "Garlic Mashed Potatoes",
+   "needs": [
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "garlic bulb"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/radish-and-butter/",
+   "title": "Radish with Butter and Salt",
+   "needs": [
+    "cut",
+    "new food kinds",
+    "season"
+   ],
+   "unknown_foods": [
+    "radish"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/yukari-shiso-rice-seasoning/",
+   "title": "Yukari (Shiso Rice Seasoning)",
+   "needs": [
+    "blend",
+    "drain",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "used red shiso leaf"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/baked-tortilla-chips/",
+   "title": "Baked Tortilla Chips",
+   "needs": [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "corn tortilla"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/yakimochi-how-to-grill-kiri-mochi/",
+   "title": "How to Grill Kiri Mochi (Yakimochi Recipe)",
+   "needs": [
+    "cover",
+    "grill",
+    "new food kinds",
+    "oven/bake"
+   ],
+   "unknown_foods": [
+    "japanese rice cake"
+   ]
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/whole-grain-flatbread-chapati-recipe",
+   "title": "Whole Grain Flatbread (Chapati)",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "grill",
+    "knead/shape",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "king arthur golden wheat flour"
+   ]
+  },
+  {
+   "url": "https://www.themediterraneandish.com/french-onion-eggs-egg-and-onion-skillet/",
+   "title": "French Onion Eggs (Egg and Onion Skillet)",
+   "needs": [
+    "cover",
+    "cut",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "gruy\u00e8re cheese"
+   ]
+  },
+  {
+   "url": "https://www.budgetbytes.com/the-best-weeknight-pasta-sauce/",
+   "title": "The Best Weeknight Pasta Sauce",
+   "needs": [
+    "blend",
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "beef"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/simple-syrup-recipe/",
+   "title": "Simple Syrup",
+   "needs": [
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "sugar"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/easy-sweet-potato-rice/",
+   "title": "Easy Sweet Potato \u201cRice\u201d",
+   "needs": [
+    "blend",
+    "chill/freeze",
+    "cover",
+    "cut",
+    "microwave",
+    "new food kinds",
+    "oil/fat",
+    "season"
+   ],
+   "unknown_foods": [
+    "sweet potato"
+   ]
+  },
+  {
+   "url": "https://minimalistbaker.com/actually-crispy-baked-chickpeas/",
+   "title": "Actually Crispy Baked Chickpeas",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "drain",
+    "new food kinds",
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "chickpea"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/nikiri-mirin/",
+   "title": "Nikiri Mirin (Boiled/Alcohol-Free Mirin)",
+   "needs": [
+    "chill/freeze",
+    "microwave",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "mirin"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/baked-potato-wedges/",
+   "title": "Baked Potato Wedges",
+   "needs": [
+    "oil/fat",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": []
+  },
+  {
+   "url": "https://www.justonecookbook.com/dashi-packet/",
+   "title": "How to Make Dashi with Dashi Packet",
+   "needs": [
+    "chill/freeze",
+    "new food kinds"
+   ],
+   "unknown_foods": [
+    "dashi packet"
+   ]
+  },
+  {
+   "url": "https://www.justonecookbook.com/smoked-tri-tip-with-stovetop-smoker/",
+   "title": "Smoked Tri-Tip with Stovetop Smoker",
+   "needs": [
+    "chill/freeze",
+    "cover",
+    "cut",
+    "new food kinds",
+    "oven/bake",
+    "season"
+   ],
+   "unknown_foods": [
+    "tri tip"
+   ]
+  },
+  {
+   "url": "https://www.loveandlemons.com/shredded-carrots/",
+   "title": "Shredded Carrots",
+   "needs": [
+    "cut"
+   ],
+   "unknown_foods": []
+  }
+ ]
+}

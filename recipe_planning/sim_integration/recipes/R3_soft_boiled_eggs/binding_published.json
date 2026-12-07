@@ -1,0 +1,245 @@
+{
+ "executable": false,
+ "variant": "published",
+ "adaptations": [],
+ "blockers": [
+  {
+   "kind": "unsupported_operation",
+   "subject": "s2 cover",
+   "why": "'cover': no simulator skill for 'cover' (no lid objects in tasks)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s4 cook",
+   "why": "cook: no sim doneness target for ['water']"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s6 cover",
+   "why": "'Replace the lid': no simulator skill for 'cover' (no lid objects in tasks)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s7 cook",
+   "why": "the sim has no boiling model: an egg in a pot of water heats on the same clock as an egg fried in a pan (set at 180s, overcooked at 360s); water changes nothing"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s8 transfer",
+   "why": "don't know where 'egg_soft_boiled' is"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s9 cool",
+   "why": "'until they are cool enough to handle': no simulator skill for 'cool' (waiting only; no fridge-chilling task)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s10 other",
+   "why": "'Peel': no simulator skill for 'other' (verb outside the vocabulary)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  }
+ ],
+ "assumptions": [
+  "large egg (1 large egg (chilled)) is the sim's single egg item: the simulator has no amounts",
+  "water (1 inch) is the sim's single water item: the simulator has no amounts",
+  "'sauce pot' is the sim's pot (the sim has one kind of pot)"
+ ],
+ "ingredients": [
+  {
+   "id": "egg",
+   "recipe": "large egg",
+   "quantity": "1 large egg (chilled)",
+   "binding": "egg",
+   "chose": null,
+   "need": 1,
+   "in_scene": 4,
+   "objects": [
+    "egg"
+   ]
+  },
+  {
+   "id": "water",
+   "recipe": "water",
+   "quantity": "1 inch",
+   "binding": "water",
+   "chose": null,
+   "need": 1,
+   "in_scene": 1,
+   "objects": [
+    "water"
+   ]
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "sauce pot",
+   "id": "sauce_pot",
+   "role": "container",
+   "binding": "pot",
+   "object": "pot"
+  },
+  {
+   "recipe": "bowl",
+   "id": "ice_water_bath",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "verb": "transfer",
+   "recipe": "Add 1 inch of water to a sauce pot",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pot",
+   "truth": [
+    "water: inside pot"
+   ],
+   "ops": [
+    [
+     "put",
+     "water",
+     "pot"
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "verb": "cover",
+   "recipe": "cover",
+   "after": [],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s3",
+   "verb": "heat",
+   "recipe": "over high heat",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pot is on a burner that is on",
+   "truth": [
+    "pot: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner_lit",
+     "pot"
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "verb": "cook",
+   "recipe": "bring to a boil",
+   "after": [
+    "s1",
+    "s3"
+   ],
+   "profile_status": "partial",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "transfer",
+   "recipe": "add an egg",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pot",
+   "truth": [
+    "egg: inside pot"
+   ],
+   "ops": [
+    [
+     "put",
+     "egg",
+     "pot"
+    ]
+   ]
+  },
+  {
+   "id": "s6",
+   "verb": "cover",
+   "recipe": "Replace the lid",
+   "after": [
+    "s3",
+    "s4"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s7",
+   "verb": "cook",
+   "recipe": "let it continue to boil for exactly six minutes",
+   "after": [
+    "s5",
+    "s6"
+   ],
+   "profile_status": "partial",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s8",
+   "verb": "transfer",
+   "recipe": "remove the egg(s) from the pot and place them in an ice water bath",
+   "after": [
+    "s7"
+   ],
+   "profile_status": "supported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s9",
+   "verb": "cool",
+   "recipe": "until they are cool enough to handle",
+   "after": [
+    "s8"
+   ],
+   "profile_status": "supported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s10",
+   "verb": "other",
+   "recipe": "Peel",
+   "after": [
+    "s9"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  }
+ ],
+ "job": null,
+ "script": null,
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

@@ -1,0 +1,744 @@
+{
+ "instructions": {
+  "title": "How to Make Perfect Soft Boiled Eggs",
+  "status": "valid",
+  "final_items": [
+   "egg_peeled"
+  ],
+  "inventory": {
+   "ingredients": [
+    {
+     "id": "egg",
+     "name": "large egg",
+     "quantity": "1 large egg (chilled)",
+     "optional": false,
+     "needs_cooking": true
+    },
+    {
+     "id": "water",
+     "name": "water",
+     "quantity": "1 inch",
+     "optional": false,
+     "needs_cooking": false
+    }
+   ],
+   "containers": [
+    {
+     "id": "sauce_pot",
+     "type": "sauce pot"
+    },
+    {
+     "id": "ice_water_bath",
+     "type": "bowl"
+    }
+   ],
+   "tools": []
+  },
+  "stages": [
+   [
+    "s1",
+    "s2",
+    "s5"
+   ],
+   [
+    "s3"
+   ],
+   [
+    "s4"
+   ],
+   [
+    "s6"
+   ],
+   [
+    "s7"
+   ],
+   [
+    "s8"
+   ],
+   [
+    "s9"
+   ],
+   [
+    "s10"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "s1",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Add 1 inch of water to a sauce pot",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "water",
+      "kind": "ingredient",
+      "name": "water",
+      "made_of": [
+       "water"
+      ],
+      "amount": "1 inch of water"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "water_in_pot",
+     "properties": {},
+     "made_of": [
+      "water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "sauce_pot",
+     "type": "sauce pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "water: unknown allocation"
+    ]
+   },
+   {
+    "id": "s2",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "cover",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "sauce_pot",
+      "type": "sauce pot",
+      "must_be": {},
+      "state": {
+       "covered": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s3",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "over high heat",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "sauce_pot",
+      "type": "sauce pot",
+      "must_be": {},
+      "state": {
+       "covered": true,
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "high"
+    },
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s4",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "bring to a boil",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "water_in_pot",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "sauce_pot",
+      "type": "sauce pot",
+      "must_be": {},
+      "state": {
+       "covered": true,
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "water_boiling",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "water"
+     ],
+     "cooked": [
+      "water"
+     ]
+    },
+    "goes_to": {
+     "ref": "sauce_pot",
+     "type": "sauce pot"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "boiling",
+     "raw": "bring to a boil",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s1",
+     "s3"
+    ],
+    "stage": 2,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s5",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "add an egg",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg",
+      "kind": "ingredient",
+      "name": "large egg",
+      "made_of": [
+       "egg"
+      ],
+      "amount": "1 large egg (chilled)"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_in_pot",
+     "properties": {},
+     "made_of": [
+      "egg"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "sauce_pot",
+     "type": "sauce pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "More than one egg may be cooked at once, as long as they fit in a single layer on the bottom of the pot."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s6",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Replace the lid",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "sauce_pot",
+      "type": "sauce pot",
+      "must_be": {},
+      "state": {
+       "covered": true,
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s3",
+     "s4"
+    ],
+    "stage": 3,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "let it continue to boil for exactly six minutes",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_in_pot",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "sauce_pot",
+      "type": "sauce pot",
+      "must_be": {},
+      "state": {
+       "covered": true,
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {
+     "duration_s": 360.0
+    },
+    "result": {
+     "id": "egg_soft_boiled",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": [
+      "egg"
+     ]
+    },
+    "goes_to": {
+     "ref": "sauce_pot",
+     "type": "sauce pot"
+    },
+    "done_when": {
+     "kind": "time",
+     "target": 360.0,
+     "raw": "exactly six minutes",
+     "sensed_by": "timer"
+    },
+    "after": [
+     "s5",
+     "s6"
+    ],
+    "stage": 4,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s8",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "remove the egg(s) from the pot and place them in an ice water bath",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_soft_boiled",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_in_bath",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": [
+      "egg"
+     ]
+    },
+    "goes_to": {
+     "ref": "ice_water_bath",
+     "type": "bowl"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s7"
+    ],
+    "stage": 5,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "Cool the eggs under running cool water instead of in an ice water bath."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s9",
+    "verb": "cool",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "until they are cool enough to handle",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_in_bath",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_cooled",
+     "properties": {
+      "cooked": true,
+      "cooled": true
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": [
+      "egg"
+     ]
+    },
+    "goes_to": {
+     "ref": "ice_water_bath",
+     "type": "bowl"
+    },
+    "done_when": {
+     "kind": "unresolved",
+     "target": null,
+     "raw": "until they are cool enough to handle",
+     "sensed_by": "ask a person or define a check"
+    },
+    "after": [
+     "s8"
+    ],
+    "stage": 6,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "Cool the eggs under running cool water instead of in an ice water bath."
+     }
+    ],
+    "open_questions": [
+     "until they are cool enough to handle"
+    ]
+   },
+   {
+    "id": "s10",
+    "verb": "other",
+    "style": null,
+    "verb_raw": "Peel",
+    "instruction": "Peel",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_cooled",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_peeled",
+     "properties": {
+      "cooked": true,
+      "cooled": true
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": [
+      "egg"
+     ]
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s9"
+    ],
+    "stage": 7,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "Peel"
+    ]
+   }
+  ],
+  "recipe_rules": [],
+  "open_questions": [
+   "The recipe says to replace the lid before the egg goes in, which implies the lid was removed, but no uncover step is stated.",
+   "The recipe does not say to turn off the burner after the six minutes, so the heat step is never ended.",
+   "The water amount is given as a depth ('1 inch of water') rather than a volume."
+  ],
+  "counts": {
+   "steps": 10,
+   "main_path": 10,
+   "stages": 8,
+   "open_questions": 3,
+   "completion_needs_sensing": 2
+  }
+ },
+ "feasibility": {
+  "profile": "chefbot_sim",
+  "profile_version": 1,
+  "supported": 5,
+  "partial": 2,
+  "unsupported": 3,
+  "steps": 10,
+  "supported_share": 0.5,
+  "fully_supported": false,
+  "first_gap": "s2",
+  "gaps_by_verb": {
+   "cover": [
+    "s2",
+    "s6"
+   ],
+   "cook": [
+    "s4",
+    "s7"
+   ],
+   "other": [
+    "s10"
+   ]
+  },
+  "per_step": [
+   {
+    "id": "s1",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s2",
+    "verb": "cover",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no lid objects in tasks"
+   },
+   {
+    "id": "s3",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s4",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s5",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s6",
+    "verb": "cover",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no lid objects in tasks"
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s8",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s9",
+    "verb": "cool",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "wait",
+     "set_timer"
+    ],
+    "note": "waiting only; no fridge-chilling task"
+   },
+   {
+    "id": "s10",
+    "verb": "other",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "verb outside the vocabulary"
+   }
+  ]
+ }
+}

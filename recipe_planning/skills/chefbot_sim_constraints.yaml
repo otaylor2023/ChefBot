@@ -1,0 +1,405 @@
+# GENERATED from the simulator's code; do not edit by hand (rerun dump_constraints.py)
+name: chefbot_sim_constraints
+generated_by: sim_integration/dump_constraints.py
+source:
+  repo: ChefBot
+  commit: c5fac1a
+  dirty: false
+  files:
+  - chefbot/environments/symbolic/world.py
+  - chefbot/environments/symbolic/timing.yaml
+  - chefbot/environments/symbolic/kitchens/default.yaml
+  - chefbot/skills/*/robotapi_v1/skill.yaml
+  - chefbot/tools/*/*.yaml
+food_kinds:
+- bacon
+- bread
+- broccoli
+- butter
+- carrot
+- cheese
+- chicken breast
+- corn
+- cracked egg
+- egg
+- fish
+- hot dog
+- milk
+- mushroom
+- onion
+- pancake
+- pasta
+- pork chop
+- potato
+- rice
+- sausage
+- steak
+- tomato
+- water
+cookware:
+- kettle
+- pan
+- pot
+containers:
+- bowl
+- cabinet
+- drawer
+- egg cracker
+- fridge
+- kettle
+- microwave
+- mug
+- pan
+- pot
+- sink
+- toaster
+- trash can
+lower_targets:
+- bowl
+- mug
+- pan
+- plate
+- pot
+utensils:
+- spatula
+- spoon
+- wooden spoon
+trigger_tools:
+  egg cracker: holds one egg; squeeze cracks it into what it is lowered over; the shell stays in the cracker
+  whisk: 'ELECTRIC whisk: runs while squeezed; beats cracked eggs it is lowered into; lifting it out running splatters'
+accepts:
+  burner:
+  - kettle
+  - pan
+  - pot
+  toaster:
+  - bread
+  pot:
+  - bacon
+  - bread
+  - broccoli
+  - butter
+  - carrot
+  - cheese
+  - chicken breast
+  - corn
+  - cracked egg
+  - egg
+  - fish
+  - hot dog
+  - milk
+  - mushroom
+  - onion
+  - pancake
+  - pasta
+  - pork chop
+  - potato
+  - rice
+  - sausage
+  - steak
+  - tomato
+  - water
+  plate:
+  - bacon
+  - bread
+  - broccoli
+  - butter
+  - carrot
+  - cheese
+  - chicken breast
+  - corn
+  - cracked egg
+  - egg
+  - eggshell
+  - fish
+  - fork
+  - hot dog
+  - knife
+  - milk
+  - mushroom
+  - onion
+  - pancake
+  - pasta
+  - pork chop
+  - potato
+  - rice
+  - sausage
+  - steak
+  - tomato
+  - water
+  bowl:
+  - bacon
+  - bread
+  - broccoli
+  - butter
+  - carrot
+  - cheese
+  - chicken breast
+  - corn
+  - cracked egg
+  - egg
+  - fish
+  - hot dog
+  - milk
+  - mushroom
+  - onion
+  - pancake
+  - pasta
+  - pork chop
+  - potato
+  - rice
+  - sausage
+  - steak
+  - tomato
+  - water
+  pan:
+  - bacon
+  - bread
+  - broccoli
+  - butter
+  - carrot
+  - cheese
+  - chicken breast
+  - corn
+  - cracked egg
+  - egg
+  - eggshell
+  - fish
+  - hot dog
+  - milk
+  - mushroom
+  - onion
+  - pancake
+  - pasta
+  - pork chop
+  - potato
+  - rice
+  - sausage
+  - steak
+  - tomato
+  - water
+  egg cracker:
+  - egg
+  trash can: anything
+  mug:
+  - coffee
+  - milk
+  - water
+  sink: anything
+openable:
+- cabinet
+- drawer
+- fridge
+- microwave
+- oven
+powered:
+- coffee_machine
+- kettle
+- microwave
+- oven
+- toaster
+unpickable:
+- burner
+- cabinet
+- coffee_machine
+- counter
+- drawer
+- fridge
+- microwave
+- oven
+- shelf
+- sink
+- stove
+- table
+- toaster
+object_state: objects are discrete things with a kind, a place, heat seconds and a cook stage; no amounts, no preparation
+  state (cut, sliced, melted), no seasoning; cracked egg is the only made-on-the-spot food
+cooking_stages_s:
+  egg:
+    cooking: 15
+    set: 180
+    overcooked: 360
+  cracked egg:
+    cooking: 15
+    set: 120
+    overcooked: 300
+  bread:
+    warm: 20
+    toasted: 150
+    burnt: 270
+  bacon:
+    cooking: 20
+    crispy: 360
+    burnt: 600
+  pancake:
+    cooking: 15
+    cooked: 150
+    burnt: 330
+  water:
+    warm: 30
+    boiling: 300
+  sausage:
+    cooking: 15
+    cooked: 240
+    burnt: 480
+  hot dog:
+    cooking: 15
+    cooked: 150
+    burnt: 360
+  steak:
+    cooking: 15
+    cooked: 300
+    burnt: 600
+  tomato:
+    warm: 15
+    cooked: 120
+    burnt: 360
+  corn:
+    warm: 20
+    cooked: 180
+    burnt: 480
+  potato:
+    warm: 30
+    cooked: 600
+    burnt: 1200
+  mushroom:
+    warm: 15
+    cooked: 150
+    burnt: 420
+  default:
+    cooking: 15
+    cooked: 180
+    burnt: 420
+whisk:
+  beaten_after: 30.0
+  spoon_rate: 0.4
+  scrambled_after: 60.0
+safety:
+  empty_burner_s: 30.0
+robot_timing_s:
+  drive_speed: 0.35
+  turn_speed: 0.8
+  drive_overhead: 3.0
+  align: 6.0
+  detect: 2.0
+  pick: 25.0
+  place: 18.0
+  open_close: 12.0
+  power: 7.0
+  lower_into: 6.0
+  lift_out: 4.0
+  squeeze: 2.0
+  release: 1.0
+  pour: 10.0
+default_kitchen_fixtures:
+  fridge:
+    width: 0.8
+  counter_1:
+    width: 1.4
+  stove:
+    width: 0.8
+    burners:
+    - front_left
+    - front_right
+    - back_left
+    - back_right
+  counter_2:
+    width: 1.4
+  sink:
+    width: 0.8
+  trash_can:
+    width: 0.4
+    kind: trash can
+  cabinet_1:
+    width: 0.8
+  cabinet_2:
+    width: 0.8
+  table:
+    width: 1.6
+  toaster:
+    width: 0.4
+  microwave:
+    width: 0.6
+slot_m: 0.25
+slot_rule: 'objects directly on/in a fixture take 0.25 m slots across its width (World._free_slot); World.add does NOT reject
+  a full fixture: the extra object gets a NaN position and is never seen'
+skills:
+  align:
+  - id
+  - wait
+  close:
+  - id
+  - wait
+  go_to:
+  - place
+  - wait
+  lift_out:
+  - wait
+  lower_into:
+  - id
+  - wait
+  open:
+  - id
+  - wait
+  pick_up:
+  - id
+  - wait
+  place:
+  - id
+  - wait
+  pour:
+  - id
+  - wait
+  release:
+  - wait
+  squeeze:
+  - wait
+  stir:
+  - seconds
+  - wait
+  turn_off:
+  - id
+  - wait
+  turn_on:
+  - id
+  - wait
+tools:
+  get_status: []
+  stop: []
+  wait:
+  - timeout_s
+  detect:
+  - classes
+  get_pose: []
+  holding: []
+  nearby: []
+  add_step:
+  - after
+  - depends_on
+  - done_when
+  - goal
+  - reason
+  complete:
+  - step_id
+  finish:
+  - abandon
+  - summary
+  request_replan:
+  - reason
+  set_status:
+  - note
+  - status
+  - step_id
+  skip_step:
+  - reason
+  - step_id
+  cancel_timer:
+  - name
+  set_timer:
+  - name
+  - seconds
+  - step_id
+  watch:
+  - every_s
+  - step_id
+  - timeout_s

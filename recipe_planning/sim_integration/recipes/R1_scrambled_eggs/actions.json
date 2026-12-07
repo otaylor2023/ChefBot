@@ -1,0 +1,1077 @@
+{
+ "instructions": {
+  "title": "How to Make Scrambled Eggs",
+  "status": "valid",
+  "final_items": [
+   "eggs_seasoned"
+  ],
+  "inventory": {
+   "ingredients": [
+    {
+     "id": "eggs",
+     "name": "large eggs",
+     "quantity": "3",
+     "optional": false,
+     "needs_cooking": true
+    },
+    {
+     "id": "milk_or_water",
+     "name": "milk, plant milk, or water",
+     "quantity": "1 teaspoon",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "olive_oil",
+     "name": "extra-virgin olive oil",
+     "quantity": null,
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "butter",
+     "name": "butter",
+     "quantity": null,
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "sea_salt",
+     "name": "sea salt",
+     "quantity": null,
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "black_pepper",
+     "name": "freshly ground black pepper",
+     "quantity": null,
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "chives",
+     "name": "fresh chives",
+     "quantity": null,
+     "optional": true,
+     "needs_cooking": false
+    }
+   ],
+   "containers": [
+    {
+     "id": "bowl",
+     "type": "medium bowl"
+    },
+    {
+     "id": "skillet",
+     "type": "small nonstick skillet"
+    }
+   ],
+   "tools": [
+    {
+     "tool": "whisk",
+     "how": "mentioned",
+     "steps": [
+      "s3"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "pastry brush",
+     "how": "mentioned",
+     "steps": [
+      "s4"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "spatula",
+     "how": "mentioned",
+     "steps": [
+      "s8"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "knife",
+     "how": "implied",
+     "steps": [
+      "s12"
+     ],
+     "optional_only": true
+    },
+    {
+     "tool": "cutting board",
+     "how": "implied",
+     "steps": [
+      "s12"
+     ],
+     "optional_only": true
+    }
+   ]
+  },
+  "stages": [
+   [
+    "s1",
+    "s4",
+    "s12"
+   ],
+   [
+    "s2",
+    "s5"
+   ],
+   [
+    "s3"
+   ],
+   [
+    "s6"
+   ],
+   [
+    "s7"
+   ],
+   [
+    "s8"
+   ],
+   [
+    "s9"
+   ],
+   [
+    "s10",
+    "s11"
+   ],
+   [
+    "s13"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "s1",
+    "verb": "crack",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Crack the eggs into a medium bowl",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs",
+      "kind": "ingredient",
+      "name": "large eggs",
+      "made_of": [
+       "eggs"
+      ],
+      "amount": "3"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "eggs_in_bowl",
+     "properties": {
+      "form": "cracked"
+     },
+     "made_of": [
+      "eggs"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "bowl",
+     "type": "medium bowl"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s2",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": "add",
+    "instruction": "add the milk or water",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs_in_bowl",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "milk_or_water",
+      "kind": "ingredient",
+      "name": "milk, plant milk, or water",
+      "made_of": [
+       "milk_or_water"
+      ],
+      "amount": "1 teaspoon"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_milk_in_bowl",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "bowl",
+     "type": "medium bowl"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s1"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s3",
+    "verb": "mix",
+    "style": null,
+    "verb_raw": "whisk",
+    "instruction": "Whisk until smooth and combined",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_milk_in_bowl",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_mixture",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "bowl",
+     "type": "medium bowl"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "smooth and combined",
+     "raw": "Whisk until smooth and combined",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 2,
+    "tools": [
+     {
+      "tool": "whisk",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s4",
+    "verb": "prepare_container",
+    "style": "with olive oil",
+    "verb_raw": "brush",
+    "instruction": "Brush a small nonstick skillet with olive oil",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [
+     {
+      "tool": "pastry brush",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "Butter may be melted in the skillet instead of brushing with olive oil; the butter option is not written as steps."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s5",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Bring to medium heat",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true,
+       "heat": "medium"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "medium"
+    },
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s4"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": "pour",
+    "instruction": "Pour in the eggs",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_mixture",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "eggs_in_pan",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s3"
+    ],
+    "stage": 3,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": "let cook",
+    "instruction": "let them cook for a few seconds without stirring",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs_in_pan",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true,
+       "heat": "medium"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "eggs_setting",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": [
+      "eggs",
+      "milk_or_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "unresolved",
+     "target": null,
+     "raw": "a few seconds without stirring",
+     "sensed_by": "ask a person or define a check"
+    },
+    "after": [
+     "s5",
+     "s6"
+    ],
+    "stage": 4,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "a few seconds without stirring",
+     "'a few seconds' is not a stated duration"
+    ]
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": "pull spatula",
+    "instruction": "Pull a rubber spatula across the bottom of the pan to form large, soft curds",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs_setting",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true,
+       "heat": "medium"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "eggs_curds",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": [
+      "eggs",
+      "milk_or_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "large, soft curds",
+     "raw": "to form large, soft curds",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s5",
+     "s7"
+    ],
+    "stage": 5,
+    "tools": [
+     {
+      "tool": "spatula",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s9",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": "continue cooking",
+    "instruction": "Continue cooking over medium-low heat, folding and stirring the eggs every few seconds.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs_curds",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true,
+       "heat": "medium"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "eggs_cooked",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "eggs",
+      "milk_or_water"
+     ],
+     "cooked": [
+      "eggs",
+      "milk_or_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "mostly set",
+     "raw": "when the eggs are mostly set, but a little liquid egg remains",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s5",
+     "s8"
+    ],
+    "stage": 6,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "avoid",
+      "text": "Scrape the spatula along the bottom and sides of the pan often so that no part of the eggs dries out."
+     }
+    ],
+    "open_questions": [
+     "stated heat is medium-low; no separate heat step is written because the skillet is heated once"
+    ]
+   },
+   {
+    "id": "s10",
+    "verb": "turn_off",
+    "style": null,
+    "verb_raw": "remove from heat",
+    "instruction": "Remove the pan from the heat",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "small nonstick skillet",
+      "must_be": {},
+      "state": {
+       "prepared": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "small nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s5",
+     "s7",
+     "s8",
+     "s9"
+    ],
+    "stage": 7,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s11",
+    "verb": "season",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Season to taste with salt and pepper",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs_cooked",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "milk_or_water"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "sea_salt",
+      "kind": "ingredient",
+      "name": "sea salt",
+      "made_of": [
+       "sea_salt"
+      ],
+      "amount": "to taste"
+     },
+     {
+      "ref": "black_pepper",
+      "kind": "ingredient",
+      "name": "freshly ground black pepper",
+      "made_of": [
+       "black_pepper"
+      ],
+      "amount": "to taste"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "eggs_seasoned",
+     "properties": {},
+     "made_of": [
+      "black_pepper",
+      "eggs",
+      "milk_or_water",
+      "sea_salt"
+     ],
+     "cooked": [
+      "eggs",
+      "milk_or_water"
+     ]
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s9"
+    ],
+    "stage": 7,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "sea_salt: unknown allocation",
+     "black_pepper: unknown allocation"
+    ]
+   },
+   {
+    "id": "s12",
+    "verb": "cut",
+    "style": "chopped",
+    "verb_raw": "chop",
+    "instruction": "Chopped fresh chives (optional, for garnish)",
+    "provenance": "stated",
+    "optional": true,
+    "choice": null,
+    "on_main_path": false,
+    "engine_status": "not run (optional or other branch)",
+    "acts_on": [
+     {
+      "ref": "chives",
+      "kind": "ingredient",
+      "name": "fresh chives",
+      "made_of": [
+       "chives"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "chives_chopped",
+     "properties": {},
+     "made_of": [],
+     "cooked": []
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [
+     {
+      "tool": "knife",
+      "how": "implied"
+     },
+     {
+      "tool": "cutting board",
+      "how": "implied"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s13",
+    "verb": "garnish",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "garnish with chopped fresh chives, if desired",
+    "provenance": "stated",
+    "optional": true,
+    "choice": null,
+    "on_main_path": false,
+    "engine_status": "not run (optional or other branch)",
+    "acts_on": [
+     {
+      "ref": "eggs_seasoned",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "black_pepper",
+       "eggs",
+       "milk_or_water",
+       "sea_salt"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "chives_chopped",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "scrambled_eggs",
+     "properties": {},
+     "made_of": [],
+     "cooked": []
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s11",
+     "s12"
+    ],
+    "stage": 8,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   }
+  ],
+  "recipe_rules": [],
+  "open_questions": [
+   "The oil quantity is not stated, and the greasing step is modelled as prepare_container, which consumes no food; the olive oil ingredient therefore has no consuming step.",
+   "The skillet is heated once at medium, but the text lowers it to medium-low for the cooking step; the medium-low level is recorded as unresolved on that step.",
+   "The duration for letting the eggs cook without stirring ('a few seconds') is not numeric.",
+   "Ingredient 'butter' is declared but only appears in the alternative rule; the main path uses olive oil."
+  ],
+  "counts": {
+   "steps": 13,
+   "main_path": 11,
+   "stages": 9,
+   "open_questions": 5,
+   "completion_needs_sensing": 4
+  }
+ },
+ "feasibility": {
+  "profile": "chefbot_sim",
+  "profile_version": 1,
+  "supported": 5,
+  "partial": 4,
+  "unsupported": 2,
+  "steps": 11,
+  "supported_share": 0.455,
+  "fully_supported": false,
+  "first_gap": "s1",
+  "gaps_by_verb": {
+   "crack": [
+    "s1"
+   ],
+   "prepare_container": [
+    "s4"
+   ],
+   "cook": [
+    "s7",
+    "s8",
+    "s9"
+   ],
+   "season": [
+    "s11"
+   ]
+  },
+  "per_step": [
+   {
+    "id": "s1",
+    "verb": "crack",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "pick",
+     "place",
+     "squeeze",
+     "release"
+    ],
+    "note": "eggs only, with the egg-cracker gadget"
+   },
+   {
+    "id": "s2",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s3",
+    "verb": "mix",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "lower_into",
+     "stir",
+     "lift_out"
+    ],
+    "note": "spoon stir in a pan or bowl"
+   },
+   {
+    "id": "s4",
+    "verb": "prepare_container",
+    "style": "with olive oil",
+    "status": "unsupported",
+    "primitives": [],
+    "note": null
+   },
+   {
+    "id": "s5",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s9",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s10",
+    "verb": "turn_off",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "turn_off"
+    ],
+    "note": "burner off"
+   },
+   {
+    "id": "s11",
+    "verb": "season",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no shaker/sprinkle skill"
+   }
+  ]
+ }
+}

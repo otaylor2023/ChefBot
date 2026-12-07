@@ -1,0 +1,1110 @@
+{
+ "instructions": {
+  "title": "Chinese Steamed Eggs",
+  "status": "valid",
+  "final_items": [
+   "steamed_eggs"
+  ],
+  "inventory": {
+   "ingredients": [
+    {
+     "id": "eggs",
+     "name": "large eggs",
+     "quantity": "2",
+     "optional": false,
+     "needs_cooking": true
+    },
+    {
+     "id": "salt",
+     "name": "salt",
+     "quantity": "1/4 tsp",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "warm_water",
+     "name": "warm water",
+     "quantity": "1 cup",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "steam_water",
+     "name": "water for steaming",
+     "quantity": null,
+     "optional": false,
+     "needs_cooking": false
+    }
+   ],
+   "containers": [
+    {
+     "id": "bowl",
+     "type": "medium bowl"
+    },
+    {
+     "id": "ramekins",
+     "type": "small ramekins"
+    },
+    {
+     "id": "pot",
+     "type": "pot"
+    }
+   ],
+   "tools": [
+    {
+     "tool": "whisk",
+     "how": "mentioned",
+     "steps": [
+      "s1",
+      "s2"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "strainer",
+     "how": "mentioned",
+     "steps": [
+      "s3"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "plastic wrap",
+     "how": "mentioned",
+     "steps": [
+      "s4"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "foil",
+     "how": "mentioned",
+     "steps": [
+      "s4"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "knife",
+     "how": "mentioned",
+     "steps": [
+      "s5"
+     ],
+     "optional_only": false
+    }
+   ]
+  },
+  "stages": [
+   [
+    "s1",
+    "s4",
+    "s6",
+    "s7"
+   ],
+   [
+    "s2",
+    "s8"
+   ],
+   [
+    "s3",
+    "s10"
+   ],
+   [
+    "s5",
+    "s11"
+   ],
+   [
+    "s9"
+   ],
+   [
+    "s12"
+   ],
+   [
+    "s13"
+   ],
+   [
+    "s14"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "s1",
+    "verb": "mix",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "gently whisk the eggs with the eggs with the salt",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "eggs",
+      "kind": "ingredient",
+      "name": "large eggs",
+      "made_of": [
+       "eggs"
+      ],
+      "amount": "2"
+     },
+     {
+      "ref": "salt",
+      "kind": "ingredient",
+      "name": "salt",
+      "made_of": [
+       "salt"
+      ],
+      "amount": "1/4 tsp"
+     }
+    ],
+    "equipment": [],
+    "settings": {
+     "duration_s": 60.0
+    },
+    "result": {
+     "id": "egg_mixture",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "salt"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "bowl",
+     "type": "medium bowl"
+    },
+    "done_when": {
+     "kind": "time",
+     "target": 60.0,
+     "raw": "about 1 minute",
+     "sensed_by": "timer"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [
+     {
+      "tool": "whisk",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s2",
+    "verb": "mix",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "carefully whisk until thoroughly combined",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_mixture",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "warm_water",
+      "kind": "ingredient",
+      "name": "warm water",
+      "made_of": [
+       "warm_water"
+      ],
+      "amount": "1 cup"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_mixture_thinned",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "bowl",
+     "type": "medium bowl"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "thoroughly combined",
+     "raw": "thoroughly combined",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s1"
+    ],
+    "stage": 1,
+    "tools": [
+     {
+      "tool": "whisk",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Carefully pour the egg mixture through a fine-mesh sieve and into 2 small ramekins",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_mixture_thinned",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_custard",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "ramekins",
+     "type": "small ramekins"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 2,
+    "tools": [
+     {
+      "tool": "strainer",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "Eggs may be poured into bowls instead of ramekins; the steps follow the ramekins option."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s4",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Cover with plastic wrap or foil",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "ramekins",
+      "type": "small ramekins",
+      "must_be": {},
+      "state": {
+       "covered": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": {
+     "ref": "ramekins",
+     "type": "small ramekins"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [
+     {
+      "tool": "plastic wrap",
+      "how": "mentioned"
+     },
+     {
+      "tool": "foil",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [
+     {
+      "kind": "alternative",
+      "text": "Covering may use foil instead of plastic wrap; the steps do not specify which."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s5",
+    "verb": "other",
+    "style": null,
+    "verb_raw": "pierce",
+    "instruction": "gently pierce with a knife to create a steam vent",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_custard",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_custard_vented",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "ramekins",
+     "type": "small ramekins"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s3"
+    ],
+    "stage": 3,
+    "tools": [
+     {
+      "tool": "knife",
+      "how": "mentioned"
+     }
+    ],
+    "rules": [],
+    "open_questions": [
+     "pierce"
+    ]
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "fill the pot with water until it reaches just below the rack",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "steam_water",
+      "kind": "ingredient",
+      "name": "water for steaming",
+      "made_of": [
+       "steam_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "pot_water",
+     "properties": {},
+     "made_of": [
+      "steam_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s7",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "bring to a boil over high heat",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pot",
+      "type": "pot",
+      "must_be": {},
+      "state": {
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "high"
+    },
+    "result": null,
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "bring to a boil",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "pot_water",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "steam_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "pot",
+      "type": "pot",
+      "must_be": {},
+      "state": {
+       "heat": "high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "boiling_water",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "steam_water"
+     ],
+     "cooked": [
+      "steam_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "boil",
+     "raw": "bring to a boil",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s6",
+     "s7"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s9",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "gently place the ramekins on the rack",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_custard_vented",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "custard_in_pot",
+     "properties": {},
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s5"
+    ],
+    "stage": 4,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s10",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "lower the heat to medium-low",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pot",
+      "type": "pot",
+      "must_be": {},
+      "state": {
+       "heat": "medium-low"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "medium-low"
+    },
+    "result": null,
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s7",
+     "s8"
+    ],
+    "stage": 2,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s11",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Cover and steam",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pot",
+      "type": "pot",
+      "must_be": {},
+      "state": {
+       "heat": "medium-low",
+       "covered": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s10"
+    ],
+    "stage": 3,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s12",
+    "verb": "cook",
+    "style": "steam",
+    "verb_raw": null,
+    "instruction": "steam for 10 minutes",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "custard_in_pot",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "pot",
+      "type": "pot",
+      "must_be": {},
+      "state": {
+       "heat": "medium-low",
+       "covered": true
+      }
+     }
+    ],
+    "settings": {
+     "duration_s": 600.0
+    },
+    "result": {
+     "id": "steamed_custard",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "pot",
+     "type": "pot"
+    },
+    "done_when": {
+     "kind": "time",
+     "target": 600.0,
+     "raw": "10 minutes",
+     "sensed_by": "timer"
+    },
+    "after": [
+     "s11",
+     "s9"
+    ],
+    "stage": 5,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s13",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Carefully remove the ramekins from the steamer",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "steamed_custard",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "steamed_eggs",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ],
+     "cooked": [
+      "eggs",
+      "salt",
+      "warm_water"
+     ]
+    },
+    "goes_to": {
+     "ref": "ramekins",
+     "type": "small ramekins"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s12"
+    ],
+    "stage": 6,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s14",
+    "verb": "garnish",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "garnish with desired toppings",
+    "provenance": "stated",
+    "optional": true,
+    "choice": null,
+    "on_main_path": false,
+    "engine_status": "not run (optional or other branch)",
+    "acts_on": [
+     {
+      "ref": "steamed_eggs",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "eggs",
+       "salt",
+       "warm_water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "garnished_eggs",
+     "properties": {},
+     "made_of": [],
+     "cooked": []
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s13"
+    ],
+    "stage": 7,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "toppings not specified"
+    ]
+   }
+  ],
+  "recipe_rules": [],
+  "open_questions": [
+   "The ingredient line 'whisk the eggs with the eggs with the salt' repeats 'the eggs'; represented as eggs mixed with salt.",
+   "The steamer rack and fine-mesh sieve are equipment that is not declared as containers; the steps use the pot and ramekins.",
+   "The amount of water for the pot is not stated beyond 'just below the rack', so it is declared without a quantity.",
+   "The asterisk on 'desired toppings' has no footnote in the text, so the toppings are unspecified; the garnish step is optional.",
+   "The 'Cover and bring to a boil' instruction is represented as a heat step and a boil step, with no separate cover step for the boil phase.",
+   "Lowering the heat is written as a second heat step on the pot, since the pot was heated earlier.",
+   "The cover and steam step does not state a heat level beyond the lowered medium-low setting."
+  ],
+  "counts": {
+   "steps": 14,
+   "main_path": 13,
+   "stages": 8,
+   "open_questions": 2,
+   "completion_needs_sensing": 2
+  }
+ },
+ "feasibility": {
+  "profile": "chefbot_sim",
+  "profile_version": 1,
+  "supported": 8,
+  "partial": 2,
+  "unsupported": 3,
+  "steps": 13,
+  "supported_share": 0.615,
+  "fully_supported": false,
+  "first_gap": "s4",
+  "gaps_by_verb": {
+   "cover": [
+    "s4",
+    "s11"
+   ],
+   "other": [
+    "s5"
+   ],
+   "cook": [
+    "s8",
+    "s12"
+   ]
+  },
+  "per_step": [
+   {
+    "id": "s1",
+    "verb": "mix",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "lower_into",
+     "stir",
+     "lift_out"
+    ],
+    "note": "spoon stir in a pan or bowl"
+   },
+   {
+    "id": "s2",
+    "verb": "mix",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "lower_into",
+     "stir",
+     "lift_out"
+    ],
+    "note": "spoon stir in a pan or bowl"
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s4",
+    "verb": "cover",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no lid objects in tasks"
+   },
+   {
+    "id": "s5",
+    "verb": "other",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "verb outside the vocabulary"
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s7",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s9",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s10",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s11",
+    "verb": "cover",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no lid objects in tasks"
+   },
+   {
+    "id": "s12",
+    "verb": "cook",
+    "style": "steam",
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s13",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   }
+  ]
+ }
+}
