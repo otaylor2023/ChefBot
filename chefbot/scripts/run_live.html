@@ -333,9 +333,22 @@ $('no').onclick=()=>{$('confirm').style.display='none'};
 $('yes').onclick=async()=>{ $('confirm').style.display='none'; clearTimeout(replayT);
   const r=await (await fetch('/api/cook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dish:$('dish').value.trim(),env:$('env').value,seed:+$('seed').value,max_cost:+$('cost').value,video:$('video').checked,library:$('lib').value})})).json();
   if(r.error){$('status').textContent=r.error;return}
-  liveId=r.id; D={steps:[],maps:{},fixtures:{},header:{},story:{typed:$('dish').value.trim(),items:[],plan:[],beats:[]}}; reveal=Infinity; beatI=-1; shown=Infinity; open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML='';
+  liveId=r.id; seenActive=r.id; D={steps:[],maps:{},fixtures:{},header:{},story:{typed:$('dish').value.trim(),items:[],plan:[],beats:[]}}; reveal=Infinity; beatI=-1; shown=Infinity; open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML='';
   $('runBtn').disabled=true; $('stopBtn').disabled=false; $('log').style.display='block'; poll(); };
 $('stopBtn').onclick=async()=>{ if(!liveId) return; await fetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:liveId})}); };
+// a cook started from the front (or another tab) shows here too, live, unless this tab is following its own
+let seenActive=null;
+async function watchActive(){
+  try{ const a=await (await fetch('/api/active')).json();
+    if(seenActive===null&&new URLSearchParams(location.search).get('run')) seenActive=a.id||'';  // opened on a chosen run: stay on it
+    else if(a.id&&a.running&&a.id!==seenActive&&!(liveId&&D&&D.live&&D.live.running)){ seenActive=a.id; clearTimeout(replayT); clearTimeout(pollT);
+      liveId=a.id; D={steps:[],maps:{},fixtures:{},header:{},story:{typed:a.dish,items:[],plan:[],beats:[]}}; reveal=Infinity; beatI=-1; shown=Infinity;
+      open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML=''; $('dish').value=a.dish||'';
+      $('runBtn').disabled=true; $('stopBtn').disabled=false; $('log').style.display='block'; poll() }
+    else if(seenActive===null) seenActive=a.id||'';
+  }catch(e){}
+  setTimeout(watchActive,2500)}
+setTimeout(watchActive,300);
 function stopPolling(){clearTimeout(pollT); liveId=null; $('runBtn').disabled=false; $('stopBtn').disabled=true}
 async function poll(){ if(!liveId) return;
   let d; try{ d=await (await fetch('/api/live?id='+encodeURIComponent(liveId))).json() }catch(e){ pollT=setTimeout(poll,2000); return }

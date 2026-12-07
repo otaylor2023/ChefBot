@@ -470,6 +470,7 @@ class Server:
         self.jobs[jid] = {"proc": proc, "t": time.time(), "dish": dish, "slug": slug, "log": log, "cmd": " ".join(cmd[2:]),
                           "find": None, "job": None, "run": None, "name": job or f"web_{slug}", "find_only": find_only,
                           "given_job": bool(job)}
+        self.latest = jid  # the cook both pages follow, whichever started it
         if job:  # a recipe from the book: its search (if it came from the web) is already done
             e = book.entry_for(REPO / "chefbot" / "jobs" / f"{job}.yaml") or {}
             self.jobs[jid]["find"] = Path(e["find_run"]) if e.get("find_run") and Path(e["find_run"]).exists() else None
@@ -613,6 +614,12 @@ def handler(srv: Server):
                     return self._send(srv.state(p))
                 if u.path == "/api/live":
                     return self._send(srv.live(q.get("id", "")))
+                if u.path == "/api/active":  # the newest cook started from either page: the other page follows it
+                    j = srv.jobs.get(getattr(srv, "latest", None) or "")
+                    if not j:
+                        return self._send({})
+                    return self._send({"id": srv.latest, "running": j["proc"].poll() is None, "dish": j["dish"],
+                                       "name": j["name"], "find_only": j.get("find_only"), "t": j["t"]})
                 if u.path == "/media":
                     p = Path(q.get("path", ""))
                     if not srv.allowed(p) or not p.is_file() or p.suffix not in (".mp4", ".jpg", ".png"):

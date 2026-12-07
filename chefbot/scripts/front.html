@@ -374,10 +374,11 @@ $('askForm').onsubmit=async e=>{e.preventDefault(); const dish=$('q').value.trim
   $('findBtn').disabled=true; findView('1.');
   const r=await (await fetch('/api/find',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dish})})).json();
   if(r.error){findView('1.',r.error);$('findBtn').disabled=false;return}
+  findingId=r.id; seenActive=r.id;
   const tick=async()=>{let d;try{d=await (await fetch('/api/live?id='+encodeURIComponent(r.id))).json()}catch(e){setTimeout(tick,2000);return}
     const L=d.live||{};
     if(L.running){findView(L.stage||'1.');setTimeout(tick,1500);return}
-    $('findBtn').disabled=false;
+    $('findBtn').disabled=false; findingId=null;
     if(L.exit!==0||!L.job){findView(L.stage||'1.',d.error||'no recipe this kitchen can cook');return}
     findView('done'); await loadHome(); tab='downloaded'; $('tabs').querySelector('[data-k=downloaded]').click();
     setTimeout(()=>{$('finding').classList.remove('on');$('askHint').classList.remove('off')},2500); openRecipe(L.job,null,true)};
@@ -385,10 +386,20 @@ $('askForm').onsubmit=async e=>{e.preventDefault(); const dish=$('q').value.trim
 };
 
 // -- cooking -----------------------------------------------------------------------------------------------------------
+// a cook started anywhere (this page or the back view) takes over this page while it runs
+let seenActive=null, liveRunning=false, findingId=null;
+async function watchActive(first){
+  try{ if(!(liveId&&liveRunning)&&!replay&&!findingId){ const a=await (await fetch('/api/active')).json();
+    if(a.id&&a.running&&a.id!==seenActive){ seenActive=a.id;
+      if(a.find_only) findView('1.');
+      else{ let card={title:cap(a.dish||'Recipe'),icon:'plate'};
+        try{const rc=await (await fetch('/api/recipe?job='+encodeURIComponent(a.name))).json(); if(!rc.error){card=rc;cur=rc}}catch(e){}
+        closeSheet(); liveId=a.id; liveRunning=true; showRun(card); poll() } } } }catch(e){}
+  setTimeout(watchActive,2500)}
 async function startCook(job,video){
   const r=await (await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job,video})})).json();
   if(r.error){$('confirm').querySelector('p').textContent=r.error;return}
-  closeSheet(); liveId=r.id; showRun(cur); poll();
+  closeSheet(); liveId=r.id; seenActive=r.id; liveRunning=true; showRun(cur); poll();
 }
 function showHome(){clearTimeout(pollT);liveId=null;replay=null;$('run').classList.remove('on');$('main').style.display='';$('kitchenPill').classList.remove('busy');$('kitchenPill').lastChild.textContent='RoboCasa kitchen, ready';history.replaceState(null,'','/');loadHome()}
 function showRun(r){
@@ -460,11 +471,14 @@ function render(d,upto){
 }
 async function poll(){ if(!liveId) return;
   let d; try{d=await (await fetch('/api/live?id='+encodeURIComponent(liveId))).json()}catch(e){pollT=setTimeout(poll,2000);return}
-  const L=d.live||{};
+  const L=d.live||{}; liveRunning=!!L.running;
+  if(L.job&&(!cur||cur.job!==L.job)){ try{const rc=await (await fetch('/api/recipe?job='+encodeURIComponent(L.job))).json();
+    if(!rc.error){cur=rc; $('rIcon').innerHTML=ic(rc.icon); $('rTitle').textContent=rc.title}}catch(e){} }
   if(!d.retry) render(d);
   if(L.running) pollT=setTimeout(poll,1500);
   else if(L.exit!==0){ $('rSub').textContent='Stopped: '+(d.error||('exit '+L.exit)); $('stopBtn').textContent='Back'; $('stopBtn').onclick=showHome; $('kitchenPill').classList.remove('busy') }
   else if(L.run){ const f=await (await fetch('/api/run?path='+encodeURIComponent(L.run))).json(); if(!f.error) render(f) }
+  else { $('rSub').textContent='Finished without a robot run'; $('stopBtn').textContent='Back'; $('stopBtn').onclick=showHome; $('kitchenPill').classList.remove('busy') }
 }
 // a finished run told as if live (?replay=<run folder name>): the running screen, step by step, then the result
 async function startReplay(name){
@@ -476,6 +490,6 @@ async function startReplay(name){
   step();
 }
 const qs=new URLSearchParams(location.search);
-loadHome(); if(qs.get('replay')) startReplay(qs.get('replay'));
+loadHome(); if(qs.get('replay')) startReplay(qs.get('replay')); else watchActive();
 }</script>
 </body></html>

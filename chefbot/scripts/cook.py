@@ -116,6 +116,11 @@ def main(argv=None) -> int:
                                                            "book": entry, "mapping": mapping}, indent=1, ensure_ascii=False))
             print(f"\n== {a.dish}: downloaded\n   book: {entry['title']}  ({job.name})")
             return 0
+        try:  # a full cook files the recipe too, so the front lists it under Downloaded whoever started it
+            entry = book.add_downloaded(a.dish, job, find_run, a.library)
+            print(f"   book: {entry['title']}  ({job.name})")
+        except Exception as exc:
+            print(f"   book: not added ({type(exc).__name__}: {exc})")
     if a.env == "robocasa" and "robocasa:" not in job.read_text():
         from chefbot.scripts.web_job import ROBOCASA_MODELS
         raise SystemExit(f"{job.name} has no robocasa section: RoboCasa has no model for one of its objects (it has "
