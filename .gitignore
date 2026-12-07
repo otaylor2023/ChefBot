@@ -33,3 +33,8 @@ recipe_planning/eval/real_source/results/
 recipe_planning/eval/real_source/results_postfix/
 recipe_planning/eval/campaign/runs/
 recipe_planning/py_files.tar.gz
+
+# Mockup photos of unknown provenance (likely recipe-site images): keep local
+chefbot-ui-handoff/mockups/img/
+recipe_planning/eval/results_heldout/
+recipe_planning/eval/results_heldout_postfix/

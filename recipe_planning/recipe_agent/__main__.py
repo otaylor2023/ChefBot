@@ -137,6 +137,10 @@ def do_select(args) -> Path:
 
 
 def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["campaign"]:                 # evaluation campaign has its own CLI (recipe_agent/campaign.py)
+        from recipe_agent.campaign import main as cmain
+        return cmain(args[1:])
     ap = argparse.ArgumentParser(prog="recipe_agent", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")

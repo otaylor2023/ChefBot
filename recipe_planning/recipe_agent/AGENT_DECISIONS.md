@@ -255,3 +255,17 @@ agent after each result, e.g. "corpus has 2 udon but none spicy; searching the w
   looking_for) and setup stay above. Deep links /chat#sid/tN/<card> open that turn. Nothing is discarded.
 - Server restarted 17:05 after Jack's turn finished (16:58:58): flags now carry `constraint` (verified c1 on the
   updated backend; the previous backend returned None and the UI fell back to name matching).
+
+## Visual direction applied (2026-12-06)
+- **Direction:** from DESIGN_AUDIT.md; principles in chefbot-ui-handoff/HANDOFF.md §10.
+- **Implementation:** CSS layer `<style id="v2">` in chat.html, on by default; `?design=classic` is the escape hatch. No change to agent logic or data.
+- **Jack's adjustments:**
+  - phone setup as compact rows (no horizontal scroll);
+  - bounded 1/2/3-card widths;
+  - plain-language context, with details kept in tooltips;
+  - the "See how this worked" header link;
+  - a unified photo placeholder, including image load failure;
+  - removed the duplicate kitchen-not-checked line;
+  - the `.qbox .row` fix, applied globally;
+  - focus ring offset on switches.
+- **Display-only rounding:** `fmtAmt`.

@@ -589,6 +589,49 @@ def _redact(x, depth=0):
     return x
 
 
+def campaign_status() -> dict:
+    """Everything /evals shows before any run: case definitions, Jack's review state, the manifest that a run would
+    freeze, the spend estimate, and the scored runs (none until Jack's review is done)."""
+    from . import campaign as CA
+    rv = CA.reviews()
+    cases = [{**{k: v for k, v in c.items() if not k.startswith("_")}, "set": c["_set"], "sha": CA.case_sha(
+        {k: v for k, v in c.items() if not k.startswith("_")}), "review": CA.review_state(c, rv),
+        "review_history": [r for r in CA._jsonl(CA.REVIEWS) if r["case_id"] == c["id"]],
+        "baseline_compatible": CA.baseline_compatible(c)} for c in CA.all_cases()]
+    return {"cases": cases, "validate": CA.validate(), "manifest": CA.manifest(),
+            "estimate": CA.estimate("fresh", ["agent", "baseline"], 1), "runs": CA.list_runs(),
+            "checks": {k: v["measure"] for k, v in CA.CHECKS.items()}, "critical": sorted(CA.CRITICAL),
+            "usefulness": CA._jsonl(CA.USEFULNESS)}
+
+
+def campaign_run(name: str) -> dict:
+    from . import campaign as CA
+    d = CA.RUNS / name
+    if not (d / "scores.json").exists():
+        raise ValueError("no such scored run")
+    recs = CA._jsonl(d / "records.jsonl")
+    brief = []
+    for r in recs:
+        steps = []
+        for st in r.get("steps", []):
+            res = st.get("result") or {}
+            steps.append({"step": st["step"], "kind": st["kind"], "input": st.get("input"), "error": st.get("error"),
+                          "type": res.get("type"), "message": res.get("message"), "turn": res.get("turn"),
+                          "selection": {k: (res.get("selection") or {}).get(k) for k in ("plan_kind", "eligibility", "title")}
+                          if res.get("selection") else None,
+                          "cards": [{"id": c["id"], "title": c["title"], "image": c.get("image"), "url": c.get("url"),
+                                     "badge": (c.get("readiness") or {}).get("badge"),
+                                     "tags": [t["code"] + ("?" if t.get("state") != "confirmed" else "") for t in c.get("tags") or [] if t.get("show")]}
+                                    for c in res.get("cards", [])],
+                          "baseline": [{"title": x.get("title"), "status": x.get("label") or x.get("status")}
+                                       for x in ((st.get("baseline") or {}).get("recommendations") or [])],
+                          "wall_s": st.get("wall_s"), "trace": st.get("trace")})
+        brief.append({"case_id": r.get("case_id"), "arm": r.get("arm"), "rep": r.get("rep"), "session_id": r.get("session_id"),
+                      "error": r.get("error"), "steps": steps})
+    return {**json.loads((d / "scores.json").read_text()), "records": brief,
+            "spend": json.loads((d / "spend.json").read_text()) if (d / "spend.json").exists() else None}
+
+
 def agent_sessions() -> list[dict]:
     from .orchestrator import STATE_ROOT
     out = []
@@ -597,7 +640,7 @@ def agent_sessions() -> list[dict]:
             st = json.loads(d.read_text())
         except Exception:
             continue
-        if st.get("history"):
+        if st.get("history") and not st["id"].startswith("eval_"):     # evaluation sessions: listed on /evals
             out.append({"id": st["id"], "first": (st["turns"] or [""])[0][:80], "turns": len(st["history"])})
     return out
 
@@ -773,6 +816,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith("/api/agent/trace/"):
                 _, _, _, _, sid, turn = self.path.split("/")[:6]
                 return self._send(200, agent_trace(sid, int(turn)))
+            if self.path.split("?")[0] in ("/evals", "/evals.html"):
+                return self._send(200, (HERE / "static" / "evals.html").read_bytes(), "text/html; charset=utf-8")
+            if self.path == "/api/campaign/status":
+                return self._send(200, campaign_status())
+            if self.path.startswith("/api/campaign/run/"):
+                name = self.path.rsplit("/", 1)[-1]
+                if not _safe(name):
+                    return self._send(400, {"error": "bad run"})
+                return self._send(200, campaign_run(name))
             if self.path in ("/review", "/review.html"):
                 return self._send(200, (HERE / "static" / "review.html").read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/parser_cases":
@@ -817,6 +869,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
             if "run_id" in body and not _safe(body["run_id"]):
                 return self._send(400, {"error": "bad run id"})
+            if self.path == "/api/campaign/review":       # only /evals calls this, on Jack's click
+                from . import campaign as CA
+                return self._send(200, CA.record_review(body["id"], body["verdict"], body.get("note", ""), "jack"))
+            if self.path == "/api/campaign/usefulness":   # only /evals calls this, on Jack's click
+                from . import campaign as CA
+                return self._send(200, CA.record_usefulness(body["run"], body["id"], body["arm"], int(body["rep"]),
+                                                            int(body["score"]), body.get("note", ""), "jack"))
             if self.path == "/api/parser_review":         # only the review page calls this, on Jack's click
                 from . import parser_eval as PE
                 PE.record_review(body["id"], body["verdict"], body.get("note", ""), "jack")
