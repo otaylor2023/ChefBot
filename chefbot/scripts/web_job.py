@@ -38,6 +38,10 @@ GADGETS = {CRACKER, WHISK}  # handheld: the egg cracker cracks an egg over a bow
 KINDS = sorted(FOOD - {"cracked egg"} - LIQUIDS) + sorted(COOKWARE) + sorted(UTENSILS) + sorted(GADGETS) + sorted(SERVE)
 # models the RoboCasa jobs already use; a job gets a robocasa section only when every object has one
 ROBOCASA_MODELS = library.load().kitchen("robocasa").models
+# What RoboCasa does without: the egg cracker when its robot cracks the egg it holds (the chefbot library's crack skill,
+# environments/robocasa/crack.py).
+_RC_CRACK = (library.load().skills("robocasa").get("verbs", {}).get("crack") or {}).get("primitives") or []
+ROBOCASA_WITHOUT = {"egg_cracker"} if "crack" in _RC_CRACK else set()
 COLD = _JOBS.group("cold")  # start in the fridge
 MODEL = "anthropic/claude-sonnet-5.5"
 
@@ -145,10 +149,11 @@ def build_job(name: str, recipe: str, steps: list[dict], items: list[dict], url:
         "limits": {"max_turns": 250, "max_llm_cost_usd": 5.0},
         "symbolic": {"objects": objects, "success": success},
     }
-    if all(o["name"] in ROBOCASA_MODELS for o in objects):  # everything on the counters, as the RoboCasa jobs do
+    rc_objects = [o for o in objects if o["name"] not in ROBOCASA_WITHOUT]
+    if all(o["name"] in ROBOCASA_MODELS for o in rc_objects):  # everything on the counters, as the RoboCasa jobs do
         job["robocasa"] = {"layout": 2, "style": 2, "success": {k: list(v) for k, v in success.items()},
                            "objects": [{"category": o["name"], "model": ROBOCASA_MODELS[o["name"]], "surface": "counter"}
-                                       for o in objects]}
+                                       for o in rc_objects]}
     return job
 
 

@@ -14,10 +14,10 @@ verbs:
   wait:      {status: supported, primitives: [wait, set_timer]}
   cool:      {status: unsupported, note: "the robot can wait, but the kitchen has no cooled state"}
   cook:      {status: partial, primitives: [stir, wait, watch, check_doneness, turn_on], note: "food inside cookware on a lit burner, or bread down in a toaster that is on (pops after its cycle); doneness from heat time, seen with check_doneness. Bread into a toaster slot: no placement for slots yet"}
-  cook/scramble: {status: partial, primitives: [crack, stir, turn_on, wait], note: "crack the egg into the pan (scripted), then stir while it cooks: stir-fried"}
+  cook/scramble: {status: partial, primitives: [crack, stir, turn_on, wait], note: "crack the egg into the pan (scripted), then stir while it cooks: scrambled"}
   cook/fry:  {status: supported, primitives: [wait, watch], note: "a whole egg, sausage or steak in the pan (uova in purgatorio, 27 Nov)"}
   crack:     {status: partial, primitives: [crack], note: "the held egg into a pan, pot or bowl, scripted (environments/robocasa/crack.py); no egg cracker needed; one egg stays one body"}
-  beat:      {status: unsupported, note: "no whisk gadget and no beaten state in RoboCasa"}
+  beat:      {status: partial, primitives: [lower_into, stir, lift_out], note: "a cracked egg stirred with the hand whisk in a bowl or a cold pan (a spoon beats at spoon_rate): beaten after 30 s; a bowl with food in it spills when picked up, so beat it in the pan"}
   melt:      {status: unsupported, note: "no melted state"}
   bake:      {status: partial, primitives: [open, place, close, turn_on, wait, check_doneness], note: "food in cookware inside a closed oven that is on cooks (timing.yaml stages); one setting, no temperature; layouts with an oven (layout 2)"}
   preheat:   {status: partial, primitives: [turn_on], note: "oven on at one setting (about 180 C); no temperature reading"}

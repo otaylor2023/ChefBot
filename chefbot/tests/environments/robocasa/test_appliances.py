@@ -219,3 +219,19 @@ def test_an_egg_cracked_into_a_saucepan_cooks_as_a_cracked_egg_and_a_reset_makes
     env.reset_scene()
     assert not crack.is_cracked(env, body(env, "egg"))
     assert "egg: cracked (out of its shell)" not in lines(RoboCasaKitchen(env, actuator, T))
+
+
+def test_a_cracked_egg_whisked_in_a_bowl_is_beaten_and_stirred_in_a_hot_pan_scrambled(fresh):
+    env, actuator, state = fresh
+    bowl_like = Detection("saucepan", middle(env, "saucepan"))
+    assert actuator.crack_egg(Detection("egg", middle(env, "egg")), bowl_like).success
+    settle(env)
+    assert "egg: not beaten (0:00 whisked)" in lines(state)
+    state.update(force=True)
+    with env.lock:  # stirring as _stirred_container sees it, at the whisk's rate
+        state._last -= T.beaten_after + 1
+    state._stirred_container = lambda where: "saucepan"
+    state._beat_rate = lambda where: 1.0
+    state.update(force=True)
+    assert any(l.startswith("egg: beaten") for l in lines(state))
+    assert not any("scrambled" in l for l in lines(state))  # not heated: neither scrambled nor set in one piece

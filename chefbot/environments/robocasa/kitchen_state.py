@@ -52,6 +52,7 @@ class RoboCasaKitchen:
         self.skipped = 0.0  # idle run time skipped without physics
         self.heat: dict[str, float] = {}
         self.stirred_hot: dict[str, float] = {}  # stirred while being heated (tossing, scrambling)
+        self.whisked: dict[str, float] = {}  # cracked eggs: seconds beaten (whisk; a spoon at timing.spoon_rate)
         self.stage: dict[str, str] = {}
         self.events: list[str] = []
         self._reported: set[str] = set()
@@ -124,8 +125,11 @@ class RoboCasaKitchen:
         names = {name: label for name, label, _ in self.objects}
         kinds = {name: self.cook_label(label, body) for name, label, body in self.objects}
         stirring = self._stirred_container(where)
+        rate = self._beat_rate(where) if stirring else 0.0
         for name, label in names.items():
             source = sources.get(name)
+            if rate and kinds[name] == "cracked egg" and where.get(name, ("", ""))[1] == stirring:
+                self.whisked[name] = self.whisked.get(name, 0.0) + dt * rate
             if stirring and label in FOOD and where.get(name, ("", ""))[1] == stirring and source is not None:
                 self.stirred_hot[name] = self.stirred_hot.get(name, 0.0) + dt
             if label in FOOD and source is not None:
@@ -202,6 +206,11 @@ class RoboCasaKitchen:
                 if inside.any():
                     return name
         return None
+
+    def _beat_rate(self, where: dict) -> float:
+        """How fast the held utensil beats eggs: 1 for a whisk, timing.spoon_rate for anything else."""
+        held = next((label for n, label, _ in self.objects if where.get(n, ("",))[0] == "held" and label in UTENSILS), None)
+        return 1.0 if held == "whisk" else self.timing.spoon_rate
 
     def _powered(self) -> set[str]:
         """Map names of the appliances that are on (an oven with its door open does not heat). Call with env.lock held."""
@@ -385,13 +394,20 @@ class RoboCasaKitchen:
                     lines.append(f"{name}: covered by {covered[name]}" if name in covered else f"{name}: uncovered")
         for name, label, body in self.objects:
             if label in FOOD:
-                if self.cook_label(label, body) == "cracked egg":
+                cracked = self.cook_label(label, body) == "cracked egg"
+                if cracked:  # as the symbolic kitchen says it
                     lines.append(f"{name}: cracked (out of its shell)")
+                    whisked = self.whisked.get(name, 0.0)
+                    beaten = "beaten" if whisked >= self.timing.beaten_after else "not beaten"
+                    lines.append(f"{name}: {beaten} ({_clock(whisked)} whisked)")
                 stage = self.stage.get(name, "raw")
                 lines.append(f"{name}: cook state = {stage} ({_clock(self.heat.get(name, 0.0))} of heat)")
                 if self.heat.get(name, 0.0) > 0:
                     stirred = self.stirred_hot.get(name, 0.0)
-                    texture = "stir-fried" if stirred >= self.timing.scrambled_after else "not stirred while cooking"
+                    if cracked:
+                        texture = "scrambled" if stirred >= self.timing.scrambled_after else "set in one piece, not scrambled"
+                    else:
+                        texture = "stir-fried" if stirred >= self.timing.scrambled_after else "not stirred while cooking"
                     lines.append(f"{name}: {texture} ({_clock(stirred)} stirred while cooking)")
         return "\n".join(lines)
 

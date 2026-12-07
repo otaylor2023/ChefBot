@@ -140,7 +140,13 @@ def test_a_job_gets_a_robocasa_section_only_when_robocasa_has_every_object():
     assert job["robocasa"]["success"] == job["symbolic"]["success"]
     cracker = json.dumps({"dish": "x", "items": [{"recipe": "eggs", "kind": "egg"}, {"recipe": "c", "kind": "egg cracker"}]})
     items, _ = map_items(RECIPE, FakeLLM(cracker))
-    assert "robocasa" not in build_job("x", RECIPE, [], items, None)  # no egg cracker model in RoboCasa
+    job = build_job("x", RECIPE, [], items, None)
+    from chefbot.scripts.web_job import ROBOCASA_WITHOUT
+
+    if "egg_cracker" in ROBOCASA_WITHOUT:  # chefbot: RoboCasa's robot cracks the egg it holds (crack), no cracker
+        assert [o["category"] for o in job["robocasa"]["objects"]] == ["egg", "bowl"]
+    else:  # jack: no egg cracker model in RoboCasa
+        assert "robocasa" not in job
 
 
 def test_every_codemap_boundary_is_a_function_in_the_repo():

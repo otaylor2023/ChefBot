@@ -72,6 +72,14 @@ SCRIPTS: dict[str, list[tuple]] = {
         ("stir", "pan", 30), ("stir", "pan", 30), ("stir", "pan", 15), ("wait_for", r"egg: cook state = set", 200),
         ("burner", "off"), ("put_down", "counter"), ("pour", "pan", "plate", ("egg",)),
     ],
+    # Frittata (the web recipe's job): cheese into the pan, the egg cracked in and whisked there with the burner off
+    # (beaten, not scrambled), then cooked until the cheese is done and poured onto the plate. Not in a bowl: picking
+    # up a bowl with food in it spills it, and the arm can't stow holding one (7 Dec 2026).
+    "web_frittata": [
+        ("move", "pan", "burner"), ("move", "cheese", "pan"), ("crack", "egg", "pan"), ("pick", "whisk"),
+        ("stir", "pan", 35), ("put_down", "counter"), ("burner", "on"),
+        ("wait_for", r"cheese: cook state = cooked", 300), ("burner", "off"), ("pour", "pan", "plate", ("egg", "cheese")),
+    ],
     "fruit_plate": [("move", "banana", "plate"), ("move", "kiwi", "plate"), ("move", "strawberry", "plate")],
 }
 # Where a job's kitchens differ (the symbolic web job keeps the sausage in the fridge; RoboCasa's is on a counter).

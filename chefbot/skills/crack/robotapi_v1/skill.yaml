@@ -13,7 +13,7 @@ description: >-
   go_to and align to the pan (stand in front of it, holding the egg), then crack("pan"). The robot holds the egg over
   the pan and empties it in; the gripper is empty after. The egg is then "<egg>: inside pan" and "<egg>: cracked",
   and cooks as a cracked egg (set sooner than a whole egg fried in its shell); stir it while it cooks to scramble it.
-  Crack it into a bowl first to beat it, or straight into the pan to cook it. No egg cracker is needed or used here.
+  To beat it, whisk it in the pan before the burner goes on (stir with the whisk), then cook it. No egg cracker is needed or used here.
   Scripted for now ("scripted": true). Fails with not_holding (pick_up the egg first), already_holding (holding
   something that is not an egg), unknown_id, not_visible, unreachable (align to it first), unsupported (not a pan,
   pot or bowl, or it is covered: uncover it first), or stopped.

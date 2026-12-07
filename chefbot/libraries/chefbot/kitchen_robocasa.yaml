@@ -4,7 +4,7 @@
 kinds:
   cookware: [pan, pot, saucepan, kettle]
   containers: [$cookware, bowl, mug, cup, fridge, microwave, oven, dishwasher, sink, toaster]
-  food: [sausage, hot dog, steak, tomato, corn, potato, bacon, egg, bread, pancake, broccoli, carrot, onion, mushroom,
+  food: [sausage, hot dog, steak, tomato, corn, potato, bacon, egg, bread, pancake, broccoli, carrot, onion, mushroom, cheese,
          fish, chicken breast, pork chop, lamb chop,
          zucchini, bell pepper, asparagus, shrimp, hotdog bun,          # pan-roasted vegetables, seafood, the hot dog's bun
          apple, banana, orange, kiwi, strawberry, grapes]               # fruit: served raw (default cook stages if heated)
@@ -20,6 +20,7 @@ represents:
   temp_c: {shows: "oven: on (for m:ss)", how: "the oven on or off (its knob at about 180 C); no temperature", approximate: true}
   covered: {shows: "<cookware>: covered by <lid>", how: "a lid resting over the cookware's opening (scripted cover)"}
   form=cracked: {shows: "<egg>: cracked (out of its shell)", how: "crack: the held egg emptied into a pan, pot or bowl (scripted)", kinds: [egg]}
+  form=beaten: {shows: "<egg>: beaten", how: "a cracked egg stirred in a bowl with the whisk (or a spoon, slower)", kinds: [egg]}
 # The 3D model each job object uses (a path under robocasa/models/assets/objects; objaverse/ when no set is named).
 # A web job gets a RoboCasa section only when every object has one.
 models:
@@ -55,3 +56,7 @@ models:
   bread: aigen_objs/bread/bread_0
   saucepan: lightwheel/saucepan/Saucepan002
   saucepan_lid: lightwheel/saucepan/Saucepan002/Saucepan002_Lid
+  # Added 7 Dec 2026 (frittata): picked and set on a plate (cheese), picked, lowered into a bowl, stirred and lifted
+  # out (whisk) by the agent's tools, layout 2, seed 0. All 4 cheeses and 3 whisks tried worked.
+  cheese: aigen_objs/cheese/cheese_0
+  whisk: lightwheel/whisk/Whisk001

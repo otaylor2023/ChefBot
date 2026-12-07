@@ -16,7 +16,7 @@ steps:
     hint: "pick_up the egg, align to the pan while holding it, then crack the pan"
   - id: s3
     goal: "Cook the egg, stirring it with the wooden spoon, until it is set"
-    done_when: "the egg is cooked through (its cook state is 'set') and stir-fried"
+    done_when: "the egg is cooked through (its cook state is 'set') and scrambled"
     depends_on: [s2]
     hint: "turn the burner under the pan on, pick up the wooden spoon and stir now and then; a cracked egg sets in about 2 minutes and overcooks after about 5"
   - id: s4
@@ -37,6 +37,6 @@ robocasa:
     - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
     - {category: plate, model: plate/plate_0, surface: counter}
   success:
-    require: ["egg: (on|inside) plate", "egg: cracked", "egg: cook state = set", "egg: stir-fried"]
+    require: ["egg: (on|inside) plate", "egg: cracked", "egg: cook state = set", "egg: scrambled"]
     forbid: ["burner_\\w+: on", "overcooked", "burnt"]
     expect_tools: [crack]

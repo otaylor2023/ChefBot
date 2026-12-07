@@ -74,3 +74,38 @@ symbolic:
     - burnt
     - overcooked
     - 'fridge: open'
+# RoboCasa (7 Dec 2026): the egg cracker is left out, the robot cracks the egg it holds (crack); cheese and whisk models
+# from the chefbot library. Same objects and success rules as web_job.py builds now.
+robocasa:
+  layout: 2
+  style: 2
+  success:
+    require:
+    - 'cheese: on plate'
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - 'cheese: cook state = cooked'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+  objects:
+  - category: cheese
+    model: aigen_objs/cheese/cheese_0
+    surface: counter
+  - category: egg
+    model: aigen_objs/egg/egg_0
+    surface: counter
+  - category: pan
+    model: pan/pan_24
+    surface: counter
+  - category: whisk
+    model: lightwheel/whisk/Whisk001
+    surface: counter
+  - category: bowl
+    model: bowl/bowl_2
+    surface: counter
+  - category: plate
+    model: plate/plate_0
+    surface: counter
