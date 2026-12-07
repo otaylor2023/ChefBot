@@ -148,7 +148,7 @@ body:not(.story) #story{display:none}
     <h1>ChefBot run viewer</h1>
     <a href="/code" target="_blank" rel="noopener">Browse the code ↗</a>
     <div class="legend" id="legend"></div>
-    <div class="viewtog" role="group" aria-label="View"><button id="vStory" class="on">Story</button><button id="vDetails">Details</button></div>
+    <div class="viewtog" role="group" aria-label="View"><button id="vDetails" class="on">Trajectory</button><button id="vStory">Story</button></div>
   </div>
 
   <section class="panel runbox" aria-label="Start a run or open one">
@@ -356,11 +356,11 @@ const running=()=>!!(liveId&&D&&D.live&&D.live.running);
 const STG=['You ask','Recipe found','Kitchen','Plan','Robot cooks','Result'];
 let reveal=Infinity, beatI=-1, playing=false, revealT=null;
 const fmt=s=>{if(s==null)return '?';const t=Math.round(s);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
-document.body.classList.add('story');
+
 function setView(v){document.body.classList.toggle('story',v==='story');$('vStory').classList.toggle('on',v==='story');$('vDetails').classList.toggle('on',v!=='story');
   try{localStorage.setItem('chefbot_view',v)}catch(e){} if(D) render()}
 $('vStory').onclick=()=>setView('story'); $('vDetails').onclick=()=>setView('details');
-try{ if(localStorage.getItem('chefbot_view')==='details') setView('details') }catch(e){}
+setView('details');
 
 function stageState(st){
   const r=st.result, running=liveId&&D.live&&D.live.running;
