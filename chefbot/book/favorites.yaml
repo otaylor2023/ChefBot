@@ -1,0 +1,13 @@
+# The front page's favourite recipes: jobs that cook in RoboCasa with the chefbot library (each succeeded scripted).
+# title: what the card says; icon: one of chefbot/scripts/front.html's food icons; job: chefbot/jobs/<job>.yaml
+favorites:
+  - {job: scrambled_egg, title: Scrambled egg, icon: egg}
+  - {job: web_frittata, title: Frittata, icon: frittata}
+  - {job: fried_sausage, title: Fried sausage, icon: sausage}
+  - {job: patate_in_padella, title: Pan-fried potatoes, icon: potato}
+  - {job: salsiccia_e_funghi, title: Sausage and mushrooms, icon: mushroom}
+  - {job: hot_dog, title: Hot dog, icon: hotdog}
+  - {job: seared_chicken, title: Seared chicken, icon: chicken}
+  - {job: roasted_vegetables, title: Roasted vegetables, icon: pepper}
+  - {job: covered_egg, title: Covered fried egg, icon: lid}
+  - {job: fruit_plate, title: Fruit plate, icon: fruit}

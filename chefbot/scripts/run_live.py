@@ -31,6 +31,8 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+from chefbot.scripts import book
+
 REPO = Path(__file__).resolve().parents[2]
 HIDDEN = re.compile(r"(^|/)(\.env[^/]*|.*\.pem|.*secret.*|.*credential.*|.*token.*\.json)$", re.I)
 
@@ -443,7 +445,8 @@ class Server:
         except Exception as exc:  # the story is a view: a run it can't tell still opens in Details
             return {"error": f"{type(exc).__name__}: {exc}"}
 
-    def start_cook(self, dish: str, env: str, seed: int, max_cost: float, video: bool, lib: str = "chefbot") -> str:
+    def start_cook(self, dish: str, env: str, seed: int, max_cost: float, video: bool, lib: str = "chefbot",
+                   find_only: bool = False, job: str | None = None) -> str:
         child = dict(os.environ, PYTHONPATH=str(REPO))
         if self.dotenv and self.dotenv.exists():
             for line in self.dotenv.read_text().splitlines():
@@ -458,10 +461,18 @@ class Server:
                "--library", lib if lib in ("chefbot", "jack") else "chefbot"]
         if video and env == "robocasa":
             cmd.append("--video")
+        if find_only:
+            cmd.append("--find-only")
+        if job:
+            cmd += ["--job", str(REPO / "chefbot" / "jobs" / f"{job}.yaml")]
         fh = open(log, "w")
         proc = subprocess.Popen(cmd, cwd=REPO, env=child, stdout=fh, stderr=subprocess.STDOUT)
         self.jobs[jid] = {"proc": proc, "t": time.time(), "dish": dish, "slug": slug, "log": log, "cmd": " ".join(cmd[2:]),
-                          "find": None, "job": None, "run": None}
+                          "find": None, "job": None, "run": None, "name": job or f"web_{slug}", "find_only": find_only,
+                          "given_job": bool(job)}
+        if job:  # a recipe from the book: its search (if it came from the web) is already done
+            e = book.entry_for(REPO / "chefbot" / "jobs" / f"{job}.yaml") or {}
+            self.jobs[jid]["find"] = Path(e["find_run"]) if e.get("find_run") and Path(e["find_run"]).exists() else None
         return jid
 
     def live(self, jid: str) -> dict:
@@ -469,13 +480,13 @@ class Server:
         if not j:
             return {"error": "no such run"}
         t0 = j["t"] - 2
-        if not j["find"]:
+        if not j["find"] and not j.get("given_job"):
             finds = [p for p in (REPO / "recipe_planning" / "runs" / "find").glob("*") if p.is_dir() and p.stat().st_ctime >= t0]
             j["find"] = max(finds, key=lambda p: p.stat().st_ctime) if finds else None
-        jobf = REPO / "chefbot" / "jobs" / f"web_{j['slug']}.yaml"
-        j["job"] = jobf if jobf.exists() and jobf.stat().st_mtime >= t0 else None
+        jobf = REPO / "chefbot" / "jobs" / f"{j['name']}.yaml"
+        j["job"] = jobf if jobf.exists() and (j.get("given_job") or jobf.stat().st_mtime >= t0) else None
         if not j["run"]:
-            runs = [p for p in (REPO / "runs").glob(f"*web_{j['slug']}*") if (p / "start.json").exists() and p.stat().st_ctime >= t0]
+            runs = [p for p in (REPO / "runs").glob(f"*_{j['name']}_*") if (p / "start.json").exists() and p.stat().st_ctime >= t0]
             j["run"] = max(runs, key=lambda p: p.stat().st_ctime) if runs else None
         try:
             data = build(j["run"], j["find"], j["job"], j["dish"])
@@ -496,6 +507,8 @@ class Server:
                                             {"role": "code", "head": "cook.py output", "body": log[-4000:], "fold": True}]})
             data["error"] = why
         data["live"] = {"id": jid, "running": code is None, "exit": code, "stage": stage[-1] if stage else "starting",
+                        "job": j["name"] if j["job"] else None, "find_only": j.get("find_only"),
+                        "run": str(j["run"]) if j["run"] else None,
                         "log": "\n".join(log.splitlines()[-12:]), "cmd": j["cmd"]}
         return data
 
@@ -572,7 +585,23 @@ def handler(srv: Server):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
                 if u.path == "/":
+                    return self._send(_page("front.html"), "text/html")
+                if u.path == "/back":
                     return self._send(_page("run_live.html"), "text/html")
+                if u.path == "/api/book":
+                    return self._send(book.shelves(srv.runs()))
+                if u.path == "/api/pantry":
+                    return self._send(book.pantry(srv.runs()))
+                if u.path == "/api/recipe":
+                    r = book.recipe(q.get("job", ""))
+                    if r:
+                        last = next((x for x in srv.runs() if x.get("task") == r["job"] and x.get("env") == "robocasa" and x.get("done")), None)
+                        r["last"] = {"run": last["name"], "path": last["path"], "success": last.get("success"), "video": last.get("video")} if last else None
+                    return self._send(r or {"error": "no such recipe"}, code=200 if r else 404)
+                if u.path == "/thumb":
+                    p = Path(q.get("path", ""))
+                    t = book.thumb(p) if srv.allowed(p) and (p / "start.json").exists() else None
+                    return self._media(t) if t else self._send({"error": "no"}, code=404)
                 if u.path == "/code":
                     return self._send(_page("run_live_code.html"), "text/html")
                 if u.path == "/api/runs":
@@ -614,6 +643,18 @@ def handler(srv: Server):
                     jid = srv.start_cook(dish, body.get("env") or "robocasa", int(body.get("seed") or 0),
                                          min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video")),
                                          body.get("library") or "chefbot")
+                    return self._send({"id": jid})
+                if u.path == "/api/find":  # the front: download a recipe and map it onto the kitchen, then wait
+                    dish = str(body.get("dish") or "").strip()
+                    if not dish:
+                        return self._send({"error": "type a dish"}, code=400)
+                    return self._send({"id": srv.start_cook(dish, "robocasa", 0, 3.0, False, "chefbot", find_only=True)})
+                if u.path == "/api/start":  # the front: cook a recipe from the book
+                    name = str(body.get("job") or "")
+                    if not re.fullmatch(r"[a-z0-9_]+", name) or not (REPO / "chefbot" / "jobs" / f"{name}.yaml").exists():
+                        return self._send({"error": "no such recipe"}, code=400)
+                    jid = srv.start_cook(name.removeprefix("web_").replace("_", " "), "robocasa", int(body.get("seed") or 0),
+                                         min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video", True)), "chefbot", job=name)
                     return self._send({"id": jid})
                 if u.path == "/api/stop":
                     srv.stop(body.get("id", ""))
