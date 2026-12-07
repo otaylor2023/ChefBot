@@ -261,7 +261,10 @@ async function poll(){ if(!liveId) return;
   if(!d.retry){ const before=D.steps.length; D=d; if(D.steps.length!==before) followNewest(); else render(); }
   $('status').innerHTML=L.running?`Running: ${esc(L.stage)}`:L.exit===0?`Finished: ${esc(L.stage)}`:`<b style="color:#B91C1C">Stopped at “${esc(L.stage)}”: ${esc(d.error||'exit '+L.exit)}</b>`;
   $('log').textContent=L.log||'';
-  if(L.running) pollT=setTimeout(poll,1500); else { $('runBtn').disabled=false; $('stopBtn').disabled=true; loadRuns(); }
+  if(L.running) pollT=setTimeout(poll,1500); else { $('runBtn').disabled=false; $('stopBtn').disabled=true; loadRuns();
+    // the last poll can land before video.mp4 and end.json are whole: read the finished run once more from disk
+    const p=L.exit===0&&D.run; if(p){ try{ const f=await (await fetch('/api/run?path='+encodeURIComponent(p))).json();
+      if(!f.error){ D=f; $('cam').innerHTML=''; render(); } }catch(e){} } }
 }
 loadRuns();
 </script>
