@@ -18,7 +18,8 @@ HANDHELD_TOOLS = "handheld_tools"  # use_tool: lower_into, lift_out, stir (a spo
 TRIGGER_TOOLS = "trigger_tools"  # use_tool: squeeze, release (powered or squeezed gadgets)
 POUR = "pour"  # use_tool: pour
 LIDS = "lids"  # set_cover: put a lid on a pot or pan, take it off
-ALL_CAPABILITIES = frozenset({BASE, GRASP, ARTICULATE, APPLIANCES, HANDHELD_TOOLS, TRIGGER_TOOLS, POUR, LIDS})
+EGGS = "eggs"  # crack_egg: the held egg cracked into a pan or bowl (RoboCasa, scripted; the symbolic kitchen uses its egg cracker)
+ALL_CAPABILITIES = frozenset({BASE, GRASP, ARTICULATE, APPLIANCES, HANDHELD_TOOLS, TRIGGER_TOOLS, POUR, LIDS, EGGS})
 
 # use_tool actions.
 LOWER_INTO, LIFT_OUT, SQUEEZE, RELEASE, POUR_INTO, STIR = "lower_into", "lift_out", "squeeze", "release", "pour", "stir"
@@ -81,6 +82,11 @@ class RobotAPI(ABC):
         STIR for `seconds` with a spoon lowered into something. Robots without
         HANDHELD_TOOLS / POUR end with status "unsupported"."""
         raise NotImplementedError(f"{type(self).__name__} cannot use handheld tools")
+
+    def crack_egg(self, target: Detection) -> None:
+        """Non-blocking. Crack the egg in the gripper into `target` (a pan, pot or bowl within arm reach): the egg
+        goes in out of its shell and the gripper is empty after. Robots with the EGGS capability."""
+        raise NotImplementedError(f"{type(self).__name__} cannot crack eggs")
 
     def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
         """Non-blocking. Put a lid on the pot or pan `target` (covered=True): the lid the gripper holds, else `lid`,

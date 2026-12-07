@@ -33,7 +33,7 @@ ALLOWED_METHODS: dict[str, frozenset[str]] = {
     ROBOT: frozenset(
         {
             "go_to_pose", "align_to_point", "wait", "get_status", "stop", "get_base_pose",
-            "pick", "place", "actuate_fixture", "set_power", "set_cover", "use_tool", "capabilities", "get_held",
+            "pick", "place", "actuate_fixture", "set_power", "set_cover", "crack_egg", "use_tool", "capabilities", "get_held",
         }  # fmt: skip
     ),
     DETECTOR: frozenset({"detect", "doneness"}),

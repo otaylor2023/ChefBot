@@ -22,7 +22,7 @@ from chefbot.interface.types import Detection, MotionStatus
 
 T = Timing.load()
 REPO = Path(__file__).resolve().parents[4]
-NEW_TOOLS = {"cover", "uncover", "check_doneness"}
+NEW_TOOLS = {"cover", "uncover", "check_doneness", "crack"}
 chefbot_only = pytest.mark.skipif(library.selected() != "chefbot", reason="runs under the chefbot library (child process)")
 
 
@@ -100,7 +100,8 @@ def test_under_the_chefbot_library():
 @chefbot_only
 def test_the_chefbot_librarys_runs_get_cover_uncover_and_check_doneness(tmp_path):
     sc = scenario(tmp_path, "{name: pot, on: burner_1}")
-    assert NEW_TOOLS <= {s["function"]["name"] for s in registry(sc).schemas}
+    offered = {s["function"]["name"] for s in registry(sc).schemas}
+    assert NEW_TOOLS - {"crack"} <= offered and "crack" not in offered  # crack: RoboCasa only (its own egg cracker here)
 
 
 @chefbot_only

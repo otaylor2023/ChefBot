@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 from chefbot import library
-from chefbot.environments.robocasa import lids
+from chefbot.environments.robocasa import crack, lids
 from chefbot.environments.robocasa.appliances import (appliance_on, burner_on, burner_position, burners,
                                                       powered_appliances, set_appliance, set_burner, show_toaster_lever)  # fmt: skip
 from chefbot.environments.robocasa.detector import named_fixtures, scene_objects
@@ -122,6 +122,7 @@ class RoboCasaKitchen:
                 self._power_since.pop(appliance.name, None)
         covered = self.covered(where)
         names = {name: label for name, label, _ in self.objects}
+        kinds = {name: self.cook_label(label, body) for name, label, body in self.objects}
         stirring = self._stirred_container(where)
         for name, label in names.items():
             source = sources.get(name)
@@ -135,7 +136,7 @@ class RoboCasaKitchen:
                 elif where[name][1] in covered:
                     heat = dt * self.timing.covered_rate
                 self.heat[name] = self.heat.get(name, 0.0) + heat
-                stage = self.timing.stage(label, self.heat[name])
+                stage = self.timing.stage(kinds[name], self.heat[name])
                 if stage != self.stage.get(name, "raw"):
                     self.stage[name] = stage
                     if stage in SPOILED and name not in self._reported:
@@ -245,6 +246,12 @@ class RoboCasaKitchen:
         return {holder: name for name, (relation, holder) in where.items()
                 if lids.is_lid(labels.get(name, "")) and relation == "on" and labels.get(holder) in COOKWARE}  # fmt: skip
 
+    def cook_label(self, label: str, body: int) -> str:
+        """The kind whose cook stages apply: an egg cracked into a pan (crack.py) cooks as a cracked egg."""
+        if label == crack.EGG and crack.is_cracked(self.env, body) and "cracked egg" in self.timing.cooking:
+            return "cracked egg"
+        return label
+
     def doneness(self, target) -> list[dict]:
         """What check_doneness sees looking into `target` (a Detection of a pan, pot, bowl or appliance): each food in
         it (or in the cookware in it) with its cook stage and the stages it goes through."""
@@ -270,10 +277,11 @@ class RoboCasaKitchen:
             return []
         within = {holder} | {n for n, (_, h) in where.items() if h == holder}
         out = []
-        for name, label, _ in self.objects:
+        for name, label, body in self.objects:
             if label in FOOD and where.get(name, ("", ""))[1] in within:
-                stages = ["raw", *(stage for stage, _ in self.timing.cooking.get(label, self.timing.cooking["default"]))]
-                out.append({"label": label, "stage": self.stage.get(name, "raw"), "stages": stages})
+                kind = self.cook_label(label, body)
+                stages = ["raw", *(stage for stage, _ in self.timing.cooking.get(kind, self.timing.cooking["default"]))]
+                out.append({"label": kind, "stage": self.stage.get(name, "raw"), "stages": stages})
         return out
 
     def safety(self, now: float) -> list[tuple[str, dict]]:
@@ -375,8 +383,10 @@ class RoboCasaKitchen:
             for name, label, _ in self.objects:
                 if label in COOKWARE:
                     lines.append(f"{name}: covered by {covered[name]}" if name in covered else f"{name}: uncovered")
-        for name, label, _ in self.objects:
+        for name, label, body in self.objects:
             if label in FOOD:
+                if self.cook_label(label, body) == "cracked egg":
+                    lines.append(f"{name}: cracked (out of its shell)")
                 stage = self.stage.get(name, "raw")
                 lines.append(f"{name}: cook state = {stage} ({_clock(self.heat.get(name, 0.0))} of heat)")
                 if self.heat.get(name, 0.0) > 0:

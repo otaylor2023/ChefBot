@@ -387,6 +387,9 @@ class RoboCasaEnv(Env):
         with self.lock:
             self.data.qpos[self._scene_qpos] = self._scene_start
             self.data.qvel[:] = 0.0
+            from chefbot.environments.robocasa import crack  # eggs cracked this episode are whole again
+
+            crack.uncrack_all(self)
             mujoco.mj_forward(self.model, self.data)
             self._gripper_closed = False
             self._set_locked(None)

@@ -10,7 +10,8 @@ skills:                     # its registry: the name it calls each skill by -> o
                             # offered when it fits the session's env and interface. The robot-moving tools:
   align: align/robotapi_v1
   close: close/robotapi_v1
-  cover: cover/robotapi_v1          # cover, uncover, check_doneness: offered with the chefbot library only
+  cover: cover/robotapi_v1          # cover, uncover, crack, check_doneness: offered with the chefbot library only
+  crack: crack/robotapi_v1          # RoboCasa only (envs, needs: eggs)
   go_to: go_to/robotapi_v1
   lift_out: lift_out/robotapi_v1
   lower_into: lower_into/robotapi_v1

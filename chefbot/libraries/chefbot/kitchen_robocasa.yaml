@@ -19,6 +19,7 @@ represents:
   heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
   temp_c: {shows: "oven: on (for m:ss)", how: "the oven on or off (its knob at about 180 C); no temperature", approximate: true}
   covered: {shows: "<cookware>: covered by <lid>", how: "a lid resting over the cookware's opening (scripted cover)"}
+  form=cracked: {shows: "<egg>: cracked (out of its shell)", how: "crack: the held egg emptied into a pan, pot or bowl (scripted)", kinds: [egg]}
 # The 3D model each job object uses (a path under robocasa/models/assets/objects; objaverse/ when no set is named).
 # A web job gets a RoboCasa section only when every object has one.
 models:

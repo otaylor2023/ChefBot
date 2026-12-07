@@ -23,6 +23,7 @@ Macros:
   ("pick", obj) / ("put_down", where)
   ("door", fixture, "open" | "close")
   ("pour", container, dest)    pick up the container (unless held), carry it to dest and pour it out there
+  ("crack", egg, vessel)       pick up the egg (unless held), stand in front of the vessel holding it, crack it in
 """
 
 from __future__ import annotations
@@ -65,6 +66,12 @@ SCRIPTS: dict[str, list[tuple]] = {
     "roasted_vegetables": _STIR_FRY(["onion"], r"onion: cook state = cooked", 360, "bowl")
     + _STIR_FRY(["bell_pepper"], r"bell_pepper: cook state = cooked", 360, "bowl"),
     "hot_dog": [("move", "hotdog_bun", "plate"), *_FRY(["sausage"], r"sausage: cook state = cooked", 400)],
+    # The crack tool (RoboCasa, chefbot library): holding the egg in front of the pan, cracked in, then stirred.
+    "scrambled_egg": [
+        ("move", "pan", "burner"), ("crack", "egg", "pan"), ("pick", "wooden_spoon"), ("burner", "on"),
+        ("stir", "pan", 30), ("stir", "pan", 30), ("stir", "pan", 15), ("wait_for", r"egg: cook state = set", 200),
+        ("burner", "off"), ("put_down", "counter"), ("pour", "pan", "plate", ("egg",)),
+    ],
     "fruit_plate": [("move", "banana", "plate"), ("move", "kiwi", "plate"), ("move", "strawberry", "plate")],
 }
 # Where a job's kitchens differ (the symbolic web job keeps the sausage in the fridge; RoboCasa's is on a counter).
@@ -179,6 +186,20 @@ class Driver:
                         self.held = None
                         return True
         raise Failure("no_placement", f"{self.held} -> {dest}")
+
+    def crack(self, dest: str) -> None:
+        """The held egg cracked into dest: aligned in front of it, holding the egg, as place_on stands to place."""
+        dest = self.name(dest)
+        ways = [(dest, dest)] + ([("stove", dest), ("stove", self.burner)] if dest == "pan" and self.burner else [])
+        for _ in range(_TRIES):
+            for where, stand in ways:
+                if self.look(where, dest, "burner") and self.call("align", id=stand).success \
+                        and self.call("crack", id=dest).success:
+                    if dest == "pan":
+                        self.in_pan.add(self.held)
+                    self.held = None
+                    return
+        raise Failure("no_crack", f"{self.held} -> {dest}")
 
     def landed(self, dest: str) -> bool:
         """The held object is no longer held and lies in or on dest anyway (it slipped in on a failed place)."""
@@ -302,6 +323,10 @@ class Driver:
                 self.pour(*args)
             elif op == "door":
                 self.door(*args)
+            elif op == "crack":
+                if self.held != self.name(args[0]):
+                    self.pick(args[0])
+                self.crack(args[1])
             else:
                 raise ValueError(f"unknown macro {op}")
 
@@ -322,7 +347,13 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, vide
     t0 = time.time()
     world = ENVS[env](task_path, seed, "none")
     setup_s = time.time() - t0
-    registry = ToolRegistry(world.robot, world.detector, world.world_map, AgentConfig.load())
+    from chefbot import skills
+    from chefbot.agent.tools.registry import SKILLS
+
+    # The agent's robot skills plus the chefbot library's crack (offered only where the env and library allow it).
+    extra = [skills.load("crack/robotapi_v1")] if env == "robocasa" else []
+    registry = ToolRegistry(world.robot, world.detector, world.world_map, AgentConfig.load(),
+                            robot_skills=list(SKILLS.values()) + extra)
     run_dir = out / f"{name}_{env}_s{seed}"
     if run_dir.exists():
         import shutil
@@ -336,7 +367,7 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, vide
     run_log.start(task=world.name, task_file=str(task_path), seed=seed, library=library.selected(),
                   agent={"name": "scripted", "harness": "scripted_cook"}, reference_plan=plan, models={},
                   tools=[sc["function"]["name"] for sc in registry.schemas], git_commit=git_commit(REPO),
-                  map_dir=str(world.stack.map_dir) if world.stack is not None else None, **world.info)
+                  **{"map_dir": str(world.stack.map_dir) if world.stack is not None else None, **world.info})
     recorder = None
     if video:
         if world.stack is None:

@@ -1,4 +1,4 @@
-"""Manipulation tools: pick (the pick_up skill), place, open, close, holding, cover / uncover, check_doneness.
+"""Manipulation tools: pick (the pick_up skill), place, open, close, holding, cover / uncover, crack, check_doneness.
 
 Like the nav tools, these only choose what to act on (a visible id); the
 robot layer decides how. Nothing here knows a grasp pose or a joint angle.
@@ -114,7 +114,8 @@ class ManipTools:
 
 
 class KitchenTools:
-    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1); cover / uncover: a lid on a pot or pan."""
+    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1); cover / uncover: a lid on a pot or pan; crack: the held
+    egg into a pan, pot or bowl (RoboCasa, scripted)."""
 
     def __init__(self, robot: RobotAPI, nav: NavTools):
         self._robot = robot
@@ -190,6 +191,29 @@ class KitchenTools:
 
         self._robot.set_cover(_detection(entry), False, None)
         return nav.motion_tool_result(wait, f'uncover("{id}")', {"id": id}, on_done)
+
+    def crack(self, id: str, wait: bool = True) -> ToolResult:
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        if nav.held is None:
+            return ToolResult(False, MotionStatus.NOT_HOLDING, "Not holding an egg: pick_up the egg first, then align to the pan.")
+        if nav.held["label"] != "egg":
+            return ToolResult(False, MotionStatus.ALREADY_HOLDING,
+                              f'Holding {nav.held["id"]}, not an egg: put it down and pick_up the egg.')
+        held = nav.held
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                if self._robot.get_held() is None:
+                    nav.held = None  # let go of it; it shows up again in the next detect
+                return
+            nav.held = None
+            nav.record_place(held["id"], entry)  # in the pan now (cracked: the kitchen says so)
+
+        self._robot.crack_egg(_detection(entry))
+        return nav.motion_tool_result(wait, f'crack("{id}")', {"id": id}, on_done)
 
 
 class HandheldTools:

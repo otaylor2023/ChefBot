@@ -49,6 +49,16 @@ def _plain(v):
     return v if v is None or isinstance(v, (str, int, bool)) else str(v)
 
 
+# Planner prompt sections, added when the session offers the skill (as the executor's, plan_loop/context.py).
+PLANNER_SECTIONS = {"crack": "planner_eggs.md"}
+
+
+def planner_sections(prompts_dir: Path, run_session) -> str:
+    """The planner.md sections for the skills in PLANNER_SECTIONS the session offers (crack: chefbot RoboCasa runs)."""
+    offered = {s.name for s in run_session.skills}
+    return "".join((Path(prompts_dir) / section).read_text() for name, section in PLANNER_SECTIONS.items() if name in offered)
+
+
 def belief_snapshot(session, world_map) -> dict:
     """The agent's belief after a turn, for belief.jsonl: its map (every entry with all its fields, so a confidence or
     last_seen added to MapEntry comes along), where it thinks objects are and why (KitchenBelief), what it thinks it
@@ -182,7 +192,8 @@ def run(
                              world.task["user"])  # fmt: skip
     if plan_from == "prompt":
         planning = Planning(prompt or world.task.get("prompt"), planner_llm or OpenRouterClient(config.model, temperature=config.temperature,
-                            provider=config.provider), agent_def.prompts_dir / "planner.md", user, holder, run_dir, narrate, vocab)  # fmt: skip
+                            provider=config.provider), agent_def.prompts_dir / "planner.md", user, holder, run_dir, narrate, vocab,
+                            extra=planner_sections(agent_def.prompts_dir, run_session))  # fmt: skip
         operator = planning.operator
     try:
         skill_tools = []  # chefbot-v1 skills: one sandboxed episode per call (runtime/agent_skills.py)
@@ -369,13 +380,13 @@ class Planning:
                      "cancel_timer", "watch", "wait", "get_status", "stop", "get_pose", "holding", "nearby"}  # fmt: skip
 
     def __init__(self, request: str | None, llm, prompt: Path, user, holder: dict, run_dir: Path, narrate: bool = False,
-                 vocab=None):
+                 vocab=None, extra: str = ""):
         from chefbot.agent.plan.planner import Planner
 
         if not request:
             raise SystemExit("--plan-from prompt needs a request: --prompt, or `prompt:` in the task file")
         self.request, self.holder, self.run_dir = request, holder, run_dir
-        text = prompt.read_text() + ((prompt.parent / "planner_narrate.md").read_text() if narrate else "")
+        text = prompt.read_text() + extra + ((prompt.parent / "planner_narrate.md").read_text() if narrate else "")
         self.planner = Planner(llm, text, user, vocab=vocab)  # vocab: done_when must be grounded (conditions.py)
         self.calls: list[dict] = []
 

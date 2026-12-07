@@ -17,4 +17,4 @@ kitchens:
 timing: timing.yaml
 # Tools and skills only this library's runs are offered (agent/tools/registry.py): jack's runs keep the tool list
 # they ran with.
-tools: [cover, uncover, check_doneness]
+tools: [cover, uncover, check_doneness, crack]

@@ -187,3 +187,35 @@ def test_stacked_fixtures_hold_what_is_at_their_height(fresh):
     assert "egg: inside oven" in lines(state)
     actuator.set_state(at(env, "oven"), False)
     assert appliance_on(env, "oven_main_group") is False
+
+
+def test_an_egg_cracked_into_a_saucepan_cooks_as_a_cracked_egg_and_a_reset_makes_it_whole(fresh):
+    from chefbot.environments.robocasa import crack
+
+    env, actuator, state = fresh
+    burner = next(b for b in burners(env) if b.location.startswith("front"))
+    spot = burner_position(env, burner)
+    with env.lock:
+        lids.place_upright(env, body(env, "saucepan"), spot[:2], spot[2])
+    settle(env)
+    pot, egg = Detection("saucepan", middle(env, "saucepan")), Detection("egg", middle(env, "egg"))
+    assert not actuator.crack_egg(egg, Detection("bread", middle(env, "bread"))).success  # not a pan, pot or bowl
+    result = actuator.crack_egg(egg, pot)
+    assert result.success and result.scripted, result.message
+    settle(env)
+    text = lines(state)
+    assert "egg: inside saucepan" in text and "egg: cracked (out of its shell)" in text
+    assert float(object_points(env, body(env, "egg"))[:, 2].min()) > spot[2] - 0.02  # in the pan, not through it
+    again = actuator.crack_egg(Detection("egg", middle(env, "egg")), pot)
+    assert not again.success and again.message == "that egg is already cracked"
+    with env.lock:
+        set_burner(env, burner, True, np.random.RandomState(0))
+    clock = RoboCasaClock(state)
+    state.update(force=True)
+    for _ in range(int(T.cooking["cracked egg"][1][1]) + 5):  # past the cracked egg's "set", before a whole egg's
+        clock.sleep(1.0)
+    foods = state.doneness(pot)
+    assert [f["label"] for f in foods] == ["cracked egg"] and foods[0]["stage"] == "set", foods
+    env.reset_scene()
+    assert not crack.is_cracked(env, body(env, "egg"))
+    assert "egg: cracked (out of its shell)" not in lines(RoboCasaKitchen(env, actuator, T))

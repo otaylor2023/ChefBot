@@ -23,6 +23,7 @@ from chefbot.interface.robot_api import (
     BASE,
     GRASP,
     HANDHELD_TOOLS,
+    EGGS,
     LIDS,
     LIFT_OUT,
     LOWER_INTO,
@@ -146,6 +147,8 @@ class Robot(RobotAPI):
         # Burners, appliances and lids through the fixture actuator; utensils (lower, stir, lift); pouring.
         # Not (yet): squeezed / powered gadgets.
         scripted = {APPLIANCES, LIDS} if self._fixture_actuator is not None else set()
+        if hasattr(self._fixture_actuator, "crack_egg"):
+            scripted.add(EGGS)  # RoboCasa: the held egg cracked into a pan or bowl (environments/robocasa/crack.py)
         return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | scripted)
 
     def use_tool(self, action: str, target: Detection | None = None, seconds: float | None = None) -> None:
@@ -169,6 +172,9 @@ class Robot(RobotAPI):
 
     def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
         self._motion.start(lambda preempt: self._run_cover(target, bool(covered), lid, preempt))
+
+    def crack_egg(self, target: Detection) -> None:
+        self._motion.start(lambda preempt: self._run_crack(target, preempt))
 
     def wait(self, timeout_s: float | None = None) -> MotionResult:
         return self._motion.wait(timeout_s)
@@ -614,6 +620,40 @@ class Robot(RobotAPI):
             self._env.wait_for_next_tick(self._cfg.control_dt)
         if not actuation.success:
             return self._result(MotionStatus.NO_PLACEMENT, actuation.message, scripted=actuation.scripted)
+        return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
+
+    def _run_crack(self, target: Detection, preempt: threading.Event) -> MotionResult:
+        """Crack the held egg into a pan, pot or bowl: scripted (environments/robocasa/crack.py). The robot holds the
+        egg over the vessel's opening, the egg goes in out of its shell, the gripper opens and the arm goes back."""
+        actuator = self._fixture_actuator
+        if actuator is None or not hasattr(actuator, "crack_egg"):
+            return self._result(MotionStatus.UNSUPPORTED, "this robot cannot crack eggs")
+        held = self._held
+        if held is None:
+            return self._result(MotionStatus.NOT_HOLDING, "not holding an egg: pick_up the egg first")
+        if held.label != "egg":
+            return self._result(MotionStatus.ALREADY_HOLDING, f"holding the {held.label}, not an egg: put it down first")
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first")
+        tcp = getattr(self._env, "tcp_pose", None)
+        egg = Detection(held.label, tcp()[:3, 3] if tcp is not None else target.position_world)
+        for _ in range(_FIXTURE_SETTLE_TICKS):  # held over the opening a moment
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        actuation = actuator.crack_egg(egg, target)
+        if not actuation.success:
+            return self._result(MotionStatus.UNSUPPORTED, actuation.message, scripted=actuation.scripted)
+        if not self._arm.gripper.open(preempt):
+            return self._result(MotionStatus.STOPPED, "stopped")
+        self._held = None
+        result = self._arm.arm.move_joints(self._arm.ready, preempt)
+        if not result.ok:
+            return self._from_arm(result)
+        for _ in range(2 * _FIXTURE_SETTLE_TICKS):  # the egg settles in the vessel
+            self._env.wait_for_next_tick(self._cfg.control_dt)
         return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
 
     def _run_actuate(self, fixture: Detection, open: bool, preempt: threading.Event) -> MotionResult:

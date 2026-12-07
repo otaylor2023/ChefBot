@@ -67,12 +67,12 @@ def _copy(tmp_path, name="broken"):
 def test_a_strict_library_refuses_a_skill_whose_state_the_kitchen_cannot_show(tmp_path, monkeypatch):
     lib = _copy(tmp_path)
     skills = yaml.safe_load((lib / "skills_robocasa.yaml").read_text())
-    skills["verbs"]["crack"] = {"status": "supported"}       # RoboCasa has no cracked state
+    skills["verbs"]["beat"] = {"status": "supported"}        # RoboCasa has no beaten state
     (lib / "skills_robocasa.yaml").write_text(yaml.safe_dump(skills))
     monkeypatch.setattr(library, "ROOT", tmp_path)
     library.load.cache_clear()
     try:
-        with pytest.raises(library.LibraryError, match="crack is supported but this kitchen can't show 'form=cracked'"):
+        with pytest.raises(library.LibraryError, match="beat is supported but this kitchen can't show 'form=beaten'"):
             library.load("broken")
     finally:
         library.load.cache_clear()

@@ -10,7 +10,7 @@ import numpy as np
 
 from chefbot.environments.robocasa.detector import GroundTruthDetector
 from chefbot.environments.robocasa.env import RoboCasaEnv
-from chefbot.environments.robocasa import lids
+from chefbot.environments.robocasa import crack, lids
 from chefbot.environments.robocasa.appliances import (POWERED_KINDS, appliance_kind, appliance_on, burner_on,
                                                       nearest_burner, set_appliance, set_burner)  # fmt: skip
 from chefbot.environments.robocasa.detector import scene_objects
@@ -26,6 +26,7 @@ _SAME_SPOT = 0.05
 _POINT_SPACING = 0.04
 _HEIGHT_BAND = (0.05, 1.8)  # as the occupancy grid: what the base and arm can run into
 _POT_MATCH = 0.2  # m: a detection names the pot of its label nearest it, within this
+VESSELS = {"pan", "pot", "saucepan", "bowl"}  # what crack_egg empties an egg into
 _LID_REACH = 1.0  # m (xy) from the pot: the free lids cover() may take when none is named or held
 
 
@@ -131,6 +132,25 @@ class ScriptedFixtureActuator(FixtureActuator):
                 return ActuationResult(False, True, named)
             lids.put_on(env, body, pot)
         return ActuationResult(True, True, f"the {target.label} is now covered with the {self._label(body)} (scripted)")
+
+    # -- eggs -----------------------------------------------------------------------
+
+    def crack_egg(self, egg: Detection, target: Detection) -> ActuationResult:
+        """The egg at `egg` (the one in the gripper) cracked into the pan, pot or bowl `target` names (crack.py)."""
+        env = self._env
+        with env.lock:
+            vessel = self._pot(target)
+            if vessel is None or target.label not in VESSELS:
+                return ActuationResult(False, True, f"the {target.label} is not a pan, pot or bowl to crack an egg into")
+            if lids.covering(env, vessel) is not None:
+                return ActuationResult(False, True, f"the {target.label} is covered: uncover it first")
+            body = self._nearest_object(crack.EGG, egg.position_world, 0.3)
+            if body is None:
+                return ActuationResult(False, True, "no egg in the gripper")
+            if crack.is_cracked(env, body):
+                return ActuationResult(False, True, "that egg is already cracked")
+            crack.crack_into(env, body, vessel)
+        return ActuationResult(True, True, f"cracked the egg into the {target.label} (scripted)")
 
     def _pot(self, detection: Detection) -> int | None:
         """Body of the (non-lid) loose object a detection names: same label, nearest its middle."""

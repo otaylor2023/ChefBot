@@ -102,6 +102,9 @@ class RemoteRobot(RobotAPI):
     def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
         self._channel.call("set_cover", target, bool(covered), lid)
 
+    def crack_egg(self, target: Detection) -> None:
+        self._channel.call("crack_egg", target)
+
     def get_held(self) -> HeldObject | None:
         return self._channel.call("get_held")
 

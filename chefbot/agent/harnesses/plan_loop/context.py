@@ -26,7 +26,7 @@ from chefbot.interface.types import MotionStatus, ToolResult
 # The agent's prompts folder (agent.yaml `prompts:`); with none given, the default agent's.
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "agents" / "kitchen_planner" / "prompts"
 # Extra sections, included when the registry offers their tools.
-PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md"}
+PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md", "crack": "eggs.md"}
 
 
 def system_prompt(tool_names: set[str], prompts_dir: Path | None = None, narrate: bool = False) -> str:
