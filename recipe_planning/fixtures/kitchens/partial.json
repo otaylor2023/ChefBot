@@ -1,0 +1,71 @@
+{
+ "id": "kitchen-partial",
+ "version": 1,
+ "captured_at": "2026-12-05T17:00:00Z",
+ "capability_profile": "home_cook",
+ "notes": [
+  "FIXTURE: a partial snapshot (only some shelves seen); unlisted items are unknown, not absent."
+ ],
+ "staples": [
+  "salt",
+  "black pepper",
+  "pepper",
+  "water",
+  "olive oil",
+  "vegetable oil",
+  "cumin",
+  "turmeric",
+  "paprika",
+  "oregano"
+ ],
+ "ingredients": [
+  {
+   "name": "egg",
+   "quantity": 6,
+   "state": "raw"
+  },
+  {
+   "name": "spinach",
+   "quantity": "300 g"
+  },
+  {
+   "name": "onion",
+   "quantity": 3,
+   "state": "whole"
+  },
+  {
+   "name": "garlic",
+   "quantity": "8 cloves",
+   "state": "whole"
+  },
+  {
+   "name": "chicken breast",
+   "quantity": "500 g",
+   "state": "raw"
+  },
+  {
+   "name": "rice",
+   "quantity": "1000 g",
+   "state": "raw"
+  },
+  {
+   "name": "chickpeas",
+   "quantity": "2 cans",
+   "facts": {
+    "gluten_free": true,
+    "vegan": true
+   }
+  },
+  {
+   "name": "tomato",
+   "quantity": 4,
+   "state": "whole"
+  }
+ ],
+ "equipment": [
+  "stovetop",
+  "skillet"
+ ],
+ "inventory_complete": false,
+ "equipment_complete": false
+}

@@ -1,0 +1,1 @@
+[["step", "s1"], ["crack", "egg", "egg_cracker", "bowl"], ["step", "s2"], ["on_burner", "pan", null], ["step", "s6"], ["burner_on", "pan"], ["complete", "s2"], ["pour", "bowl", "pan"], ["step", "s8"], ["wait_until_heat", null, "pan", 150.0, 0, 300], ["step", "x1"], ["burner_off", "pan"]]

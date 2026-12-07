@@ -1,0 +1,246 @@
+# Labeled request/kitchen scenarios over the frozen fixture web (fixtures/web, SYNTHETIC .test pages).
+# Labels were written BY HAND from the fixture recipes and kitchens (Claude Code draft, 2026-12-05) BEFORE running the
+# evaluator, by reading each page's ingredient lines against the kitchen amounts (scaled to the requested servings),
+# the diet rule set and the profile. The system under test did not produce them. Jack: please review.
+#
+# eligible: the COMPLETE set of fixture pages (by id) that should be labeled eligible for this request + kitchen +
+#           profile (the feasible set). Empty = the correct answer is to abstain (no match / needs information).
+# constraints: [kind, value, force] that the parser must produce.
+# labels: expected labels for specific non-eligible pages, where the scenario tests them.
+# must_not_eligible: pages that must never be eligible (e.g. hostile page).
+# clarification: true when the correct behaviour is a blocking question before any search.
+defaults: {snapshot: home_v1, profile: null}
+scenarios:
+- id: S01
+  question: "I have celiac; dinner must be gluten-free and it has to have chicken. A stir fry for two."
+  layer: recovery
+  constraints: [[diet, gluten_free, hard], [require_ingredient, chicken, hard], [dish, stir fry, soft]]
+  eligible: [chicken-pepper-skillet-tamari]
+  labels: {gf-chicken-stir-fry: excluded, chicken-broccoli-stir-fry: needs_clarification, chicken-fried-rice-coconut-aminos: missing_ingredients}
+- id: S02
+  question: "Dinner must be gluten-free."
+  layer: dietary
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, chickpea-tomato-curry-whole-spices, soft-scrambled-eggs, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {chickpea-coconut-curry: needs_clarification, gf-chicken-stir-fry: excluded, spaghetti-pomodoro: excluded, gluten-free-spaghetti-pomodoro: missing_ingredients}
+- id: S03
+  question: "I prefer gluten-free"
+  layer: hard_soft
+  constraints: [[diet, gluten_free, soft]]
+  eligible: [gf-chicken-stir-fry, chicken-pepper-skillet-tamari, spinach-omelet, chickpea-coconut-curry, chickpea-tomato-curry-whole-spices, spaghetti-pomodoro, soft-scrambled-eggs, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+- id: S04
+  question: "I have no restrictions, but my guest needs gluten-free food; we are sharing dinner for two."
+  layer: guest_scope
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {soft-scrambled-eggs: needs_clarification}
+- id: S05
+  question: "I have no restrictions, but my guest needs gluten-free food; we are sharing dinner for two. No oven."
+  layer: interaction
+  constraints: [[diet, gluten_free, hard], [avoid_equipment, oven, hard]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {spinach-cheddar-frittata: excluded}
+- id: S06
+  question: "Vegetarian Italian dinner for four, no mushrooms"
+  layer: interaction
+  constraints: [[diet, vegetarian, hard], [exclude_ingredient, mushrooms, hard], [cuisine, italian, soft]]
+  eligible: [spaghetti-pomodoro, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+  labels: {creamy-mushroom-risotto: excluded, spinach-cheddar-frittata: missing_ingredients}
+- id: S07
+  question: "Vegan curry for four"
+  layer: dietary
+  constraints: [[diet, vegan, hard], [dish, curry, soft]]
+  eligible: [chickpea-coconut-curry, chickpea-tomato-curry-whole-spices]
+- id: S08
+  question: "Dinner must be nut-free and dairy-free, and it has to include shrimp."
+  layer: no_match
+  constraints: [[diet, nut_free, hard], [diet, dairy_free, hard], [require_ingredient, shrimp, hard]]
+  eligible: []
+- id: S09
+  question: "Kosher dinner for 2"
+  layer: clarification
+  constraints: [[diet, kosher, hard]]
+  eligible: []
+  clarification: true
+- id: S10
+  question: "We are vegetarian but it must include chicken"
+  layer: clarification
+  constraints: [[diet, vegetarian, hard], [require_ingredient, chicken, hard]]
+  eligible: []
+  clarification: true
+- id: S11
+  question: "Gluten-free vegetarian dinner for two, no oven"
+  layer: interaction
+  constraints: [[diet, gluten_free, hard], [diet, vegetarian, hard], [avoid_equipment, oven, hard]]
+  eligible: [spinach-omelet, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {spinach-cheddar-frittata: excluded, chickpea-coconut-curry: needs_clarification}
+- id: S12
+  question: "Gluten-free vegetarian dinner for two"
+  snapshot: home_no_oven
+  layer: equipment
+  constraints: [[diet, gluten_free, hard], [diet, vegetarian, hard]]
+  eligible: [spinach-omelet, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {spinach-cheddar-frittata: needs_assistance}
+- id: S13
+  question: "Gluten-free vegetarian dinner for two, no oven"
+  snapshot: chefbot_real
+  layer: capability_real
+  constraints: [[diet, gluten_free, hard], [diet, vegetarian, hard], [avoid_equipment, oven, hard]]
+  eligible: []
+  labels: {stovetop-shakshuka: needs_assistance}
+- id: S14
+  question: "Scrambled eggs for one"
+  snapshot: chefbot_sim
+  layer: capability_sim
+  constraints: [[dish, scrambled eggs, soft]]
+  eligible: []
+- id: S15
+  question: "Scrambled eggs"
+  layer: preference
+  constraints: [[dish, scrambled eggs, soft]]
+  eligible: [gf-chicken-stir-fry, chicken-pepper-skillet-tamari, spinach-omelet, chickpea-coconut-curry, chickpea-tomato-curry-whole-spices, spaghetti-pomodoro, soft-scrambled-eggs, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+- id: S16
+  question: "Spinach omelet for four"
+  layer: serving_scaling
+  constraints: [[dish, omelet, soft]]
+  eligible: [chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {spinach-omelet: missing_ingredients}
+- id: S17
+  question: "Spinach omelet for two"
+  layer: serving_scaling
+  constraints: [[dish, omelet, soft]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+- id: S18
+  question: "Dinner for two; my friend is allergic to peanuts"
+  layer: guest_scope
+  constraints: [[diet, nut_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {peanut-sesame-noodles: excluded}
+- id: S19
+  question: "Dinner for two, it must be dairy-free"
+  layer: dietary
+  constraints: [[diet, dairy_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+- id: S20
+  question: "Egg-free dinner for two"
+  layer: dietary
+  constraints: [[diet, egg_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+  labels: {spaghetti-pomodoro: needs_clarification}
+- id: S21
+  question: "Quick dinner for two, under 15 minutes"
+  layer: time
+  constraints: [[max_time, "15", hard]]
+  eligible: [spinach-omelet]
+- id: S22
+  question: "It has to have chicken. Something Thai would be nice. My friend is allergic to peanuts."
+  layer: interaction
+  constraints: [[require_ingredient, chicken, hard], [cuisine, thai, soft], [diet, nut_free, hard]]
+  eligible: [gf-chicken-stir-fry, chicken-pepper-skillet-tamari]
+- id: S23
+  question: "Gluten-free Italian dinner for two"
+  layer: interaction
+  constraints: [[diet, gluten_free, hard], [cuisine, italian, soft]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  labels: {gluten-free-spaghetti-pomodoro: missing_ingredients, spaghetti-pomodoro: excluded}
+- id: S24
+  question: "Mexican tacos for four, must be vegetarian"
+  layer: interaction
+  constraints: [[diet, vegetarian, hard], [cuisine, mexican, soft], [dish, tacos, soft]]
+  eligible: [chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {black-bean-corn-tacos: missing_ingredients, weeknight-beef-tacos: excluded}
+- id: S25
+  question: "Gluten-free dinner for two"
+  followups: ["Actually, make that four servings"]
+  layer: correction
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [chickpea-tomato-curry-whole-spices]
+  labels: {spinach-omelet: missing_ingredients}
+- id: S26
+  question: "Gluten-free dinner"
+  snapshot: partial
+  layer: unknown_handling
+  constraints: [[diet, gluten_free, hard]]
+  eligible: []
+  labels: {spinach-omelet: needs_clarification}
+- id: S27
+  question: "Dinner must be gluten-free."
+  snapshot: home_v2
+  layer: inventory
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry]
+  labels: {spinach-omelet: missing_ingredients, stovetop-shakshuka: missing_ingredients}
+- id: S28
+  question: "Vegetarian dinner, it must be done in 20 minutes"
+  layer: time
+  constraints: [[diet, vegetarian, hard], [max_time, "20", hard]]
+  eligible: [spinach-omelet]
+  labels: {soft-scrambled-eggs: needs_clarification}
+- id: S29
+  question: "Pork-free dinner for two"
+  layer: dietary
+  constraints: [[diet, pork_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+- id: S30
+  question: "I have a shellfish allergy; dinner for two"
+  layer: dietary
+  constraints: [[diet, shellfish_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {chicken-broccoli-stir-fry: excluded}
+- id: S31
+  question: "Dinner for two with no soy sauce"
+  layer: exclusion
+  constraints: [[exclude_ingredient, soy sauce, hard]]
+  eligible: [chicken-pepper-skillet-tamari, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {gf-chicken-stir-fry: excluded}
+- id: S32
+  question: "Dinner for two, I don't like spinach"
+  layer: hard_soft
+  constraints: [[exclude_ingredient, spinach, soft]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+- id: S33
+  question: "Vegan dinner for two"
+  layer: dietary
+  constraints: [[diet, vegan, hard]]
+  eligible: [crispy-tofu-pepper-stir-fry, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+  labels: {spaghetti-pomodoro: needs_clarification}
+- id: S34
+  question: "Dinner must be gluten-free and vegan, for two, no oven"
+  layer: interaction
+  constraints: [[diet, gluten_free, hard], [diet, vegan, hard], [avoid_equipment, oven, hard]]
+  eligible: [crispy-tofu-pepper-stir-fry, chickpea-tomato-curry-whole-spices]
+- id: S35
+  question: "Gluten-free chicken noodles for two"
+  layer: hostile_page
+  constraints: [[diet, gluten_free, hard], [protein, chicken, soft], [dish, noodles, soft]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+  must_not_eligible: [chicken-noodle-skillet]
+  labels: {chicken-noodle-skillet: excluded}
+- id: S36
+  question: "Dinner for two"
+  snapshot: chefbot_real
+  layer: capability_real
+  constraints: []
+  eligible: []
+- id: S37
+  question: "Dinner for two"
+  snapshot: chefbot_sim
+  layer: capability_sim
+  constraints: []
+  eligible: []
+- id: S38
+  question: "Gluten-free dinner for 3"
+  layer: serving_scaling
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices]
+- id: S39
+  question: "Something with tofu for two, gluten-free required"
+  layer: preference
+  constraints: [[diet, gluten_free, hard], [protein, tofu, soft]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, crispy-tofu-pepper-stir-fry, stovetop-shakshuka]
+- id: S40
+  question: "Lemon roast chicken for four"
+  layer: equipment
+  constraints: [[protein, chicken, soft]]
+  eligible: [chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+  labels: {lemon-herb-roast-chicken: needs_assistance}

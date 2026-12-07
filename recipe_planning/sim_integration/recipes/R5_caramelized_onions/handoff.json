@@ -1,0 +1,803 @@
+{
+ "run_id": "sim_R5_caramelized_onions",
+ "candidate_id": "r_5b38d6cf",
+ "variant_id": "r_5b38d6cf",
+ "variant_changes": [],
+ "recipe": {
+  "title": "Easy Caramelized Onions (Oil-Free!)",
+  "url": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/",
+  "content_hash": "1dc702e75ff2b08c8eee445bfbe597fe1f03c5aa7fc7c72f04a9ee90955cf996",
+  "fetched_at": "2026-12-07T03:50:05+00:00",
+  "servings": 4.0,
+  "requested_servings": null,
+  "source_kind": "json-ld",
+  "ir_status": "valid"
+ },
+ "snapshot": "kitchen-chefbot-sim@v1",
+ "profile": "chefbot_sim v1",
+ "eligibility": "blocked",
+ "label": "needs_assistance",
+ "requirements": {
+  "ingredients": [
+   {
+    "id": "i1",
+    "source_line": "1 large yellow or white onion, sliced into thin rounds ((for evenly sliced, thinner onions, use a mandolin))",
+    "name": "yellow onion",
+    "optional": false,
+    "amount": 1.0,
+    "unit": "count",
+    "prep": [
+     "sliced"
+    ],
+    "kitchen": "pass",
+    "kitchen_note": "onion: needs 1, kitchen has 2"
+   },
+   {
+    "id": "i2",
+    "source_line": "3-4 Tbsp water ((plus more as needed))",
+    "name": "water",
+    "optional": false,
+    "amount": 59.147,
+    "unit": "ml",
+    "prep": [],
+    "kitchen": "pass",
+    "kitchen_note": "'water' is a declared staple"
+   },
+   {
+    "id": "i3",
+    "source_line": "1 pinch sea salt ((optional))",
+    "name": "sea salt",
+    "optional": true,
+    "amount": 1.0,
+    "unit": "count",
+    "prep": [],
+    "kitchen": "optional",
+    "kitchen_note": null
+   },
+   {
+    "id": "i4",
+    "source_line": "Vegan Caramelized Onion Mac n Cheese",
+    "name": "vegan caramelized onion mac n cheese",
+    "optional": false,
+    "amount": null,
+    "unit": null,
+    "prep": [],
+    "kitchen": "fail",
+    "kitchen_note": "not in the kitchen: Vegan Caramelized Onion Mac n Cheese"
+   },
+   {
+    "id": "i5",
+    "source_line": "Goat Cheese & Caramelized Onion Pizza",
+    "name": "goat cheese caramelized onion pizza",
+    "optional": false,
+    "amount": null,
+    "unit": null,
+    "prep": [],
+    "kitchen": "fail",
+    "kitchen_note": "not in the kitchen: Goat Cheese & Caramelized Onion Pizza"
+   },
+   {
+    "id": "i6",
+    "source_line": "Creamy Eggplant & Caramelized Onion Dip",
+    "name": "creamy eggplant caramelized onion dip",
+    "optional": false,
+    "amount": null,
+    "unit": null,
+    "prep": [],
+    "kitchen": "fail",
+    "kitchen_note": "not in the kitchen: Creamy Eggplant & Caramelized Onion Dip"
+   }
+  ],
+  "equipment": [
+   {
+    "name": "skillet",
+    "status": "pass",
+    "note": "skillet: kitchen has 'nonstick pan'"
+   },
+   {
+    "name": "bowl",
+    "status": "pass",
+    "note": "bowl: kitchen has 'bowl'"
+   },
+   {
+    "name": "lid",
+    "status": "fail",
+    "note": "lid (mentioned) is not in the kitchen"
+   },
+   {
+    "name": "knife",
+    "status": "fail",
+    "note": "knife (implied) is not in the kitchen"
+   },
+   {
+    "name": "cutting board",
+    "status": "fail",
+    "note": "cutting board (implied) is not in the kitchen"
+   },
+   {
+    "name": "stovetop",
+    "status": "pass",
+    "note": "stovetop: kitchen has 'stovetop'"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "text": "sliced into thin rounds",
+   "operations": [
+    "cut"
+   ],
+   "depends_on": [],
+   "capability": "fail",
+   "capability_notes": [
+    "cut: unsupported (no knife skill)"
+   ]
+  },
+  {
+   "id": "s2",
+   "text": "over medium heat",
+   "operations": [
+    "heat"
+   ],
+   "depends_on": [],
+   "capability": "pass",
+   "capability_notes": [
+    "heat: supported (pan onto a burner, burner on)"
+   ]
+  },
+  {
+   "id": "s3",
+   "text": "Add a little water to the pan",
+   "operations": [
+    "transfer"
+   ],
+   "depends_on": [],
+   "capability": "pass",
+   "capability_notes": [
+    "transfer: supported (pour from a held container, or move a whole item)"
+   ]
+  },
+  {
+   "id": "s4",
+   "text": "Add sliced onions",
+   "operations": [
+    "transfer"
+   ],
+   "depends_on": [
+    "s1",
+    "s3"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "transfer: supported (pour from a held container, or move a whole item)"
+   ]
+  },
+  {
+   "id": "s5",
+   "text": "and stir",
+   "operations": [
+    "mix"
+   ],
+   "depends_on": [
+    "s4"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "mix: supported (spoon stir in a pan or bowl)"
+   ]
+  },
+  {
+   "id": "s6",
+   "text": "Then cover.",
+   "operations": [
+    "cover"
+   ],
+   "depends_on": [
+    "s2"
+   ],
+   "capability": "fail",
+   "capability_notes": [
+    "cover: unsupported (no lid objects in tasks)"
+   ]
+  },
+  {
+   "id": "s7",
+   "text": "Cook for a total of 30-40 minutes",
+   "operations": [
+    "cook"
+   ],
+   "depends_on": [
+    "s5",
+    "s6"
+   ],
+   "capability": "unknown",
+   "capability_notes": [
+    "cook: partial (stovetop pan only; doneness comes from simulator state, not vision)"
+   ]
+  },
+  {
+   "id": "s8",
+   "text": "turn heat to low",
+   "operations": [
+    "other"
+   ],
+   "depends_on": [
+    "s6"
+   ],
+   "capability": "fail",
+   "capability_notes": [
+    "other: unsupported (verb outside the vocabulary)"
+   ]
+  }
+ ],
+ "dependency_source": "recipe_ir dependency edges (extracted, validated)",
+ "constraint_results": [
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:i1",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "yellow onion",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "1 large yellow or white onion, sliced into thin rounds ((for evenly sliced, thinner onions, use a mandolin))",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "kitchen",
+     "text": "onion: 2, whole",
+     "where": "kitchen-chefbot-sim@v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "onion: needs 1, kitchen has 2"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:i2",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "water",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "3-4 Tbsp water ((plus more as needed))",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "kitchen",
+     "text": "staple: water",
+     "where": "kitchen-chefbot-sim@v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "'water' is a declared staple"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:i4",
+   "dimension": "inventory",
+   "verdict": "fail",
+   "subject": "vegan caramelized onion mac n cheese",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "Vegan Caramelized Onion Mac n Cheese",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "Vegan Caramelized Onion Mac n Cheese",
+   "explanation": "not in the kitchen: Vegan Caramelized Onion Mac n Cheese"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:i5",
+   "dimension": "inventory",
+   "verdict": "fail",
+   "subject": "goat cheese caramelized onion pizza",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "Goat Cheese & Caramelized Onion Pizza",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "Goat Cheese & Caramelized Onion Pizza",
+   "explanation": "not in the kitchen: Goat Cheese & Caramelized Onion Pizza"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:i6",
+   "dimension": "inventory",
+   "verdict": "fail",
+   "subject": "creamy eggplant caramelized onion dip",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "Creamy Eggplant & Caramelized Onion Dip",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "Creamy Eggplant & Caramelized Onion Dip",
+   "explanation": "not in the kitchen: Creamy Eggplant & Caramelized Onion Dip"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:skillet",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "skillet",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "1. Heat a rimmed stainless steel or nonstick pan (like the Always Pan) over medium heat (it should be large enough to easily accommodate your onions in a semi-even layer — the slices shouldn’t be pile",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "kitchen",
+     "text": "nonstick pan",
+     "where": "kitchen-chefbot-sim@v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "skillet: kitchen has 'nonstick pan'"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:bowl",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "bowl",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "7. Use immediately on salads, sandwiches, wraps, bowls, and more! We include a few ideas above. Store leftovers covered in the refrigerator up to 3-4 days (though best when fresh). If storing for late",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "kitchen",
+     "text": "bowl",
+     "where": "kitchen-chefbot-sim@v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "bowl: kitchen has 'bowl'"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:lid",
+   "dimension": "equipment",
+   "verdict": "fail",
+   "subject": "lid",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "4. Cook for a total of 30-40 minutes, opening the lid and stirring every 5 minutes. Be sure to cover again with lid after stirring — this helps them cook more evenly without the use of oil. Add 1 Tbsp",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "lid",
+   "explanation": "lid (mentioned) is not in the kitchen"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:knife",
+   "dimension": "equipment",
+   "verdict": "fail",
+   "subject": "knife",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "cut: sliced into thin rounds",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "knife",
+   "explanation": "knife (implied) is not in the kitchen"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:cutting board",
+   "dimension": "equipment",
+   "verdict": "fail",
+   "subject": "cutting board",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "cut: sliced into thin rounds",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    }
+   ],
+   "missing": "cutting board",
+   "explanation": "cutting board (implied) is not in the kitchen"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "kitchen:equipment:stovetop",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "stovetop",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "heat: over medium heat",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "kitchen",
+     "text": "stovetop",
+     "where": "kitchen-chefbot-sim@v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "stovetop: kitchen has 'stovetop'"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s1",
+   "dimension": "capability",
+   "verdict": "fail",
+   "subject": "sliced into thin rounds",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "sliced into thin rounds",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "cut: unsupported (no knife skill)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": "sliced into thin rounds",
+   "explanation": "cut: unsupported (no knife skill)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s2",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "over medium heat",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "over medium heat",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "heat: supported (pan onto a burner, burner on)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "heat: supported (pan onto a burner, burner on)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s3",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Add a little water to the pan",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Add a little water to the pan",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "transfer: supported (pour from a held container, or move a whole item)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "transfer: supported (pour from a held container, or move a whole item)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s4",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Add sliced onions",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Add sliced onions",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "transfer: supported (pour from a held container, or move a whole item)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "transfer: supported (pour from a held container, or move a whole item)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s5",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "and stir",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "and stir",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "mix: supported (spoon stir in a pan or bowl)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "mix: supported (spoon stir in a pan or bowl)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s6",
+   "dimension": "capability",
+   "verdict": "fail",
+   "subject": "Then cover.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Then cover.",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "cover: unsupported (no lid objects in tasks)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": "Then cover.",
+   "explanation": "cover: unsupported (no lid objects in tasks)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s7",
+   "dimension": "capability",
+   "verdict": "unknown",
+   "subject": "Cook for a total of 30-40 minutes",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Cook for a total of 30-40 minutes",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "cook: partial (stovetop pan only; doneness comes from simulator state, not vision)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cook: partial (stovetop pan only; doneness comes from simulator state, not vision)"
+  },
+  {
+   "candidate_id": "r_5b38d6cf",
+   "constraint_id": "profile:chefbot_sim:s8",
+   "dimension": "capability",
+   "verdict": "fail",
+   "subject": "turn heat to low",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "turn heat to low",
+     "where": "https://minimalistbaker.com/easy-caramelized-onions-oil-free/"
+    },
+    {
+     "kind": "profile",
+     "text": "other: unsupported (verb outside the vocabulary)",
+     "where": "chefbot_sim v1"
+    }
+   ],
+   "missing": "turn heat to low",
+   "explanation": "other: unsupported (verb outside the vocabulary)"
+  }
+ ],
+ "assumptions": [],
+ "remaining_blockers": [
+  {
+   "dimension": "inventory",
+   "verdict": "fail",
+   "constraint_id": "kitchen:i4",
+   "subject": "vegan caramelized onion mac n cheese",
+   "explanation": "not in the kitchen: Vegan Caramelized Onion Mac n Cheese",
+   "change_needed": "get Vegan Caramelized Onion Mac n Cheese"
+  },
+  {
+   "dimension": "inventory",
+   "verdict": "fail",
+   "constraint_id": "kitchen:i5",
+   "subject": "goat cheese caramelized onion pizza",
+   "explanation": "not in the kitchen: Goat Cheese & Caramelized Onion Pizza",
+   "change_needed": "get Goat Cheese & Caramelized Onion Pizza"
+  },
+  {
+   "dimension": "inventory",
+   "verdict": "fail",
+   "constraint_id": "kitchen:i6",
+   "subject": "creamy eggplant caramelized onion dip",
+   "explanation": "not in the kitchen: Creamy Eggplant & Caramelized Onion Dip",
+   "change_needed": "get Creamy Eggplant & Caramelized Onion Dip"
+  },
+  {
+   "dimension": "equipment",
+   "verdict": "fail",
+   "constraint_id": "kitchen:equipment:lid",
+   "subject": "lid",
+   "explanation": "lid (mentioned) is not in the kitchen",
+   "change_needed": "a working lid"
+  },
+  {
+   "dimension": "equipment",
+   "verdict": "fail",
+   "constraint_id": "kitchen:equipment:knife",
+   "subject": "knife",
+   "explanation": "knife (implied) is not in the kitchen",
+   "change_needed": "a working knife"
+  },
+  {
+   "dimension": "equipment",
+   "verdict": "fail",
+   "constraint_id": "kitchen:equipment:cutting board",
+   "subject": "cutting board",
+   "explanation": "cutting board (implied) is not in the kitchen",
+   "change_needed": "a working cutting board"
+  },
+  {
+   "dimension": "capability",
+   "verdict": "fail",
+   "constraint_id": "profile:chefbot_sim:s1",
+   "subject": "sliced into thin rounds",
+   "explanation": "cut: unsupported (no knife skill)",
+   "change_needed": "a person or another capability for: sliced into thin rounds"
+  },
+  {
+   "dimension": "capability",
+   "verdict": "fail",
+   "constraint_id": "profile:chefbot_sim:s6",
+   "subject": "Then cover.",
+   "explanation": "cover: unsupported (no lid objects in tasks)",
+   "change_needed": "a person or another capability for: Then cover."
+  },
+  {
+   "dimension": "capability",
+   "verdict": "unknown",
+   "constraint_id": "profile:chefbot_sim:s7",
+   "subject": "Cook for a total of 30-40 minutes",
+   "explanation": "cook: partial (stovetop pan only; doneness comes from simulator state, not vision)",
+   "change_needed": "review whether chefbot_sim can do this step: Cook for a total of 30-40 minutes"
+  },
+  {
+   "dimension": "capability",
+   "verdict": "fail",
+   "constraint_id": "profile:chefbot_sim:s8",
+   "subject": "turn heat to low",
+   "explanation": "other: unsupported (verb outside the vocabulary)",
+   "change_needed": "a person or another capability for: turn heat to low"
+  }
+ ],
+ "validation": {
+  "schema_ok": true,
+  "recipe_ir": "valid",
+  "cycles": [],
+  "unsupported_steps": [
+   "s1",
+   "s6",
+   "s8"
+  ],
+  "unknown_capability_steps": [
+   "s7"
+  ],
+  "stale_snapshot": false,
+  "snapshot_fingerprint": "75afcaf8f1aa",
+  "profile_changed": false,
+  "profile_fingerprint": "3971e8930249",
+  "simulated_inputs": false,
+  "label_changed_on_recheck": false,
+  "label_at_search": "needs_assistance",
+  "source_steps_mapped": true,
+  "draft": true
+ },
+ "job": {
+  "name": "easy_caramelized_onions_oil_free",
+  "goal": "Easy Caramelized Onions (Oil-Free!): onion cooked",
+  "steps": [
+   {
+    "id": "s1",
+    "goal": "Sliced into thin rounds",
+    "done_when": "the yellow or white onion is cut (thin rounds)",
+    "hint": "ROBOT UNSUPPORTED: no knife skill"
+   },
+   {
+    "id": "s2",
+    "goal": "Put the rimmed stainless steel or nonstick pan on a burner and turn it on (medium heat)",
+    "done_when": "the rimmed stainless steel or nonstick pan is on a burner that is on (medium heat)",
+    "hint": "recipe says: over medium heat"
+   },
+   {
+    "id": "s3",
+    "goal": "Add a little water to the pan",
+    "done_when": "the water is in the rimmed stainless steel or nonstick pan",
+    "hint": "open question: water: unknown allocation"
+   },
+   {
+    "id": "s4",
+    "goal": "Add sliced onions",
+    "done_when": "the yellow or white onion and water are in the rimmed stainless steel or nonstick pan",
+    "depends_on": [
+     "s1",
+     "s3"
+    ]
+   },
+   {
+    "id": "s5",
+    "goal": "And stir",
+    "done_when": "the yellow or white onion and water are mixed in the rimmed stainless steel or nonstick pan",
+    "depends_on": [
+     "s4"
+    ],
+    "hint": "repeat: Open the lid and stir every 5 minutes during cooking, then cover again after stirring."
+   },
+   {
+    "id": "s6",
+    "goal": "Then cover.",
+    "done_when": "the rimmed stainless steel or nonstick pan is covered",
+    "depends_on": [
+     "s2"
+    ],
+    "hint": "repeat: Open the lid and stir every 5 minutes during cooking, then cover again after stirring.; ROBOT UNSUPPORTED: no lid objects in tasks"
+   },
+   {
+    "id": "s7",
+    "goal": "Cook for a total of 30-40 minutes",
+    "done_when": "the yellow or white onion and water in the rimmed stainless steel or nonstick pan are cooked",
+    "depends_on": [
+     "s5",
+     "s6"
+    ],
+    "hint": "contingency: Add more water one tablespoon at a time as needed to prevent sticking or burning.; repeat: Open the lid and stir every 5 minutes during cooking, then cover again after stirring.; avoid: Do not burn the onions; keep the heat on low and add water only as needed.; open question: exact duration depends on desired caramelization; 30-40 minutes stated; ROBOT PARTIAL: stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s8",
+    "goal": "Turn heat to low",
+    "done_when": "other done: it",
+    "depends_on": [
+     "s6"
+    ],
+    "hint": "avoid: Do not burn the onions; keep the heat on low and add water only as needed.; open question: turn heat to low; ROBOT UNSUPPORTED: verb outside the vocabulary"
+   }
+  ],
+  "source": {
+   "compiled_from": "recipe_planning actions.json",
+   "recipe_status": "valid",
+   "skills_profile": "chefbot_sim",
+   "supported": 4,
+   "partial": 1,
+   "unsupported": 3,
+   "needs_a_person": [
+    "s1",
+    "s6",
+    "s8"
+   ],
+   "open_questions": [
+    "The recipe says to turn the heat to low once the onions start browning, but the cook step is written as a single 30-40 minute cook; the heat reduction is placed after the cook step, so the exact timing relative to browning is not represented.",
+    "The total cooking time is given as a range (30-40 minutes), so no duration_s is set.",
+    "The three serving-idea recipes are listed as ingredients but are references to other dishes, not inputs to this recipe; they are declared as optional and not used by any step.",
+    "The ingredient list gives 3-4 Tbsp water; the instructions start with 3 Tbsp, which is used in the water step.",
+    "The sea salt in step 5 of the notes (a pinch added at 21 minutes) is a reference example and is not represented as a separate step."
+   ]
+  }
+ },
+ "scenario": null,
+ "note": "Planning artifact only: no executable robot calls. A plan under assumptions, not an execution guarantee."
+}

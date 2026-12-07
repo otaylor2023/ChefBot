@@ -1,0 +1,484 @@
+{
+ "executable": true,
+ "variant": "adapted",
+ "adaptations": [
+  {
+   "omit_ingredient": "olive_oil",
+   "reason": "no oil object in the sim: the egg is fried in a dry pan"
+  },
+  {
+   "omit_ingredient": "kosher_salt",
+   "reason": "no seasoning skill and salt is not a sim object"
+  },
+  {
+   "omit_ingredient": "za_atar",
+   "reason": "no seasoning skill and za'atar is not a sim object"
+  },
+  {
+   "omit_step": "s3",
+   "reason": "add the olive oil: oil omitted"
+  },
+  {
+   "omit_step": "s4",
+   "reason": "turn the heat to medium: the sim's burners are on/off only"
+  },
+  {
+   "omit_step": "s5",
+   "reason": "tilt the pan, wait for the oil to shimmer: oil omitted"
+  },
+  {
+   "omit_step": "s7",
+   "reason": "season with salt and za'atar: no seasoning skill"
+  },
+  {
+   "add_step": "x1",
+   "goal": "Turn off the burner",
+   "reason": "the published recipe never turns the heat off; added for safety so the run ends with every burner off"
+  }
+ ],
+ "blockers": [],
+ "assumptions": [
+  "large egg (1 large egg) is the sim's single egg item: the simulator has no amounts",
+  "'ramekin or small dish' is the sim's bowl (the sim has one kind of bowl)",
+  "'nonstick skillet' is the sim's pan (the sim has one kind of pan)",
+  "s2: 'medium-high' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)",
+  "preheating is not modelled: an empty pan does not heat; food heats while it is in cookware on a lit burner. The burner is lit right before the food goes in (an empty lit burner turns itself off after 30 s)"
+ ],
+ "ingredients": [
+  {
+   "id": "egg",
+   "recipe": "large egg",
+   "quantity": "1 large egg",
+   "binding": "egg",
+   "chose": null,
+   "need": 1,
+   "in_scene": 1,
+   "objects": [
+    "egg"
+   ]
+  },
+  {
+   "id": "olive_oil",
+   "recipe": "extra virgin olive oil",
+   "quantity": "1 to 2 tbsp",
+   "binding": "omitted (adaptation)",
+   "reason": "no oil object in the sim: the egg is fried in a dry pan"
+  },
+  {
+   "id": "kosher_salt",
+   "recipe": "Kosher salt",
+   "quantity": "1/4 tsp",
+   "binding": "omitted (adaptation)",
+   "reason": "no seasoning skill and salt is not a sim object"
+  },
+  {
+   "id": "za_atar",
+   "recipe": "za'atar",
+   "quantity": "2 tsp",
+   "binding": "omitted (adaptation)",
+   "reason": "no seasoning skill and za'atar is not a sim object"
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "ramekin or small dish",
+   "id": "ramekin",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl"
+  },
+  {
+   "recipe": "nonstick skillet",
+   "id": "skillet",
+   "role": "container",
+   "binding": "pan",
+   "object": "pan"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s9",
+   "verb": "cover",
+   "recipe": "if you like, you can cover the pan for a few seconds to help it",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s1",
+   "verb": "crack",
+   "recipe": "Crack your egg in a ramekin or small dish.",
+   "after": [],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "1 cracked egg(s) inside the bowl, no eggshell in it",
+   "truth": [
+    "cracked_egg_1: inside bowl"
+   ],
+   "ops": [
+    [
+     "crack",
+     "egg",
+     "egg_cracker",
+     "bowl"
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "verb": "heat",
+   "recipe": "Over medium-high heat, warm a nonstick skillet.",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pan is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pan: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pan",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "verb": "transfer",
+   "recipe": "Add the olive oil",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "omitted (adaptation)",
+   "reason": "add the olive oil: oil omitted",
+   "ops": []
+  },
+  {
+   "id": "s4",
+   "verb": "other",
+   "recipe": "turn the heat to medium",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "unsupported",
+   "binding": "omitted (adaptation)",
+   "reason": "turn the heat to medium: the sim's burners are on/off only",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "other",
+   "recipe": "Tilt the pan around to spread the oil, and watch for it to shimmer.",
+   "after": [
+    "s2",
+    "s3"
+   ],
+   "profile_status": "unsupported",
+   "binding": "omitted (adaptation)",
+   "reason": "tilt the pan, wait for the oil to shimmer: oil omitted",
+   "ops": []
+  },
+  {
+   "id": "s6",
+   "verb": "transfer",
+   "recipe": "Carefully slide the eggs in the heated oil.",
+   "after": [
+    "s1",
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pan",
+   "truth": [
+    "cracked_egg_1: inside pan"
+   ],
+   "ops": [
+    [
+     "burner_on",
+     "pan"
+    ],
+    [
+     "complete",
+     "s2"
+    ],
+    [
+     "pour",
+     "bowl",
+     "pan"
+    ]
+   ]
+  },
+  {
+   "id": "s7",
+   "verb": "season",
+   "recipe": "Season with Kosher salt and the za'atar.",
+   "after": [
+    "s6"
+   ],
+   "profile_status": "unsupported",
+   "binding": "omitted (adaptation)",
+   "reason": "season with salt and za'atar: no seasoning skill",
+   "ops": []
+  },
+  {
+   "id": "s8",
+   "verb": "cook",
+   "recipe": "Cook for about 2 to 3 minutes over medium heat, spooning some of the olive oil on top",
+   "after": [
+    "s2",
+    "s7"
+   ],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "cooked to the sim's 'set' stage (150 s of heat in all)",
+   "truth": [
+    "cracked_egg_1: cook state = set",
+    "cracked_egg_1: set in one piece, not scrambled"
+   ],
+   "ops": [
+    [
+     "wait_until_heat",
+     null,
+     "pan",
+     150.0,
+     0,
+     300
+    ]
+   ]
+  },
+  {
+   "id": "x1",
+   "verb": "turn_off",
+   "recipe": null,
+   "goal": "Turn off the burner",
+   "binding": "added (adaptation)",
+   "reason": "the published recipe never turns the heat off; added for safety so the run ends with every burner off",
+   "sim_done_when": "every burner is off",
+   "truth": [
+    "__no_lit_burner__"
+   ],
+   "ops": [
+    [
+     "burner_off",
+     "pan"
+    ]
+   ]
+  }
+ ],
+ "job": {
+  "name": "za_atar_olive_oil_fried_eggs_adapted",
+  "goal": "Za'atar Olive Oil Fried Eggs (ADAPTED for the simulator: see source.adaptations)",
+  "limits": {
+   "max_turns": 400
+  },
+  "steps": [
+   {
+    "id": "s1",
+    "goal": "Crack your egg in a ramekin or small dish.",
+    "done_when": "1 cracked egg(s) inside the bowl, no eggshell in it",
+    "hint": "ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za'atar (the recipe's words are kept as the goal; see source.adaptations)"
+   },
+   {
+    "id": "s2",
+    "goal": "Over medium-high heat, warm a nonstick skillet.",
+    "done_when": "the pan is on a burner (lit right before the food goes in)",
+    "hint": "ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za'atar (the recipe's words are kept as the goal; see source.adaptations)"
+   },
+   {
+    "id": "s6",
+    "goal": "Carefully slide the eggs in the heated oil.",
+    "done_when": "it is all inside the pan",
+    "hint": "ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za'atar (the recipe's words are kept as the goal; see source.adaptations)",
+    "depends_on": [
+     "s1",
+     "s2"
+    ]
+   },
+   {
+    "id": "s8",
+    "goal": "Cook for about 2 to 3 minutes over medium heat, spooning some of the olive oil on top",
+    "done_when": "cooked to the sim's 'set' stage (150 s of heat in all)",
+    "hint": "ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za'atar (the recipe's words are kept as the goal; see source.adaptations)",
+    "depends_on": [
+     "s2",
+     "s6"
+    ]
+   },
+   {
+    "id": "x1",
+    "goal": "Turn off the burner",
+    "done_when": "every burner is off",
+    "hint": "ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za'atar; this step is not in the published recipe: the published recipe never turns the heat off; added for safety so the run ends with every burner off (the recipe's words are kept as the goal; see source.adaptations)",
+    "depends_on": [
+     "s8"
+    ]
+   }
+  ],
+  "symbolic": {
+   "kitchen": "default",
+   "objects": [
+    {
+     "name": "egg",
+     "in": "fridge"
+    },
+    {
+     "name": "egg_cracker",
+     "kind": "egg cracker",
+     "on": "counter_1"
+    },
+    {
+     "name": "bowl",
+     "on": "counter_1"
+    },
+    {
+     "name": "pan",
+     "on": "counter_2"
+    }
+   ],
+   "success": {
+    "require": [
+     "cracked_egg_1: inside pan",
+     "cracked_egg_1: cook state = set",
+     "cracked_egg_1: set in one piece, not scrambled"
+    ],
+    "forbid": [
+     "overcooked",
+     "burnt",
+     "splattered",
+     "has eggshell in it",
+     "fridge: open",
+     "burner_\\w+: on"
+    ]
+   }
+  },
+  "source": {
+   "compiled_from": "recipe_planning actions.json via recipe_ir/to_sim.py",
+   "variant": "adapted",
+   "adaptations": {
+    "omit_ingredients": [
+     {
+      "id": "olive_oil",
+      "reason": "no oil object in the sim: the egg is fried in a dry pan"
+     },
+     {
+      "id": "kosher_salt",
+      "reason": "no seasoning skill and salt is not a sim object"
+     },
+     {
+      "id": "za_atar",
+      "reason": "no seasoning skill and za'atar is not a sim object"
+     }
+    ],
+    "omit_steps": [
+     {
+      "id": "s3",
+      "reason": "add the olive oil: oil omitted"
+     },
+     {
+      "id": "s4",
+      "reason": "turn the heat to medium: the sim's burners are on/off only"
+     },
+     {
+      "id": "s5",
+      "reason": "tilt the pan, wait for the oil to shimmer: oil omitted"
+     },
+     {
+      "id": "s7",
+      "reason": "season with salt and za'atar: no seasoning skill"
+     }
+    ],
+    "add_steps": [
+     {
+      "id": "x1",
+      "verb": "turn_off",
+      "goal": "Turn off the burner",
+      "reason": "the published recipe never turns the heat off; added for safety so the run ends with every burner off"
+     }
+    ]
+   },
+   "constraints": {
+    "repo": "ChefBot",
+    "commit": "c5fac1a",
+    "dirty": false,
+    "files": [
+     "chefbot/environments/symbolic/world.py",
+     "chefbot/environments/symbolic/timing.yaml",
+     "chefbot/environments/symbolic/kitchens/default.yaml",
+     "chefbot/skills/*/robotapi_v1/skill.yaml",
+     "chefbot/tools/*/*.yaml"
+    ]
+   }
+  }
+ },
+ "script": [
+  [
+   "step",
+   "s1"
+  ],
+  [
+   "crack",
+   "egg",
+   "egg_cracker",
+   "bowl"
+  ],
+  [
+   "step",
+   "s2"
+  ],
+  [
+   "on_burner",
+   "pan",
+   null
+  ],
+  [
+   "step",
+   "s6"
+  ],
+  [
+   "burner_on",
+   "pan"
+  ],
+  [
+   "complete",
+   "s2"
+  ],
+  [
+   "pour",
+   "bowl",
+   "pan"
+  ],
+  [
+   "step",
+   "s8"
+  ],
+  [
+   "wait_until_heat",
+   null,
+   "pan",
+   150.0,
+   0,
+   300
+  ],
+  [
+   "step",
+   "x1"
+  ],
+  [
+   "burner_off",
+   "pan"
+  ]
+ ],
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

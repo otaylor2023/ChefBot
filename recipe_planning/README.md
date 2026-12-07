@@ -8,6 +8,14 @@ It handles recipe ingestion, ingredient extraction, cooking operations, intermed
 
 Recipe planning currently operates independently of ChefBot's execution agent, robot controllers, and simulation environments.
 
+## Recipe agent (request + kitchen -> recipes -> checks -> handoff)
+
+`recipe_agent/` builds on this module: it parses a meal request, searches the web (or a frozen fixture web), extracts
+and checks candidates against the kitchen snapshot and a capability profile (pass/fail/unknown per dimension), revises
+its search from the blockers, and exports a planning handoff. No robot execution. See
+[recipe_agent/README.md](recipe_agent/README.md), the spec [AGENT_PLAN.md](AGENT_PLAN.md) and results
+[eval/EVAL_REPORT.md](eval/EVAL_REPORT.md).
+
 ## Architecture
 
 The system separates recipe understanding from physical execution.

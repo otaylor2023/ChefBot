@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChefBot Recipes</title>
+<style>
+:root{--bg:#f7f5f0;--panel:#fff;--ink:#22211e;--mute:#6f6d66;--line:#e6e2d8;--accent:#2d5d4a;--accent2:#e8f0ec;
+--ok:#2f7d4f;--okbg:#e6f3ea;--warn:#9a6200;--warnbg:#fbf1dc;--bad:#a8322a;--badbg:#f8e4e1;--info:#4a5a8a;--infobg:#e9ecf6}
+@media (prefers-color-scheme:dark){:root{--bg:#151513;--panel:#1f1e1b;--ink:#ecebe6;--mute:#a19f97;--line:#34332f;
+--accent:#86c6a5;--accent2:#22312a;--ok:#78d39d;--okbg:#1d2e23;--warn:#f0c463;--warnbg:#332a14;--bad:#ff958a;--badbg:#3a1f1c;
+--info:#a9b8ec;--infobg:#232a40}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:19px;margin:0;letter-spacing:-.01em}header nav{margin-left:auto;font-size:13px;color:var(--mute)}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+@media (max-width:640px){.wrap{padding:16px}header{padding:12px 16px}}
+.ask{display:flex;gap:8px}
+.ask input{flex:1;min-width:0;font:inherit;font-size:17px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+button{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;white-space:nowrap}
+@media (prefers-color-scheme:dark){button{color:#10201a}}
+button.ghost{background:transparent;color:var(--accent)}button:disabled{opacity:.55;cursor:wait}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.chip{font-size:13px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 11px;cursor:pointer;color:var(--ink)}
+.chip:hover{border-color:var(--accent)}
+.opts{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 0;font-size:13px;color:var(--mute);align-items:center}
+.opts select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.understood{margin:18px 0 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px}
+.understood .t{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);font-weight:600;margin-right:6px}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;margin:3px 4px 3px 0;font-size:13px}
+.tag.must{background:var(--badbg);color:var(--bad)}.tag.pref{background:var(--accent2);color:var(--accent)}
+.tag.cant{background:var(--warnbg);color:var(--warn)}.tag.info{background:var(--infobg);color:var(--info)}
+.q{margin-top:10px;padding:10px;border-radius:10px;background:var(--warnbg)}
+.q input{width:100%;margin-top:6px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.status{margin:16px 0 4px;color:var(--mute);font-size:14px;min-height:20px}
+.why{font-size:14px;margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.img{aspect-ratio:4/3;background:var(--accent2) center/cover no-repeat;position:relative}
+.img .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;opacity:.45}
+.body{padding:12px 13px 13px;display:flex;flex-direction:column;gap:7px;flex:1}
+.title{font-weight:650;font-size:15.5px;line-height:1.25}
+.title a{color:inherit;text-decoration:none}.title a:hover{text-decoration:underline}
+.meta{font-size:12.5px;color:var(--mute)}
+.badge{align-self:flex-start;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px}
+.b-eligible{background:var(--okbg);color:var(--ok)}.b-missing_ingredients{background:var(--infobg);color:var(--info)}
+.b-needs_assistance,.b-needs_clarification{background:var(--warnbg);color:var(--warn)}.b-excluded{background:var(--badbg);color:var(--bad)}
+.reason{font-size:13px;color:var(--ink)}
+details{font-size:13px}details summary{cursor:pointer;color:var(--accent)}
+details li{margin:3px 0}
+.links{display:flex;gap:12px;font-size:13px;margin-top:auto;padding-top:4px}
+.more{margin:18px 0;display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+.foot{margin-top:30px;padding:14px;border:1px dashed var(--line);border-radius:12px;font-size:13.5px}
+.foot input,.foot textarea,.foot select{font:inherit;width:100%;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);margin:4px 0 8px}
+.err{color:var(--bad)}.small{font-size:12.5px;color:var(--mute)}
+.refine{display:flex;gap:8px;margin-top:10px}.refine input{flex:1;min-width:0;font:inherit;padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.prov{font-size:12.5px;color:var(--mute);margin:-4px 0 10px}.prov b{color:var(--ink)}
+.serr{background:var(--badbg,#f8e4e1);color:var(--bad,#a8322a);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>🍳 ChefBot Recipes</h1><span class="small">real recipes, checked against your kitchen and who is cooking</span>
+<nav><a href="/">Trace view</a> · <a href="/review">Review parser cases</a></nav></header>
+<div class="wrap">
+  <form class="ask" id="f"><input id="q" placeholder="What do you want to cook? e.g. a vegetarian soup for two, under an hour" autocomplete="off">
+  <button id="go">Find recipes</button></form>
+  <div class="chips" id="ex"></div>
+  <div class="opts">
+    <label>Kitchen <select id="kit"></select></label>
+    <label>Who cooks <select id="prof"></select></label>
+    <label>Recipes from <select id="mode"></select></label>
+    <label><input type="checkbox" id="showall"> show recipes that don't fit</label>
+  </div>
+  <div class="prov" id="prov"></div>
+  <div id="und"></div>
+  <div class="status" id="st"></div>
+  <div class="why" id="why"></div>
+  <div class="grid" id="grid"></div>
+  <div class="more" id="more" hidden><button class="ghost" id="moreb">Look at more recipes</button></div>
+  <div class="foot" id="savebox" hidden>
+    <b>Save this run as a test case</b> <span class="small">(stored with your name as the expectation author; Claude never edits it)</span>
+    <input id="cname" placeholder="short name, e.g. vegan curry shows a fish sauce recipe">
+    <select id="cstat"><option value="">overall result I expected: (not stated)</option><option>success</option><option>partial</option><option>no_match</option><option>needs_clarification</option></select>
+    <textarea id="cnotes" rows="2" placeholder="what you expected and what was wrong"></textarea>
+    <button class="ghost" id="csave">Save case</button> <span id="cmsg" class="small"></span>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(p,b){const r=await fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});
+ const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);return j}
+let P,RUN=null,FOLLOW=[],FETCHES=18,TEXT="";
+const EXAMPLES=["vegetarian soup for two, under an hour","something with chickpeas, no oven","gluten-free dessert",
+ "quick vegan dinner for four","dairy-free pasta, no mushrooms","Japanese dinner for two","a salad with salmon",
+ "breakfast with eggs, under 20 minutes","nut-free cookies","spicy noodles, I'm allergic to shellfish",
+ "Mediterranean lunch, must be vegan","curry for 6, my guest is gluten-free","bread I can make in a stand mixer",
+ "Halal chicken for 4","high-protein meal, no pork"];
+const LABEL={eligible:"Fits every check",missing_ingredients:"Missing ingredients",needs_assistance:"Needs a skill or help",
+ needs_clarification:"Can't confirm",excluded:"Doesn't fit"};
+const ORDER={eligible:0,missing_ingredients:1,needs_assistance:2,needs_clarification:3,excluded:4};
+function shuffle(a){return a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1])}
+async function init(){
+ P=await api("/api/presets");
+ $("#ex").innerHTML=shuffle(EXAMPLES).slice(0,7).map(e=>`<button class="chip" type="button">${esc(e)}</button>`).join("");
+ $("#ex").onclick=e=>{if(e.target.matches(".chip")){$("#q").value=e.target.textContent;start(true)}};
+ $("#kit").innerHTML=Object.keys(P.kitchens).map(k=>`<option ${k=="home_v1"?"selected":""}>${k}</option>`).join("");
+ $("#prof").innerHTML=`<option value="">(kitchen's default)</option>`+P.profiles.map(p=>`<option ${p=="home_cook"?"selected":""}>${p}</option>`).join("");
+ $("#mode").innerHTML=P.modes.filter(m=>m.id!="urls").map(m=>`<option value="${m.id}">${esc(m.label)}</option>`).join("");
+ const cat=P.modes.find(m=>m.id=="catalog");
+ if(!cat||!cat.count)$("#mode").value="fixture";
+ try{const m=localStorage.getItem("chefbot_mode");if(m&&P.modes.some(x=>x.id==m))$("#mode").value=m}catch(e){}
+ $("#mode").addEventListener("change",()=>{try{localStorage.setItem("chefbot_mode",$("#mode").value)}catch(e){};showProvider()});
+ showProvider();
+ $("#f").onsubmit=e=>{e.preventDefault();start(true)};
+ $("#moreb").onclick=()=>{FETCHES=Math.min(FETCHES*2,72);start(false)};
+ $("#showall").onchange=()=>RUN&&render();
+ ["kit","prof"].forEach(id=>$("#"+id).onchange=()=>RUN&&recheck());   // same recipes, new kitchen/cook: no new search
+ $("#mode").onchange=()=>RUN&&start(false);
+ $("#csave").onclick=saveCase;
+ $("#q").focus();
+}
+let QUOTA=null;
+async function showProvider(refresh){
+ const mode=$("#mode").value,el=$("#prov");
+ if(mode=="catalog"){el.innerHTML=`Active source: <b>local catalog</b> (offline, no web search)`;return}
+ if(mode=="fixture"){el.innerHTML=`Active source: <b>fixture web</b> (synthetic test pages, no web search)`;return}
+ const lab=P.search_provider.label;
+ el.innerHTML=`Active search provider: <b>${esc(lab)}</b>`+(QUOTA?quotaText():"");
+ if(P.search_provider.live=="serpapi"&&(refresh||!QUOTA)){
+  try{const s=await api("/api/search_status");QUOTA=s.quota;if($("#mode").value=="live")el.innerHTML=`Active search provider: <b>${esc(s.label)}</b>`+quotaText()}catch(e){}}
+}
+function quotaText(){const q=QUOTA||{};if(q.error)return ` · <span class="err">quota check failed: ${esc(q.error)}</span>`;
+ return q.total_searches_left!=null?` · ${q.total_searches_left} searches left this month (${esc(q.plan_name||"")}, ${q.searches_per_month}/month). A new question uses 1–4; changing kitchen or cook rechecks without searching.`:""}
+async function start(fresh){
+ const q=$("#q").value.trim();if(!q)return;
+ if(fresh){FOLLOW=[];FETCHES=18;TEXT=q}
+ $("#go").disabled=true;$("#grid").innerHTML="";$("#why").textContent="";$("#more").hidden=true;$("#savebox").hidden=true;
+ $("#st").textContent="Searching…";
+ try{
+  const mode=$("#mode").value;
+  const r=await api("/api/run",{request:TEXT,followups:FOLLOW,snapshot_preset:$("#kit").value,profile:$("#prof").value||null,
+   mode,strategy:"loop",budget:mode=="catalog"?{max_rounds:3,max_fetches:FETCHES,max_results:Math.max(6,Math.round(FETCHES/3)),results_per_query:Math.max(12,FETCHES),max_wall_s:120}:
+    mode=="live"?{max_rounds:2,max_fetches:FETCHES,max_results:4,results_per_query:10,max_wall_s:150}:{}});
+  let j;
+  for(;;){await new Promise(z=>setTimeout(z,600));j=await api("/api/job/"+r.job);
+   if(j.status!="running")break;$("#st").textContent=`Working… ${j.last} (${j.elapsed_s}s)`;
+   if(j.partial)renderPartial(j.partial)}
+  if(j.status=="error")throw new Error(j.error);
+  RUN=j.run;render();
+  if(mode=="live")showProvider(true);
+ }catch(e){$("#st").innerHTML=`<span class="err">${esc(e.message)}</span>`}
+ finally{$("#go").disabled=false}
+}
+async function recheck(){
+ const R0=RUN.result;
+ if(R0.status=="needs_clarification"||!Object.keys(R0.candidates||{}).length)return start(false);
+ $("#st").textContent=`Rechecking the ${Object.keys(R0.candidates).length} recipes already found (no new search)…`;
+ try{RUN=await api("/api/recheck",{run_id:R0.run_id,snapshot_preset:$("#kit").value,profile:$("#prof").value||null});render()}
+ catch(e){$("#st").innerHTML=`<span class="err">${esc(e.message)}</span>`}
+}
+function understood(R){
+ const req=R.request,cons=req.constraints||[],un=req.unsupported||[];
+ const word=c=>c.kind=="max_time"?`${c.comparison=="under"?"under":"at most"} ${c.value} min`:c.kind=="avoid_equipment"?`no ${c.value}`:c.kind=="exclude_ingredient"?`no ${c.value}`:
+  c.kind=="require_ingredient"?`with ${c.value}`:String(c.value).replace(/_/g,"-");
+ const who=c=>{const g=(req.guests||[]).find(g=>c.scope&&c.scope.includes(g.id));return g?` <span class="small">(${esc(g.label)})</span>`:""};
+ const placeholder=new Set(un.map(u=>u.constraint_id).filter(Boolean));
+ const hard=cons.filter(c=>c.force=="hard"&&!placeholder.has(c.id)),soft=cons.filter(c=>c.force=="soft"&&!placeholder.has(c.id));
+ let h=`<div class="understood"><span class="t">I understood</span>`;
+ h+=hard.map(c=>`<span class="tag must">must: ${esc(word(c))}${who(c)}</span>`).join("")+soft.map(c=>`<span class="tag pref">prefer: ${esc(word(c))}</span>`).join("");
+ h+=un.map(u=>`<span class="tag cant" title="${esc(u.why)}">can't verify: ${esc(u.text)}</span>`).join("");
+ if(req.servings)h+=`<span class="tag info">${req.servings} servings</span>`;
+ (req.recent_meals||[]).forEach(m=>h+=`<span class="tag info" title="context only: not a restriction">you had: ${esc(m.text)}${m.when?" ("+esc(m.when)+")":""}</span>`);
+ const v=req.variety;
+ if(v)h+=v.mode=="same"?`<span class="tag pref">same as before</span>`:v.avoid.length?`<span class="tag ${v.force=="hard"?"must":"pref"}">${v.force=="hard"?"must not be":"steer away from"}: ${esc(v.avoid.join(", "))}${v.inferred?" (my reading)":""}</span>`:`<span class="tag pref">something different</span>`;
+ if(!hard.length&&!soft.length&&!un.length&&!(req.recent_meals||[]).length&&!v)h+=`<span class="small">no specific constraints</span>`;
+ if(FOLLOW.length)h+=`<div class="small">refinements: ${FOLLOW.map(esc).join(" · ")}</div>`;
+ (req.clarifications||[]).filter(q=>!q.blocking&&String(q.id).startsWith("k:")).forEach(q=>h+=`<div class="q"><b>Kitchen conflict:</b> ${esc(q.question)}</div>`);
+ const qs=(req.clarifications||[]).filter(q=>q.blocking);
+ if(R.status=="needs_clarification"&&qs.length)
+  h+=qs.map(q=>`<div class="q">${esc(q.question)}<input data-q placeholder="type your answer, e.g. no pork, no shellfish, no alcohol"></div>`).join("");
+ h+=`<div class="refine"><input id="ref" placeholder="Refine: e.g. make it for 4 · no oven · actually no mushrooms"><button class="ghost" id="refb" type="button">Refine</button></div></div>`;
+ return h;
+}
+function render(){
+ const R=RUN.result;
+ $("#und").innerHTML=understood(R);
+ const refine=v=>{if(v.trim()){FOLLOW.push(v.trim());start(false)}};
+ $("#refb").onclick=()=>refine($("#ref").value);
+ $("#ref").onkeydown=e=>{if(e.key=="Enter")refine($("#ref").value)};
+ document.querySelectorAll("[data-q]").forEach(i=>i.onkeydown=e=>{if(e.key=="Enter")refine(i.value)});
+ const nf=r=>(r.blockers||[]).filter(b=>b.verdict=="fail").length;
+ const recs=[...R.recommendations].sort((a,b)=>ORDER[a.label]-ORDER[b.label]||(b.preference?.score||0)-(a.preference?.score||0)||nf(a)-nf(b));
+ const unread=recs.filter(r=>r.dimensions?.extraction=="unknown"&&!(R.candidates[r.candidate_id]?.ingredients||[]).length);
+ const readable=recs.filter(r=>!unread.includes(r));
+ const fits=readable.filter(r=>r.label!="excluded"),shown=$("#showall").checked?recs:fits;
+ const nMiss=r=>(r.blockers||[]).filter(b=>b.dimension=="inventory"&&b.verdict=="fail").length;
+ const close=readable.filter(r=>r.label=="missing_ingredients"&&nMiss(r)<=2);
+ const rf=(R.retrieval?.fetch_failures||[]).length;
+ const nEl=recs.filter(r=>r.label=="eligible").length;
+ $("#st").textContent=R.status=="needs_clarification"?"I need an answer before searching.":
+  (R.parent_run?`Rechecked the same ${recs.length} recipe${recs.length==1?"":"s"} for kitchen ${esc(R.snapshot.id)} / ${esc(R.profile.name)} (no new search)`:
+   `Checked ${recs.length} recipe${recs.length==1?"":"s"} from ${esc((R.providers?.search||"").replace(/^record\((.*)\)$/,"$1"))} (${R.metrics?.searches??0} search${R.metrics?.searches==1?"":"es"}, ${R.metrics?.wall_s??"?"}s)`)+` · ${nEl} fit${nEl==1?"s":""} every check`+
+  (recs.length-fits.length?` · ${recs.length-fits.length} don't fit${$("#showall").checked?"":" (hidden)"}`:"")+(rf?` · ${rf} page(s) could not be loaded`:"")+(unread.length?` · ${unread.length} page(s) were not readable recipes (hidden)`:"")+
+  (!nEl&&close.length&&R.status!="needs_clarification"?`. Nothing fits every check; closest: ${close.length} recipe${close.length==1?"":"s"} missing only 1–2 items (shown first)`:"");
+ $("#why").textContent=R.why||"";
+ {const P=R.parse||{},S=R.semantic||{},pc=(P.calls||[]).reduce((a,c)=>a+(c.cost_usd||0),0);
+  const sc=(S.calls||[]).reduce((a,c)=>a+(c.cost_usd||0),0);
+  const line=(P.parser?`Request parser: ${P.parser}`+(P.calls?.length?` (${P.calls.length} model call, $${pc.toFixed(4)}, ${P.calls[0].latency_s}s)`:""):"")+
+   (S.calls?` · Recipe IR on ${(S.extracted||[]).length} of ${recs.length} recipes ($${sc.toFixed(4)}, ${S.wall_s}s); the others have a preliminary step check`:"")+
+   (R.timing&&R.timing.first_results_s!=null?` · first results ${R.timing.first_results_s}s`+(R.timing.validation_complete_s!=null?`, validation complete ${R.timing.validation_complete_s}s`:""):"")+
+   ((S.findings||[]).length?` · Recipe IR disqualified ${S.findings.length}, so later candidates were checked`:"")+
+   ((P.corrections||[]).length?` · checks adjusted the reading: ${P.corrections.join("; ")}`:"");
+  if(line)$("#st").textContent+=" · "+line;}
+ const se=R.retrieval?.search_errors||[];
+ if(se.length)$("#why").innerHTML=`<div class="serr"><b>Web search problem (${se.length} of ${R.metrics?.searches??"?"} searches).</b> `+
+  se.map(x=>`'${esc(x.query)}': ${esc(x.error)}`).join("<br>")+`<br>Nothing from the local catalog was substituted.</div>`+esc(R.why||"");
+ $("#grid").innerHTML=shown.map(r=>card(r,R)).join("")||(R.status=="needs_clarification"?"":`<p class="small">Nothing to show yet. Try "show recipes that don't fit", "Look at more recipes", or a broader question.</p>`);
+ document.querySelectorAll(".img[data-src]").forEach(d=>{const im=new Image();im.referrerPolicy="no-referrer";
+  im.onload=()=>{d.style.backgroundImage=`url("${im.src}")`;d.querySelector(".ph")?.remove()};im.src=d.dataset.src});
+ $("#more").hidden=R.status=="needs_clarification";
+ $("#moreb").textContent=R.parent_run&&!nEl?"Search for recipes that fit this kitchen":"Look at more recipes";
+ const rl=R.retrieval||{},nr=(rl.roundups||[]).length,ns=(rl.skipped||[]).length;
+ if(nr||ns)$("#why").insertAdjacentHTML("beforeend",`<div class="small">${nr?`${nr} list page(s) expanded into individual recipes`:""}${nr&&ns?" · ":""}${ns?`${ns} skipped: ${esc(rl.skipped.map(x=>x.reason).join("; "))}`:""}</div>`);
+ $("#savebox").hidden=false;$("#cmsg").textContent="";
+}
+const CHECK={preliminary:["cant","preliminary: steps not checked yet"],checking:["info","checking steps (Recipe IR)…"],
+ validated:["info","steps checked by Recipe IR"],ir_failed:["must","Recipe IR failed: cannot be handed off"]};
+function renderPartial(P){
+ // while the run continues: the current ranking, each card marked preliminary / checking / validated
+ const t=P.timing||{};
+ $("#why").textContent=`Preliminary results after ${t.first_results_s??P.elapsed_s}s`+(P.phase=="validating"?
+  ` · detailed step checks running (${P.cards.filter(c=>c.check=="validated").length} validated so far, $${(P.ir_cost_usd||0).toFixed(4)})`:"")+
+  `. Labels on unchecked cards are preliminary.`;
+ $("#grid").innerHTML=P.cards.filter(c=>c.label!="excluded").map(c=>{const [k,txt]=CHECK[c.check]||CHECK.preliminary;
+  const lab=c.label=="eligible"&&c.check!="validated"?"Fits (preliminary)":LABEL[c.label];
+  return `<div class="card"><div class="body"><span class="badge b-${c.label}">${esc(lab)}</span>
+  <div class="title"><a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.title)}</a></div>
+  <span class="tag ${k}">${esc(txt)}</span><div class="reason">${esc((c.blockers||[]).slice(0,2).join(" · "))}</div></div></div>`}).join("");
+}
+function card(r,R){
+ const c=R.candidates[r.candidate_id]||{};
+ const host=(()=>{try{return new URL(r.url).hostname.replace(/^www\./,"")}catch(e){return""}})();
+ // the blockers that decide this card's label come first, so the reason line explains the badge
+ const lead={needs_assistance:b=>["capability","equipment"].includes(b.dimension),needs_clarification:b=>b.verdict=="unknown",
+  excluded:b=>b.verdict=="fail"&&b.dimension!="inventory",missing_ingredients:b=>b.dimension=="inventory"}[r.label]||(()=>false);
+ const bl=[...(r.blockers||[])].sort((a,b)=>lead(b)-lead(a));
+ const human=(R.profile?.environment=="human");
+ let reason="";
+ if(r.label=="eligible")reason=human?"You have what this needs.":"Passes the modeled checks for this profile (not a hardware guarantee).";
+ else if(r.label=="missing_ingredients")reason="Missing: "+bl.filter(b=>b.dimension=="inventory").map(b=>b.subject).filter(Boolean).slice(0,4).join(", ");
+ else reason=bl.slice(0,2).map(b=>b.explanation).join(" · ");
+ const meta=[host,c.total_time_min?`${Math.round(c.total_time_min)} min`:"",c.servings?`serves ${c.servings}`:""].filter(Boolean).join(" · ");
+ return `<div class="card"><div class="img" ${c.image?`data-src="${esc(c.image)}"`:""}><div class="ph">🍲</div></div>
+ <div class="body"><span class="badge b-${r.label}">${R.semantic&&r.label=="eligible"&&!(R.semantic.extracted||[]).includes(r.candidate_id)?"Fits (preliminary)":LABEL[r.label]}</span>
+ <div class="title"><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a></div>
+ <div class="meta">${esc(meta)}</div>${R.semantic?((R.semantic.extracted||[]).includes(r.candidate_id)?`<span class="tag info">steps checked by Recipe IR</span>`:(R.semantic.calls||[]).some(x=>x.candidate==r.candidate_id)?`<span class="tag must">Recipe IR failed: cannot be handed off</span>`:`<span class="tag cant">preliminary step check</span>`):""}${((r.preference||{}).missed||[]).filter(m=>m.startsWith("equipment: ")).map(m=>`<span class="tag cant">alternative: not a ${esc(m.slice(11))} recipe</span>`).join("")}<div class="reason">${esc(reason)}</div>
+ ${bl.length?`<details><summary>Why (${bl.length})</summary><ul>${bl.map(b=>`<li><b>${esc(b.dimension)}</b> ${esc(b.verdict=="fail"?"fails":"unknown")}: ${esc(b.explanation)}${b.change_needed?` <span class="small">→ ${esc(b.change_needed)}</span>`:""}</li>`).join("")}</ul></details>`:""}
+ ${(c.found_via||[]).length?`<div class="small">found via list page <a href="${esc(c.found_via[0])}" target="_blank" rel="noopener noreferrer">${esc((()=>{try{return new URL(c.found_via[0]).hostname.replace(/^www\./,"")}catch(e){return"link"}})())}</a></div>`:""}
+ <div class="links"><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open recipe ↗</a><a href="/?run=${encodeURIComponent(RUN.result.run_id)}" target="_blank">Trace</a></div>${r.label!="excluded"?`<button class="ghost" type="button" onclick="prepare('${esc(r.candidate_id)}',this)">Prepare this recipe</button><div class="prep small"></div>`:""}</div></div>`;
+}
+async function prepare(cid,btn){
+ // selection: recheck against the kitchen/cook chosen now, run or reuse Recipe IR, write the planning handoff
+ const box=btn.parentElement.querySelector(".prep");btn.disabled=true;box.textContent="Preparing (detailed step check: reused if cached, otherwise 30–90 s)…";
+ try{const r=await api("/api/select",{run_id:RUN.result.run_id,candidate_id:cid,snapshot_preset:$("#kit").value,profile:$("#prof").value||null});
+  const h=(r.handoffs||{})[cid]||{},v=h.validation||{};
+  const note=(r.trace||[]).filter(e=>e.stage=="model_call"&&e.candidate_id==cid).map(e=>e.summary).pop();
+  box.innerHTML=`<b>${h.eligibility=="eligible"?"Ready to plan":"Blocked"}</b> · Recipe IR ${esc(v.recipe_ir||"?")} · ${(h.steps||[]).length} steps`+
+   ((h.remaining_blockers||[]).length?`<br>${(h.remaining_blockers||[]).slice(0,3).map(b=>esc(b.explanation)).join("<br>")}`:"")+(note?`<br>${esc(note)}`:"");
+ }catch(e){box.innerHTML=`<span class="err">${esc(e.message)}</span>`}finally{btn.disabled=false}
+}
+async function saveCase(){
+ if(!$("#cnotes").value.trim()&&!$("#cstat").value){$("#cmsg").innerHTML=`<span class="err">Write what you expected first.</span>`;return}
+ try{const r=await api("/api/save_case",{run_id:RUN.result.run_id,name:$("#cname").value||TEXT,
+   expected:{status:$("#cstat").value||null,labels:{},notes:$("#cnotes").value,author:"jack"}});
+  $("#cmsg").textContent="saved "+r.path}catch(e){$("#cmsg").innerHTML=`<span class="err">${esc(e.message)}</span>`}
+}
+init();
+</script>
+</body>
+</html>

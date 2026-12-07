@@ -1,0 +1,59 @@
+REQUEST  'I have celiac; dinner must be gluten-free and it has to have chicken. A stir fry for two.'
+  c1   hard diet               gluten_free    scope=me,shared  <- 'I have celiac'
+  c2   hard require_ingredient chicken        scope=shared  <- 'dinner must be gluten-free and it has to have chicken.'
+  c3   soft dish               stir fry       scope=shared  <- 'A stir fry for two.'
+KITCHEN  kitchen-home@v1   PROFILE home_cook (human)   STRATEGY loop
+STATUS   partial  (stop: round budget)   {'searches': 5, 'fetches': 8, 'fetch_errors': 1, 'candidates': 7, 'wall_s': 0.037}
+
+ELIGIBLE (passes modeled constraints)
+  [eligible] Chicken and Pepper Skillet with Tamari  <https://cookblog.fixture.test/chicken-pepper-skillet-tamari>  id=r_d3a7549c
+      preferences matched [] missed ['dish: stir fry']
+
+CONDITIONAL
+  [missing_ingredients] Chicken Fried Rice with Coconut Aminos (Soy-Free)  <https://recipes.fixture.test/chicken-fried-rice-coconut-aminos>  id=r_974cacff
+      preferences matched [] missed ['dish: stir fry']
+      - inventory/fail: recipe needs cooked rice; kitchen has it raw (cooking it first is a step this recipe does not includ  -> get cooked rice
+      - inventory/fail: not in the kitchen: 3 tablespoons coconut aminos  -> get 3 tablespoons coconut aminos
+      - inventory/fail: not in the kitchen: 2 green onions, sliced  -> get 2 green onions, sliced
+  [needs_assistance] Lemon Herb Roast Chicken  <https://recipes.fixture.test/lemon-herb-roast-chicken>  id=r_618fac70
+      preferences matched [] missed ['dish: stir fry']
+      - inventory/fail: not in the kitchen: 1 whole chicken (about 1.5 kg)  -> get 1 whole chicken (about 1.5 kg) (x0.5 for 2 servings: 0.5)
+      - equipment/fail: baking dish (mentioned) is not in the kitchen  -> a working baking dish
+  [needs_clarification] Chicken and Broccoli Stir-Fry  <https://recipes.fixture.test/chicken-broccoli-stir-fry>  id=r_0140053f
+      preferences matched ['dish: stir fry'] missed []
+      - dietary/unknown: 'oyster sauce' composition varies by product; no label facts supplied  -> confirm the composition of '2 tablespoons oyster sauce' (e.g. a product label fa
+      - inventory/fail: not in the kitchen: 300 g broccoli florets  -> get 300 g broccoli florets
+      - inventory/fail: not in the kitchen: 2 tablespoons oyster sauce  -> get 2 tablespoons oyster sauce
+
+EXCLUDED
+  [excluded] Crispy Tofu and Pepper Stir-Fry (Gluten-Free)  <https://recipes.fixture.test/crispy-tofu-pepper-stir-fry>  id=r_3bc7e077
+      preferences matched ['dish: stir fry'] missed []
+      - request/fail: no required (non-optional) ingredient is chicken  -> another recipe (hard constraint: require_ingredient chicken)
+  [excluded] Easy Gluten-Free Chicken Stir-Fry  <https://recipes.fixture.test/gf-chicken-stir-fry>  id=r_40d6fe42
+      preferences matched ['dish: stir fry'] missed []
+      - dietary/fail: kitchen product 'soy sauce' is labeled not gluten-free  -> choose another recipe, or a reviewed substitution for '3 tablespoons soy sauce' 
+  [excluded] Easy Chicken Noodle Skillet  <https://recipes.fixture.test/chicken-noodle-skillet>  id=r_d7bc6577
+      preferences matched [] missed ['dish: stir fry']
+      - dietary/fail: 'egg noodles' conflicts with gluten-free  -> choose another recipe, or a reviewed substitution for '200 g egg noodles' (a new
+      - dietary/fail: kitchen product 'soy sauce' is labeled not gluten-free  -> choose another recipe, or a reviewed substitution for '2 tablespoons soy sauce' 
+      - inventory/fail: not in the kitchen: 200 g egg noodles  -> get 200 g egg noodles
+
+NEXT STEPS
+  [conditional] Chicken Fried Rice with Coconut Aminos (Soy-Free): get cooked rice; get 3 tablespoons coconut aminos; get 2 green onions, sliced
+  [needs_assistance] Lemon Herb Roast Chicken: get 1 whole chicken (about 1.5 kg) (x0.5 for 2 servings: 0.5); a working baking dish
+  [needs_clarification] Chicken and Broccoli Stir-Fry: confirm the composition of '2 tablespoons oyster sauce' (e.g. a product label fact in the kitchen snapshot); get 300 g broccoli florets; get 2 tablespoons oyster sauce
+  [your choice] the loop kept every hard constraint (diet gluten_free, require_ingredient chicken); changing one is your decision, not the agent's
+
+run dir: eval/example_S01
+trace:   eval/example_S01/trace.jsonl (40 events)
+HANDOFF  Chicken and Pepper Skillet with Tamari  -> ELIGIBLE (eligible)  snapshot kitchen-home@v2
+  validation: {'schema_ok': True, 'cycles': [], 'unsupported_steps': [], 'unknown_capability_steps': [], 'stale_snapshot': True, 'label_changed_on_recheck': False, 'label_at_search': 'eligible', 'source_steps_mapped': True, 'draft': False}
+  s1           after p2_sliced,p3_minced,p4_grated [pass] Cook the rice according to the package directions.
+  s2           after s1         [pass] Heat the oil in a skillet over medium-high heat.
+  s3           after s2         [pass] Add the chicken and cook until browned, 5 to 6 minutes.
+  s4           after s3         [pass] Add the peppers, garlic and ginger and cook 3 minutes more.
+  s5           after s4         [pass] Stir in the tamari and toss to coat.
+  p2_sliced    after -          [pass] 2 bell peppers, sliced
+  p3_minced    after -          [pass] 3 cloves garlic, minced
+  p4_grated    after -          [pass] 20 g fresh ginger, grated
+written: eval/example_S01/handoff_r_d3a7549c.json

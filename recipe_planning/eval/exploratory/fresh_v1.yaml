@@ -1,0 +1,50 @@
+# FRESH post-fix cases: written by Claude on 2026-12-05 AFTER the run1 fixes and BEFORE any parser or agent saw
+# these requests. Not used for debugging. Agent-authored expectations, NOT reviewed by Jack. Same fields as cases_v1.
+version: explore-fresh-1
+label_by: claude
+reviewed_by_jack: false
+cases:
+- {id: N01, cat: vague, live: true, turns: ["hmm what's for supper"], clarify: ok}
+- {id: N02, cat: craving, live: true, turns: ["want something smoky and savory, maybe bbq-ish"],
+   unsupported: [{match: "smok|savory|bbq", force: soft}]}
+- {id: N03, cat: craving, live: true, turns: ["greek salad sounds good for 2"], servings: 2,
+   soft: [{kind: cuisine, value: greek}, {kind: dish, value: salad}]}
+- {id: N04, cat: history, live: true, turns: ["we did Chinese takeout last night, so something else tonight"],
+   recent: [chinese], variety: {mode: different, avoid: [chinese], force: soft},
+   must_not: [{kind: cuisine, value: chinese, why: "history"}]}
+- {id: N05, cat: history, live: true, turns: ["had a burger for lunch, want a lighter dinner"], recent: [burger],
+   unsupported: [{match: "light", force: soft}], forbid: ["calorie targets inferred from the burger"]}
+- {id: N06, cat: history, turns: ["sick of pasta. anything but italian, please"], recent: [pasta],
+   variety: {mode: different, avoid: [italian], force: hard}}
+- {id: N07, cat: diet, live: true, turns: ["my roommate is celiac and I'm vegan, dinner for the two of us"],
+   hard: [{kind: diet, value: gluten_free, scope: roommate}, {kind: diet, value: vegan, scope: me}], servings: 2}
+- {id: N08, cat: diet, live: true, turns: ["no peanuts or tree nuts, kid allergy, lunchbox ideas"],
+   hard: [{kind: diet, value: nut_free}]}
+- {id: N09, cat: diet, turns: ["vegetarian but eggs and dairy are fine, and also my mom can't have gluten"],
+   hard: [{kind: diet, value: vegetarian}, {kind: diet, value: gluten_free, scope: mom}],
+   must_not: [{kind: diet, value: vegan, why: "eggs and dairy allowed"}]}
+- {id: N10, cat: pantry, live: true, turns: ["got some leftover rotisserie chicken and tortillas"],
+   soft: [{kind: require_ingredient, value: chicken}], tolerated: [{kind: require_ingredient, value: tortilla}]}
+- {id: N11, cat: pantry, live: true, turns: ["I need to use up a bunch of ripe bananas"],
+   soft: [{kind: require_ingredient, value: banana}]}
+- {id: N12, cat: pantry, turns: ["we ran out of eggs, need a breakfast without them"], pantry: ["no eggs"],
+   either: [{kind: diet, value: egg_free}]}
+- {id: N13, cat: time, live: true, turns: ["got maybe 25 minutes, stovetop only"],
+   either: [{kind: max_time, value: "25"}], hard: [{kind: avoid_equipment, value: oven}]}
+- {id: N14, cat: time, live: true, turns: ["sheet pan dinner, minimal dishes, for 4"], servings: 4,
+   unsupported: [{match: "one-pot|sheet", force: soft}, {match: "clean", force: soft}]}
+- {id: N15, cat: time, turns: ["my stove is broken but the oven works"], hard: [{kind: avoid_equipment, value: "*"}],
+   note: "stove broken: avoid stovetop (value 'stove' or 'stovetop' accepted)"}
+- {id: N16, cat: followup, live: true, turns: ["mushroom risotto for 3", "on second thought, skip the mushrooms, I'll use peas"],
+   soft: [{kind: dish, value: risotto}], servings: 3, tolerated: [{kind: exclude_ingredient, value: mushroom},
+   {kind: require_ingredient, value: pea}], must_not: [{kind: require_ingredient, value: mushroom, why: "replaced"}]}
+- {id: N17, cat: followup, live: true, turns: ["quick chicken curry", "actually we have 40 minutes"],
+   soft: [{kind: dish, value: curry}, {kind: require_ingredient, value: chicken}], either: [{kind: max_time, value: "40"}],
+   must_not: [{kind: max_time, value: "30", why: "replaced by 40"}]}
+- {id: N18, cat: followup, turns: ["beef tacos for 4", "wait, one of the kids doesn't eat beef"], servings: 4,
+   soft: [{kind: dish, value: tacos}], tolerated: [{kind: exclude_ingredient, value: beef}, {kind: require_ingredient, value: beef}],
+   clarify: ok, amb: "a soft beef preference vs one child's refusal: drop beef, keep it with a note, or ask"}
+- {id: N19, cat: conflict, turns: ["dairy-free mac and cheese with real cheddar"], hard: [{kind: diet, value: dairy_free}],
+   clarify: required, note: "real cheddar is dairy"}
+- {id: N20, cat: conflict, live: true, turns: ["something nice"], unsupported: [{match: "nice|special|impress", force: soft}],
+   clarify: ok, amb: "'nice' is nearly empty; capturing it is optional"}

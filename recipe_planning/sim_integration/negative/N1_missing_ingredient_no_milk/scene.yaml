@@ -1,0 +1,21 @@
+kitchen: default
+objects:
+- name: egg
+  in: fridge
+- name: egg_2
+  kind: egg
+  in: fridge
+- name: egg_3
+  kind: egg
+  in: fridge
+- name: egg_cracker
+  kind: egg cracker
+  true: counter_1
+- name: bowl
+  true: counter_1
+- name: whisk
+  true: counter_1
+- name: pan
+  true: counter_2
+- name: spatula
+  true: counter_2

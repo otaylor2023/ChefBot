@@ -1,0 +1,162 @@
+{
+ "id": "kitchen-chefbot-real",
+ "version": 1,
+ "captured_at": "2026-12-05T17:00:00Z",
+ "capability_profile": "chefbot_real",
+ "notes": [
+  "FIXTURE: the home kitchen evaluated for the real ChefBot (base + pick/place only)."
+ ],
+ "staples": [
+  "salt",
+  "black pepper",
+  "pepper",
+  "water",
+  "olive oil",
+  "vegetable oil",
+  "cumin",
+  "turmeric",
+  "paprika",
+  "oregano"
+ ],
+ "ingredients": [
+  {
+   "name": "egg",
+   "quantity": 6,
+   "state": "raw"
+  },
+  {
+   "name": "spinach",
+   "quantity": "300 g"
+  },
+  {
+   "name": "onion",
+   "quantity": 3,
+   "state": "whole"
+  },
+  {
+   "name": "garlic",
+   "quantity": "8 cloves",
+   "state": "whole"
+  },
+  {
+   "name": "chicken breast",
+   "quantity": "500 g",
+   "state": "raw"
+  },
+  {
+   "name": "rice",
+   "quantity": "1000 g",
+   "state": "raw"
+  },
+  {
+   "name": "chickpeas",
+   "quantity": "2 cans",
+   "facts": {
+    "gluten_free": true,
+    "vegan": true
+   }
+  },
+  {
+   "name": "tomato",
+   "quantity": 4,
+   "state": "whole"
+  },
+  {
+   "name": "coconut milk",
+   "quantity": "1 can"
+  },
+  {
+   "name": "tamari",
+   "quantity": "250 ml",
+   "facts": {
+    "gluten_free": true
+   },
+   "evidence": "bottle label: 'gluten-free tamari'"
+  },
+  {
+   "name": "soy sauce",
+   "quantity": "250 ml",
+   "facts": {
+    "gluten_free": false
+   },
+   "evidence": "bottle label lists wheat"
+  },
+  {
+   "name": "butter",
+   "quantity": "200 g"
+  },
+  {
+   "name": "milk",
+   "quantity": "1000 ml"
+  },
+  {
+   "name": "cheddar cheese",
+   "quantity": "200 g"
+  },
+  {
+   "name": "spaghetti",
+   "quantity": "500 g",
+   "facts": {
+    "gluten_free": false
+   }
+  },
+  {
+   "name": "bell pepper",
+   "quantity": 3,
+   "state": "whole"
+  },
+  {
+   "name": "ginger",
+   "quantity": "50 g"
+  },
+  {
+   "name": "potato",
+   "quantity": "1000 g"
+  },
+  {
+   "name": "curry powder",
+   "quantity": "10 tablespoons",
+   "facts": {
+    "gluten_free": null
+   },
+   "evidence": "jar, no label facts recorded"
+  },
+  {
+   "name": "tofu",
+   "quantity": "400 g"
+  },
+  {
+   "name": "cornstarch",
+   "quantity": "20 tablespoons"
+  },
+  {
+   "name": "lemon",
+   "quantity": 2
+  },
+  {
+   "name": "flour",
+   "quantity": "1000 g",
+   "facts": {
+    "gluten_free": false
+   }
+  }
+ ],
+ "equipment": [
+  "stovetop",
+  "oven",
+  "12-inch skillet",
+  "nonstick frying pan",
+  "saucepan",
+  "large pot",
+  "baking sheet",
+  "chef's knife",
+  "cutting board",
+  "mixing bowl",
+  "spatula",
+  "wooden spoon",
+  "whisk",
+  "box grater",
+  "colander",
+  "pot lid"
+ ]
+}

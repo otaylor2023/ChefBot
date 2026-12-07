@@ -1,0 +1,703 @@
+{
+ "run_id": "example_S01",
+ "candidate_id": "r_d3a7549c",
+ "variant_id": "r_d3a7549c",
+ "variant_changes": [],
+ "recipe": {
+  "title": "Chicken and Pepper Skillet with Tamari",
+  "url": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari",
+  "content_hash": "719c69b60bd927136d9d2fc11a8202cc81e1f4ddf7e8961c2cb9d6ec5772e6e9",
+  "fetched_at": "2026-12-06T00:31:17+00:00",
+  "servings": 2.0,
+  "requested_servings": 2,
+  "source_kind": "json-ld",
+  "ir_status": null
+ },
+ "snapshot": "kitchen-home@v2",
+ "profile": "home_cook v1",
+ "eligibility": "eligible",
+ "label": "eligible",
+ "requirements": {
+  "ingredients": [
+   {
+    "id": "i1",
+    "source_line": "400 g chicken breast, cut into strips",
+    "name": "chicken breast",
+    "optional": false,
+    "amount": 400.0,
+    "unit": "g",
+    "prep": [],
+    "kitchen": "pass",
+    "kitchen_note": "chicken breast: needs 400 g, kitchen has 500 g"
+   },
+   {
+    "id": "i2",
+    "source_line": "2 bell peppers, sliced",
+    "name": "bell pepper",
+    "optional": false,
+    "amount": 2.0,
+    "unit": "count",
+    "prep": [
+     "sliced"
+    ],
+    "kitchen": "pass",
+    "kitchen_note": "bell pepper: needs 2, kitchen has 3"
+   },
+   {
+    "id": "i3",
+    "source_line": "3 cloves garlic, minced",
+    "name": "garlic",
+    "optional": false,
+    "amount": 3.0,
+    "unit": "clove",
+    "prep": [
+     "minced"
+    ],
+    "kitchen": "pass",
+    "kitchen_note": "garlic: needs 3 clove, kitchen has 8 clove"
+   },
+   {
+    "id": "i4",
+    "source_line": "20 g fresh ginger, grated",
+    "name": "ginger",
+    "optional": false,
+    "amount": 20.0,
+    "unit": "g",
+    "prep": [
+     "grated"
+    ],
+    "kitchen": "pass",
+    "kitchen_note": "ginger: needs 20 g, kitchen has 50 g"
+   },
+   {
+    "id": "i5",
+    "source_line": "3 tablespoons tamari",
+    "name": "tamari",
+    "optional": false,
+    "amount": 44.36,
+    "unit": "ml",
+    "prep": [],
+    "kitchen": "pass",
+    "kitchen_note": "tamari: needs 44.4 ml, kitchen has 250 ml"
+   },
+   {
+    "id": "i6",
+    "source_line": "1 tablespoon vegetable oil",
+    "name": "vegetable oil",
+    "optional": false,
+    "amount": 14.787,
+    "unit": "ml",
+    "prep": [],
+    "kitchen": "pass",
+    "kitchen_note": "'vegetable oil' is a declared staple"
+   },
+   {
+    "id": "i7",
+    "source_line": "200 g rice",
+    "name": "rice",
+    "optional": false,
+    "amount": 200.0,
+    "unit": "g",
+    "prep": [],
+    "kitchen": "pass",
+    "kitchen_note": "rice: needs 200 g, kitchen has 1000 g"
+   }
+  ],
+  "equipment": [
+   {
+    "name": "skillet",
+    "status": "pass",
+    "note": "skillet: kitchen has '12-inch skillet'"
+   },
+   {
+    "name": "stovetop",
+    "status": "pass",
+    "note": "stovetop: kitchen has 'stovetop'"
+   },
+   {
+    "name": "knife",
+    "status": "pass",
+    "note": "knife: kitchen has 'chef's knife'"
+   },
+   {
+    "name": "cutting board",
+    "status": "pass",
+    "note": "cutting board: kitchen has 'cutting board'"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "text": "Cook the rice according to the package directions.",
+   "operations": [
+    "cook"
+   ],
+   "depends_on": [
+    "p2_sliced",
+    "p3_minced",
+    "p4_grated"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "cook: supported"
+   ]
+  },
+  {
+   "id": "s2",
+   "text": "Heat the oil in a skillet over medium-high heat.",
+   "operations": [
+    "heat"
+   ],
+   "depends_on": [
+    "s1"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "heat: supported"
+   ]
+  },
+  {
+   "id": "s3",
+   "text": "Add the chicken and cook until browned, 5 to 6 minutes.",
+   "operations": [
+    "cook",
+    "transfer"
+   ],
+   "depends_on": [
+    "s2"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "cook: supported; transfer: supported"
+   ]
+  },
+  {
+   "id": "s4",
+   "text": "Add the peppers, garlic and ginger and cook 3 minutes more.",
+   "operations": [
+    "cook",
+    "transfer"
+   ],
+   "depends_on": [
+    "s3"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "cook: supported; transfer: supported"
+   ]
+  },
+  {
+   "id": "s5",
+   "text": "Stir in the tamari and toss to coat.",
+   "operations": [
+    "mix"
+   ],
+   "depends_on": [
+    "s4"
+   ],
+   "capability": "pass",
+   "capability_notes": [
+    "mix: supported"
+   ]
+  },
+  {
+   "id": "p2_sliced",
+   "text": "2 bell peppers, sliced",
+   "operations": [
+    "cut"
+   ],
+   "depends_on": [],
+   "capability": "pass",
+   "capability_notes": [
+    "cut: supported"
+   ]
+  },
+  {
+   "id": "p3_minced",
+   "text": "3 cloves garlic, minced",
+   "operations": [
+    "cut"
+   ],
+   "depends_on": [],
+   "capability": "pass",
+   "capability_notes": [
+    "cut: supported"
+   ]
+  },
+  {
+   "id": "p4_grated",
+   "text": "20 g fresh ginger, grated",
+   "operations": [
+    "cut"
+   ],
+   "depends_on": [],
+   "capability": "pass",
+   "capability_notes": [
+    "cut: supported"
+   ]
+  }
+ ],
+ "dependency_source": "source order (assumed sequential; ingredient-list preparation first)",
+ "constraint_results": [
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "c1",
+   "dimension": "dietary",
+   "verdict": "pass",
+   "subject": null,
+   "evidence": [
+    {
+     "kind": "rule",
+     "text": "diet_rules fixture-1:gluten_free",
+     "where": null
+    },
+    {
+     "kind": "request",
+     "text": "I have celiac",
+     "where": null
+    }
+   ],
+   "missing": null,
+   "explanation": "all 7 ingredient lines pass the modeled gluten-free rules"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "c2",
+   "dimension": "request",
+   "verdict": "pass",
+   "subject": "chicken",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "400 g chicken breast, cut into strips",
+     "where": null
+    },
+    {
+     "kind": "request",
+     "text": "dinner must be gluten-free and it has to have chicken.",
+     "where": null
+    }
+   ],
+   "missing": null,
+   "explanation": "includes chicken: 400 g chicken breast, cut into strips"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i1",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "chicken breast",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "400 g chicken breast, cut into strips",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "chicken breast: 500 g, raw",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "chicken breast: needs 400 g, kitchen has 500 g"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i2",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "bell pepper",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "2 bell peppers, sliced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "bell pepper: 3, whole",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "bell pepper: needs 2, kitchen has 3"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i3",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "garlic",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "3 cloves garlic, minced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "garlic: 8 cloves, whole",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "garlic: needs 3 clove, kitchen has 8 clove"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i4",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "ginger",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "20 g fresh ginger, grated",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "ginger: 50 g",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "ginger: needs 20 g, kitchen has 50 g"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i5",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "tamari",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "3 tablespoons tamari",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "tamari: 250 ml",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "tamari: needs 44.4 ml, kitchen has 250 ml"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i6",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "vegetable oil",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "1 tablespoon vegetable oil",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "staple: vegetable oil",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "'vegetable oil' is a declared staple"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:i7",
+   "dimension": "inventory",
+   "verdict": "pass",
+   "subject": "rice",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "200 g rice",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "rice: 1000 g, raw",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "rice: needs 200 g, kitchen has 1000 g"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:equipment:skillet",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "skillet",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "2. Heat the oil in a skillet over medium-high heat.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "12-inch skillet",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "skillet: kitchen has '12-inch skillet'"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:equipment:stovetop",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "stovetop",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "cook: Cook the rice according to the package directions.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "stovetop",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "stovetop: kitchen has 'stovetop'"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:equipment:knife",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "knife",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "cut: 2 bell peppers, sliced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "chef's knife",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "knife: kitchen has 'chef's knife'"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "kitchen:equipment:cutting board",
+   "dimension": "equipment",
+   "verdict": "pass",
+   "subject": "cutting board",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "cut: 2 bell peppers, sliced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "kitchen",
+     "text": "cutting board",
+     "where": "kitchen-home@v2"
+    }
+   ],
+   "missing": null,
+   "explanation": "cutting board: kitchen has 'cutting board'"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:s1",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Cook the rice according to the package directions.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Cook the rice according to the package directions.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cook: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cook: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:s2",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Heat the oil in a skillet over medium-high heat.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Heat the oil in a skillet over medium-high heat.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "heat: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "heat: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:s3",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Add the chicken and cook until browned, 5 to 6 minutes.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Add the chicken and cook until browned, 5 to 6 minutes.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cook: supported; transfer: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cook: supported; transfer: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:s4",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Add the peppers, garlic and ginger and cook 3 minutes more.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Add the peppers, garlic and ginger and cook 3 minutes more.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cook: supported; transfer: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cook: supported; transfer: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:s5",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "Stir in the tamari and toss to coat.",
+   "evidence": [
+    {
+     "kind": "instruction",
+     "text": "Stir in the tamari and toss to coat.",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "mix: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "mix: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:p2_sliced",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "2 bell peppers, sliced",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "2 bell peppers, sliced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cut: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cut: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:p3_minced",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "3 cloves garlic, minced",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "3 cloves garlic, minced",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cut: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cut: supported"
+  },
+  {
+   "candidate_id": "r_d3a7549c",
+   "constraint_id": "profile:home_cook:p4_grated",
+   "dimension": "capability",
+   "verdict": "pass",
+   "subject": "20 g fresh ginger, grated",
+   "evidence": [
+    {
+     "kind": "ingredient_line",
+     "text": "20 g fresh ginger, grated",
+     "where": "https://cookblog.fixture.test/chicken-pepper-skillet-tamari"
+    },
+    {
+     "kind": "profile",
+     "text": "cut: supported",
+     "where": "home_cook v1"
+    }
+   ],
+   "missing": null,
+   "explanation": "cut: supported"
+  }
+ ],
+ "assumptions": [
+  "kitchen changed since the search (kitchen-home@v1 -> kitchen-home@v2); rechecked",
+  "no extracted dependency graph: steps assumed to run in source order"
+ ],
+ "remaining_blockers": [],
+ "validation": {
+  "schema_ok": true,
+  "cycles": [],
+  "unsupported_steps": [],
+  "unknown_capability_steps": [],
+  "stale_snapshot": true,
+  "label_changed_on_recheck": false,
+  "label_at_search": "eligible",
+  "source_steps_mapped": true,
+  "draft": false
+ },
+ "job": null,
+ "note": "Planning artifact only: no executable robot calls. A plan under assumptions, not an execution guarantee."
+}

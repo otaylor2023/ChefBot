@@ -1,0 +1,36 @@
+{
+ "3 cracked egg(s) inside the bowl, no eggshell in it": [
+  "cracked_egg_1: inside bowl",
+  "cracked_egg_2: inside bowl",
+  "cracked_egg_3: inside bowl"
+ ],
+ "it is all inside the bowl": [
+  "milk: inside bowl"
+ ],
+ "mixed (the cracked eggs beaten)": [
+  "cracked_egg_1: beaten",
+  "cracked_egg_2: beaten",
+  "cracked_egg_3: beaten"
+ ],
+ "the pan is on a burner (lit right before the food goes in)": [
+  "pan: on burner_"
+ ],
+ "it is all inside the pan": [
+  "cracked_egg_1: inside pan",
+  "cracked_egg_2: inside pan",
+  "cracked_egg_3: inside pan"
+ ],
+ "left to cook about 10 s": [],
+ "stirred about 20 s": [],
+ "cooked to the sim's 'set' stage (150 s of heat in all), scrambled": [
+  "cracked_egg_1: cook state = set",
+  "cracked_egg_2: cook state = set",
+  "cracked_egg_3: cook state = set",
+  "cracked_egg_1: scrambled",
+  "cracked_egg_2: scrambled",
+  "cracked_egg_3: scrambled"
+ ],
+ "every burner is off": [
+  "__no_lit_burner__"
+ ]
+}

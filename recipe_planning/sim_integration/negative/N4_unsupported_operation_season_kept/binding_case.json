@@ -1,0 +1,417 @@
+{
+ "executable": false,
+ "variant": "adapted",
+ "adaptations": [
+  {
+   "omit_ingredient": "olive_oil",
+   "reason": "no oil object in the sim; brushing the pan (prepare_container) has no skill"
+  },
+  {
+   "omit_ingredient": "butter",
+   "reason": "'olive oil or butter' for the pan: dropped with the oil (the sim pan needs no fat)"
+  },
+  {
+   "omit_step": "s4",
+   "reason": "brush the skillet with olive oil: prepare_container is unsupported, oil omitted"
+  }
+ ],
+ "blockers": [
+  {
+   "kind": "ingredient",
+   "subject": "sea salt",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "ingredient",
+   "subject": "freshly ground black pepper",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s11 season",
+   "why": "'Season to taste with salt and pepper': no simulator skill for 'season' (no shaker/sprinkle skill)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  }
+ ],
+ "assumptions": [
+  "milk, plant milk, or water (1 teaspoon) is the sim's single milk item: the simulator has no amounts",
+  "'milk, plant milk, or water': using the milk alternative (milk)",
+  "'medium bowl' is the sim's bowl (the sim has one kind of bowl)",
+  "'small nonstick skillet' is the sim's pan (the sim has one kind of pan)",
+  "the recipe's whisk is the sim's ELECTRIC whisk (squeeze to run); the sim has no hand whisk",
+  "s5: 'medium' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)",
+  "preheating is not modelled: an empty pan does not heat; food heats while it is in cookware on a lit burner. The burner is lit right before the food goes in (an empty lit burner turns itself off after 30 s)",
+  "one gripper: the spatula is staged on the stove next to the pan before the burner is lit, and the emptied container is set down there, so stirring starts soon after the food goes in"
+ ],
+ "ingredients": [
+  {
+   "id": "eggs",
+   "recipe": "large eggs",
+   "quantity": "3",
+   "binding": "egg",
+   "chose": null,
+   "need": 3,
+   "in_scene": 3,
+   "objects": [
+    "egg",
+    "egg_2",
+    "egg_3"
+   ]
+  },
+  {
+   "id": "milk_or_water",
+   "recipe": "milk, plant milk, or water",
+   "quantity": "1 teaspoon",
+   "binding": "milk",
+   "chose": "milk",
+   "need": 1,
+   "in_scene": 1,
+   "objects": [
+    "milk"
+   ]
+  },
+  {
+   "id": "olive_oil",
+   "recipe": "extra-virgin olive oil",
+   "quantity": null,
+   "binding": "omitted (adaptation)",
+   "reason": "no oil object in the sim; brushing the pan (prepare_container) has no skill"
+  },
+  {
+   "id": "butter",
+   "recipe": "butter",
+   "quantity": null,
+   "binding": "omitted (adaptation)",
+   "reason": "'olive oil or butter' for the pan: dropped with the oil (the sim pan needs no fat)"
+  },
+  {
+   "id": "sea_salt",
+   "recipe": "sea salt",
+   "quantity": null,
+   "binding": "none"
+  },
+  {
+   "id": "black_pepper",
+   "recipe": "freshly ground black pepper",
+   "quantity": null,
+   "binding": "none"
+  },
+  {
+   "id": "chives",
+   "recipe": "fresh chives",
+   "quantity": null,
+   "binding": "not used by a kept step (optional)"
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "medium bowl",
+   "id": "bowl",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl"
+  },
+  {
+   "recipe": "small nonstick skillet",
+   "id": "skillet",
+   "role": "container",
+   "binding": "pan",
+   "object": "pan"
+  },
+  {
+   "recipe": "whisk",
+   "role": "tool",
+   "steps": [
+    "s3"
+   ],
+   "binding": "whisk",
+   "object": "whisk"
+  },
+  {
+   "recipe": "spatula",
+   "role": "tool",
+   "steps": [
+    "s8"
+   ],
+   "binding": "spatula",
+   "object": "spatula"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s12",
+   "verb": "cut",
+   "recipe": "Chopped fresh chives (optional, for garnish)",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s13",
+   "verb": "garnish",
+   "recipe": "garnish with chopped fresh chives, if desired",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s1",
+   "verb": "crack",
+   "recipe": "Crack the eggs into a medium bowl",
+   "after": [],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "3 cracked egg(s) inside the bowl, no eggshell in it",
+   "truth": [
+    "cracked_egg_1: inside bowl",
+    "cracked_egg_2: inside bowl",
+    "cracked_egg_3: inside bowl"
+   ],
+   "ops": [
+    [
+     "crack",
+     "egg",
+     "egg_cracker",
+     "bowl"
+    ],
+    [
+     "crack",
+     "egg_2",
+     "egg_cracker",
+     "bowl"
+    ],
+    [
+     "crack",
+     "egg_3",
+     "egg_cracker",
+     "bowl"
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "verb": "transfer",
+   "recipe": "add the milk or water",
+   "after": [
+    "s1"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the bowl",
+   "truth": [
+    "milk: inside bowl"
+   ],
+   "ops": [
+    [
+     "put",
+     "milk",
+     "bowl"
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "verb": "mix",
+   "recipe": "Whisk until smooth and combined",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "mixed (the cracked eggs beaten)",
+   "truth": [
+    "cracked_egg_1: beaten",
+    "cracked_egg_2: beaten",
+    "cracked_egg_3: beaten"
+   ],
+   "ops": [
+    [
+     "whisk",
+     "whisk",
+     "bowl",
+     40.0
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "verb": "prepare_container",
+   "recipe": "Brush a small nonstick skillet with olive oil",
+   "after": [],
+   "profile_status": "unsupported",
+   "binding": "omitted (adaptation)",
+   "reason": "brush the skillet with olive oil: prepare_container is unsupported, oil omitted",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "heat",
+   "recipe": "Bring to medium heat",
+   "after": [
+    "s4"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pan is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pan: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pan",
+     "spatula"
+    ]
+   ]
+  },
+  {
+   "id": "s6",
+   "verb": "transfer",
+   "recipe": "Pour in the eggs",
+   "after": [
+    "s3"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pan",
+   "truth": [
+    "cracked_egg_1: inside pan",
+    "cracked_egg_2: inside pan",
+    "cracked_egg_3: inside pan"
+   ],
+   "ops": [
+    [
+     "burner_on",
+     "pan"
+    ],
+    [
+     "complete",
+     "s5"
+    ],
+    [
+     "pour",
+     "bowl",
+     "pan"
+    ]
+   ]
+  },
+  {
+   "id": "s7",
+   "verb": "cook",
+   "recipe": "let them cook for a few seconds without stirring",
+   "after": [
+    "s5",
+    "s6"
+   ],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "left to cook about 10 s",
+   "truth": [],
+   "ops": [
+    [
+     "wait",
+     10
+    ]
+   ]
+  },
+  {
+   "id": "s8",
+   "verb": "cook",
+   "recipe": "Pull a rubber spatula across the bottom of the pan to form large, soft curds",
+   "after": [
+    "s5",
+    "s7"
+   ],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "stirred about 20 s",
+   "truth": [],
+   "ops": [
+    [
+     "stir_in",
+     "spatula",
+     "pan",
+     20
+    ]
+   ]
+  },
+  {
+   "id": "s9",
+   "verb": "cook",
+   "recipe": "Continue cooking over medium-low heat, folding and stirring the eggs every few seconds.",
+   "after": [
+    "s5",
+    "s8"
+   ],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "cooked to the sim's 'set' stage (150 s of heat in all), scrambled",
+   "truth": [
+    "cracked_egg_1: cook state = set",
+    "cracked_egg_2: cook state = set",
+    "cracked_egg_3: cook state = set",
+    "cracked_egg_1: scrambled",
+    "cracked_egg_2: scrambled",
+    "cracked_egg_3: scrambled"
+   ],
+   "ops": [
+    [
+     "stir_until_heat",
+     "spatula",
+     "pan",
+     150,
+     75.0,
+     300
+    ]
+   ]
+  },
+  {
+   "id": "s10",
+   "verb": "turn_off",
+   "recipe": "Remove the pan from the heat",
+   "after": [
+    "s5",
+    "s7",
+    "s8",
+    "s9"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "every burner is off",
+   "truth": [
+    "__no_lit_burner__"
+   ],
+   "ops": [
+    [
+     "burner_off",
+     "pan"
+    ]
+   ]
+  },
+  {
+   "id": "s11",
+   "verb": "season",
+   "recipe": "Season to taste with salt and pepper",
+   "after": [
+    "s9"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  }
+ ],
+ "job": null,
+ "script": null,
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

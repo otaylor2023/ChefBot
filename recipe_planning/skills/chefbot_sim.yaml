@@ -11,6 +11,10 @@
 # Keys: verb, or verb/style for a more specific rule (checked first).
 name: chefbot_sim
 version: 1
+environment: simulation
+agent: kitchen_planner (symbolic + RoboCasa)
+evidence: ["chefbot/agent/tools/registry.py and chefbot/tasks/ on feat/recipe-planning (Oct 2026)"]
+default_status: unsupported
 verbs:
   heat:      {status: supported, primitives: [pick, place, turn_on], note: "pan onto a burner, burner on"}
   turn_off:  {status: supported, primitives: [turn_off], note: "burner off"}

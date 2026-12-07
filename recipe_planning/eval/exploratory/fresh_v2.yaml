@@ -1,0 +1,23 @@
+# FRESH-2: written by Claude on 2026-12-05 after the fresh-1 fixes and BEFORE any parser or agent saw these.
+# Not used for debugging. Agent-authored expectations, NOT reviewed by Jack.
+version: explore-fresh-2
+label_by: claude
+reviewed_by_jack: false
+cases:
+- {id: M01, cat: diet, live: true, turns: ["my husband won't eat pork and our son is lactose intolerant, dinner for three"], servings: 3,
+   hard: [{kind: diet, value: pork_free, scope: husband}, {kind: diet, value: dairy_free, scope: son}]}
+- {id: M02, cat: diet, turns: ["she avoids gluten, so make it safe for her"], hard: [{kind: diet, value: gluten_free}]}
+- {id: M03, cat: history, live: true, turns: ["ate thai yesterday and indian today, so neither of those please"],
+   recent: [thai, indian], variety: {mode: different, avoid: [thai, indian], force: either},
+   must_not: [{kind: cuisine, value: thai, why: "history"}, {kind: cuisine, value: indian, why: "history"}]}
+- {id: M04, cat: pantry, live: true, turns: ["there's a half bag of frozen peas and some leftover ham, lunch?"],
+   soft: [{kind: require_ingredient, value: pea}], tolerated: [{kind: require_ingredient, value: ham}]}
+- {id: M05, cat: followup, live: true, turns: ["salmon dinner for 2", "hmm, make it chicken instead"], servings: 2,
+   soft: [{kind: require_ingredient, value: chicken}], must_not: [{kind: require_ingredient, value: salmon, why: "replaced"}]}
+- {id: M06, cat: followup, turns: ["vegan brownies", "and no nuts in them please"], hard: [{kind: diet, value: vegan}, {kind: diet, value: nut_free}]}
+- {id: M07, cat: time, live: true, turns: ["need dinner on the table in half an hour, crispy if possible"],
+   hard: [{kind: max_time, value: "30"}], unsupported: [{match: crisp, force: soft}]}
+- {id: M08, cat: conflict, turns: ["vegan omelet with real eggs"], hard: [{kind: diet, value: vegan}], clarify: required}
+- {id: M09, cat: craving, live: true, turns: ["something creamy and comforting, it's raining"],
+   unsupported: [{match: cream, force: soft}, {match: comfort, force: soft}]}
+- {id: M10, cat: vague, turns: ["no idea, you pick, just nothing with mushrooms"], hard: [{kind: exclude_ingredient, value: mushroom}], clarify: ok}

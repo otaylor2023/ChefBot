@@ -1,0 +1,29 @@
+# One of everything the simulator has (within each fixture's slots; foods nested in containers take no slot).
+# Used only to report a published recipe's INTRINSIC blockers, not scene gaps.
+kitchen: default
+objects:
+  - {name: milk, in: fridge}
+  - {name: butter, in: fridge}
+  - {name: cheese, in: fridge}
+  - {name: egg_cracker, kind: "egg cracker", on: counter_1}
+  - {name: egg_bowl, kind: bowl, on: counter_1}
+  - {name: egg, in: egg_bowl}
+  - {name: egg_2, kind: egg, in: egg_bowl}
+  - {name: egg_3, kind: egg, in: egg_bowl}
+  - {name: egg_4, kind: egg, in: egg_bowl}
+  - {name: whisk, on: counter_1}
+  - {name: plate, on: counter_1}
+  - {name: mug, on: counter_1}
+  - {name: pan, on: counter_2}
+  - {name: spatula, on: counter_2}
+  - {name: spoon, on: counter_2}
+  - {name: wooden_spoon, kind: "wooden spoon", on: counter_2}
+  - {name: veg_bowl, kind: bowl, on: counter_2}
+  - {name: onion, in: veg_bowl}
+  - {name: onion_2, kind: onion, in: veg_bowl}
+  - {name: tomato, in: veg_bowl}
+  - {name: potato, in: veg_bowl}
+  - {name: pot, on: table}
+  - {name: water, in: pot}
+  - {name: bowl, on: table}
+  - {name: bowl_2, kind: bowl, on: table}

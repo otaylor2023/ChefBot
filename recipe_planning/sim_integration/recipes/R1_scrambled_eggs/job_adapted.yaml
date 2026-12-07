@@ -1,0 +1,144 @@
+name: how_to_make_scrambled_eggs_adapted
+goal: 'How to Make Scrambled Eggs (ADAPTED for the simulator: see source.adaptations)'
+limits:
+  max_turns: 400
+steps:
+- id: s1
+  goal: Crack the eggs into a medium bowl
+  done_when: 3 cracked egg(s) inside the bowl, no eggshell in it
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+- id: s2
+  goal: add the milk or water
+  done_when: it is all inside the bowl
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s1
+- id: s3
+  goal: Whisk until smooth and combined
+  done_when: mixed (the cracked eggs beaten)
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s2
+- id: s5
+  goal: Bring to medium heat
+  done_when: the pan is on a burner (lit right before the food goes in)
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+- id: s6
+  goal: Pour in the eggs
+  done_when: it is all inside the pan
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s3
+- id: s7
+  goal: let them cook for a few seconds without stirring
+  done_when: left to cook about 10 s
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s5
+  - s6
+- id: s8
+  goal: Pull a rubber spatula across the bottom of the pan to form large, soft curds
+  done_when: stirred about 20 s
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s5
+  - s7
+- id: s9
+  goal: Continue cooking over medium-low heat, folding and stirring the eggs every few seconds.
+  done_when: cooked to the sim's 'set' stage (150 s of heat in all), scrambled
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s5
+  - s8
+- id: s10
+  goal: Remove the pan from the heat
+  done_when: every burner is off
+  hint: 'ADAPTED variant: omitted extra-virgin olive oil, butter, sea salt, freshly ground black pepper (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s5
+  - s7
+  - s8
+  - s9
+symbolic:
+  kitchen: default
+  objects:
+  - name: egg
+    in: fridge
+  - name: egg_2
+    kind: egg
+    in: fridge
+  - name: egg_3
+    kind: egg
+    in: fridge
+  - name: milk
+    'on': counter_1
+  - name: egg_cracker
+    kind: egg cracker
+    'on': counter_1
+  - name: bowl
+    'on': counter_1
+  - name: whisk
+    'on': counter_1
+  - name: pan
+    'on': counter_2
+  - name: spatula
+    'on': counter_2
+  success:
+    require:
+    - 'cracked_egg_1: inside pan'
+    - 'cracked_egg_2: inside pan'
+    - 'cracked_egg_3: inside pan'
+    - 'cracked_egg_1: beaten'
+    - 'cracked_egg_2: beaten'
+    - 'cracked_egg_3: beaten'
+    - 'cracked_egg_1: cook state = set'
+    - 'cracked_egg_2: cook state = set'
+    - 'cracked_egg_3: cook state = set'
+    - 'cracked_egg_1: scrambled'
+    - 'cracked_egg_2: scrambled'
+    - 'cracked_egg_3: scrambled'
+    - 'milk: inside pan'
+    forbid:
+    - overcooked
+    - burnt
+    - splattered
+    - has eggshell in it
+    - 'fridge: open'
+    - 'burner_\w+: on'
+source:
+  compiled_from: recipe_planning actions.json via recipe_ir/to_sim.py
+  variant: adapted
+  adaptations:
+    omit_ingredients:
+    - id: olive_oil
+      reason: no oil object in the sim; brushing the pan (prepare_container) has no skill
+    - id: butter
+      reason: '''olive oil or butter'' for the pan: dropped with the oil (the sim pan needs no fat)'
+    - id: sea_salt
+      reason: no seasoning skill and salt is not a sim object
+    - id: black_pepper
+      reason: no seasoning skill and pepper is not a sim object
+    omit_steps:
+    - id: s4
+      reason: 'brush the skillet with olive oil: prepare_container is unsupported, oil omitted'
+    - id: s11
+      reason: 'season to taste: no seasoning skill'
+  constraints:
+    repo: ChefBot
+    commit: c5fac1a
+    dirty: false
+    files:
+    - chefbot/environments/symbolic/world.py
+    - chefbot/environments/symbolic/timing.yaml
+    - chefbot/environments/symbolic/kitchens/default.yaml
+    - chefbot/skills/*/robotapi_v1/skill.yaml
+    - chefbot/tools/*/*.yaml

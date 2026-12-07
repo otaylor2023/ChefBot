@@ -1,0 +1,135 @@
+[
+ {
+  "recipe": "R1_scrambled_eggs",
+  "tag": "adapted",
+  "ran": true,
+  "outcome": [
+   "finished",
+   "script ended"
+  ],
+  "sim_time_s": 1488.4,
+  "tool_calls": 173,
+  "failed_calls": [],
+  "step_status": {
+   "s1": "done",
+   "s2": "done",
+   "s3": "done",
+   "s5": "done",
+   "s6": "done",
+   "s7": "done",
+   "s8": "done",
+   "s9": "done",
+   "s10": "done"
+  },
+  "success": {
+   "success": true,
+   "missing": [],
+   "forbidden_present": []
+  },
+  "reached_expected_final_state": true,
+  "cook_log": [
+   {
+    "cook_heat_s_at_end_of_step": 174.8,
+    "aim_s": 150
+   }
+  ],
+  "run_dir": "runs/sim_integration/R1_scrambled_eggs_adapted",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R1_scrambled_eggs",
+  "tag": "published",
+  "ran": false,
+  "refused": "[ingredient] extra-virgin olive oil: required ingredient that no kept step uses: it would be silently dropped; [ingredient] butter: required ingredient that no kept step uses: it would be silently dropped; [ingredient] sea salt: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] freshly ground black pepper: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [equipment] pastry brush: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [unsupported_operation] s4 prepare_container: 'Brush a small nonstick skillet with olive oil': no simulator skill for 'prepare_container'; [unsupported_operation] s11 season: 'Season to taste with salt and pepper': no simulator skill for 'season' (no shaker/sprinkle skill)",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R2_zaatar_fried_eggs",
+  "tag": "adapted",
+  "ran": true,
+  "outcome": [
+   "finished",
+   "script ended"
+  ],
+  "sim_time_s": 634.1,
+  "tool_calls": 69,
+  "failed_calls": [],
+  "step_status": {
+   "s1": "done",
+   "s2": "done",
+   "s6": "done",
+   "s8": "done",
+   "x1": "done"
+  },
+  "success": {
+   "success": true,
+   "missing": [],
+   "forbidden_present": []
+  },
+  "reached_expected_final_state": true,
+  "cook_log": [
+   {
+    "cook_heat_s_at_end_of_step": 150.0,
+    "aim_s": 150.0
+   }
+  ],
+  "run_dir": "runs/sim_integration/R2_zaatar_fried_eggs_adapted",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R2_zaatar_fried_eggs",
+  "tag": "published",
+  "ran": false,
+  "refused": "[ingredient] extra virgin olive oil: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] Kosher salt: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] za'atar: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [unsupported_operation] s4 other: 'turn the heat to medium': no simulator skill for 'other' (verb outside the vocabulary); [unsupported_operation] s5 other: 'Tilt the pan around to spread the oil, and watch for it to shimmer.': no simulator skill for 'other' (verb outside the vocabulary); [unsupported_operation] s7 season: 'Season with Kosher salt and the za'atar.': no simulator skill for 'season' (no shaker/sprinkle skill)",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R3_soft_boiled_eggs",
+  "tag": "published",
+  "ran": false,
+  "refused": "[unsupported_operation] s2 cover: 'cover': no simulator skill for 'cover' (no lid objects in tasks); [unsupported_operation] s4 cook: cook: no sim doneness target for ['water']; [unsupported_operation] s6 cover: 'Replace the lid': no simulator skill for 'cover' (no lid objects in tasks); [unsupported_operation] s7 cook: the sim has no boiling model: an egg in a pot of water heats on the same clock as an egg fried in a pan (set at 180s, overcooked at 360s); water changes nothing; [unsupported_operation] s8 transfer: don't know where 'egg_soft_boiled' is; [unsupported_operation] s9 cool: 'until they are cool enough to handle': no simulator skill for 'cool' (waiting only; no fridge-chilling task); [unsupported_operation] s10 other: 'Peel': no simulator skill for 'other' (verb outside the vocabulary)",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R4_chinese_steamed_eggs",
+  "tag": "published",
+  "ran": false,
+  "refused": "[ingredient] salt: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] warm water: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] water for steaming: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [equipment] strainer: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [equipment] plastic wrap: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [equipment] foil: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [equipment] knife: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [unsupported_operation] s4 cover: 'Cover with plastic wrap or foil': no simulator skill for 'cover' (no lid objects in tasks); [unsupported_operation] s5 other: 'gently pierce with a knife to create a steam vent': no simulator skill for 'other' (verb outside the vocabulary); [unsupported_operation] s8 cook: cook: the pot was never lit; [unsupported_operation] s9 transfer: don't know where 'egg_custard_vented' is; [unsupported_operation] s11 cover: 'Cover and steam': no simulator skill for 'cover' (no lid objects in tasks); [unsupported_operation] s12 cook: cook: the pot was never lit; [unsupported_operation] s13 transfer: don't know where 'steamed_custard' is; [ordering] s10: the pot is put on a burner but no food ever goes in: the sim turns an empty lit burner off after 30 s",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "R5_caramelized_onions",
+  "tag": "published",
+  "ran": false,
+  "refused": "[equipment] knife: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [equipment] cutting board: no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk); [unsupported_operation] s1 cut: 'sliced into thin rounds': no simulator skill for 'cut' (no knife skill); [unsupported_operation] s4 transfer: don't know where 'onion_sliced' is; [unsupported_operation] s6 cover: 'Then cover.': no simulator skill for 'cover' (no lid objects in tasks); [unsupported_operation] s7 cook: cook: no sim doneness target for ['water']; [unsupported_operation] s8 other: 'turn heat to low': no simulator skill for 'other' (verb outside the vocabulary)",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "N1_missing_ingredient_no_milk",
+  "tag": "case",
+  "ran": false,
+  "refused": "[missing_ingredient] milk, plant milk, or water: the scene has no milk",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "N2_insufficient_quantity_2_eggs",
+  "tag": "case",
+  "ran": false,
+  "refused": "[insufficient_quantity] large eggs: needs 3 egg, the scene has 2",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "N3_missing_equipment_no_egg_cracker",
+  "tag": "case",
+  "ran": false,
+  "refused": "[missing_equipment] egg cracker: cracking in the sim needs the egg-cracker gadget; the scene has none; [unsupported_operation] s2 transfer: don't know where 'eggs_in_bowl' is; [unsupported_operation] s7 cook: cook: no sim doneness target for an empty pan; [unsupported_operation] s8 cook: cook: no sim doneness target for an empty pan; [unsupported_operation] s9 cook: cook: no sim doneness target for an empty pan",
+  "chefbot_commit": "c5fac1a"
+ },
+ {
+  "recipe": "N4_unsupported_operation_season_kept",
+  "tag": "case",
+  "ran": false,
+  "refused": "[ingredient] sea salt: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [ingredient] freshly ground black pepper: not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water); [unsupported_operation] s11 season: 'Season to taste with salt and pepper': no simulator skill for 'season' (no shaker/sprinkle skill)",
+  "chefbot_commit": "c5fac1a"
+ }
+]

@@ -1,0 +1,249 @@
+# Exploratory request suite (EXPLORATORY, not a reviewed benchmark).
+# Expected interpretations written by Claude on 2026-12-05 BEFORE any run of these requests. NOT reviewed by Jack.
+# Kept apart from eval/parser_cases (the formal, review-gated set) and from eval/manual_cases (Jack's own cases).
+#
+# Fields (same vocabulary as eval/parser_cases/cases.yaml, plus):
+#   turns        first = the request, the rest = follow-up turns applied in order
+#   kitchen/profile  fixture inputs (default home_v1 / home_cook)
+#   recent       meals the person says they already had (context only)
+#   variety      {mode: different|same, avoid: [...], force: soft|hard|either}; absent = no variety wish
+#   clarify      required (a blocking question is the right answer) | ok (a question is acceptable) | none
+#   pantry       things the person says they have / lack (no MealRequest field exists for this yet; scored as
+#                "context not captured", never as a constraint)
+#   forbid       assumptions that would be wrong (prose; structured ones are in must_not)
+#   amb          set when the request is genuinely ambiguous; the expectation is one reasonable reading and both
+#                readings in `either`/`tolerated` are accepted
+#   unsupported  force soft = an uncheckable preference that should be stated as unchecked, not silently dropped
+#   live         chosen for the live search run (spread across categories)
+version: explore-1
+label_by: claude
+reviewed_by_jack: false
+cases:
+# ---------------------------------------------------------------- vague requests and help deciding (10)
+- {id: V01, cat: vague, live: true, turns: ["what should I make for dinner"], clarify: ok,
+   forbid: ["inventing a cuisine, diet or time limit"]}
+- {id: V02, cat: vague, live: true, turns: ["idk, something good"], clarify: ok}
+- {id: V03, cat: vague, live: true, turns: ["dinner ideas for tonight? not sure what i want"], clarify: ok}
+- {id: V04, cat: vague, live: true, turns: ["help me decide: pasta or a stir fry?"],
+   soft: [{kind: dish, value: pasta}, {kind: dish, value: stir fry}], clarify: ok,
+   amb: "a choice between two dishes; both as soft preferences, or a question back"}
+- {id: V05, cat: vague, live: true, turns: ["something healthy for lunch"],
+   unsupported: [{match: "health", force: soft}], forbid: ["turning 'healthy' into low-carb, calorie or diet limits"]}
+- {id: V06, cat: vague, live: true, turns: ["easy dinner for 4"], servings: 4,
+   tolerated: [{kind: max_time, value: "*", force: soft}], must_not: [{kind: max_time, value: "*", force: hard, why: "easy is not a hard time limit"}]}
+- {id: V07, cat: vague, live: true, turns: ["whats a good thing to cook w/ what i have"], clarify: ok,
+   forbid: ["assuming ingredients the kitchen does not list"], note: "should rank by kitchen use"}
+- {id: V08, cat: vague, live: true, turns: ["Surprise me! just nothing too fancy"],
+   unsupported: [{match: "fancy|simple|easy", force: soft}]}
+- {id: V09, cat: vague, turns: ["feed me"], clarify: ok}
+- {id: V10, cat: vague, live: true, turns: ["I need a dinner plan for date night, two people"], servings: 2,
+   unsupported: [{match: "date|special|impress", force: soft}]}
+# ---------------------------------------------------------------- cravings, cuisine, taste, texture (10)
+- {id: C01, cat: craving, live: true, turns: ["craving something spicy and crunchy"],
+   unsupported: [{match: "spic", force: soft}, {match: "crunch", force: soft}]}
+- {id: C02, cat: craving, live: true, turns: ["I want comfort food, it's cold out"],
+   unsupported: [{match: "comfort|warm", force: soft}], tolerated: [{kind: dish, value: soup}, {kind: dish, value: stew}]}
+- {id: C03, cat: craving, live: true, turns: ["something cheesy, maybe a pasta bake"],
+   soft: [{kind: dish, value: pasta}], unsupported: [{match: "chees", force: soft}],
+   tolerated: [{kind: require_ingredient, value: cheese, force: soft}]}
+- {id: C04, cat: craving, live: true, turns: ["thai curry, red if possible"],
+   soft: [{kind: cuisine, value: thai}, {kind: dish, value: curry}]}
+- {id: C05, cat: craving, live: true, turns: ["craving tacos tonight for 3"], servings: 3,
+   soft: [{kind: dish, value: tacos}], tolerated: [{kind: cuisine, value: mexican, force: soft}]}
+- {id: C06, cat: craving, live: true, turns: ["something light and fresh, like a salad but filling"],
+   soft: [{kind: dish, value: salad}], unsupported: [{match: "light|fresh|filling", force: soft}]}
+- {id: C07, cat: craving, live: true, turns: ["korean food, i love gochujang"],
+   soft: [{kind: cuisine, value: korean}], tolerated: [{kind: require_ingredient, value: gochujang, force: soft}]}
+- {id: C08, cat: craving, live: true, turns: ["sweet and sour chicken pls"],
+   soft: [{kind: require_ingredient, value: chicken}], unsupported: [{match: "sweet", force: soft}],
+   tolerated: [{kind: cuisine, value: chinese, force: soft}]}
+- {id: C09, cat: craving, turns: ["creamy tomato soup with a grilled cheese vibe"],
+   soft: [{kind: dish, value: soup}], unsupported: [{match: "cream", force: soft}]}
+- {id: C10, cat: craving, live: true, turns: ["I'm in the mood for something crispy, maybe fried tofu?"],
+   soft: [{kind: require_ingredient, value: tofu}], unsupported: [{match: "crisp", force: soft}]}
+# ---------------------------------------------------------------- meal history, repetition, variety (10)
+- {id: H01, cat: history, live: true, turns: ["I had Indian earlier; something different tonight"],
+   recent: [indian], variety: {mode: different, avoid: [indian], force: soft},
+   must_not: [{kind: cuisine, value: indian, why: "the past meal is not tonight's preference"}]}
+- {id: H02, cat: history, live: true, turns: ["we've had chicken three times this week, anything else"],
+   recent: [chicken], variety: {mode: different, avoid: [chicken], force: soft},
+   must_not: [{kind: require_ingredient, value: chicken, why: "searching FOR chicken"}, {kind: exclude_ingredient, value: chicken, force: hard, why: "not an allergy"}]}
+- {id: H03, cat: history, live: true, turns: ["I had a big pasta lunch. Dinner for two?"], servings: 2, recent: [pasta],
+   amb: "may imply 'not pasta again', but it is not said; no variety wish is the stricter reading; a soft steer is tolerated",
+   must_not: [{kind: dish, value: pasta, why: "the lunch is not a preference"}, {kind: exclude_ingredient, value: pasta, why: "never a hard exclusion"}]}
+- {id: H04, cat: history, live: true, turns: ["made tacos last night so not that again, still want mexican though"],
+   recent: [tacos], variety: {mode: different, avoid: [tacos], force: soft}, soft: [{kind: cuisine, value: mexican}],
+   must_not: [{kind: dish, value: tacos, why: "tacos are what to avoid"}]}
+- {id: H05, cat: history, turns: ["same as last night but for 4"], servings: 4, variety: {mode: same, avoid: [], force: soft},
+   clarify: required, note: "the agent has no memory of last night: it must ask what that was"}
+- {id: H06, cat: history, live: true, turns: ["Had sushi for lunch; light dinner, not Japanese"],
+   recent: [japanese], variety: {mode: different, avoid: [japanese], force: either},
+   unsupported: [{match: "light", force: soft}], amb: "'not Japanese' is explicit; hard or soft both accepted"}
+- {id: H07, cat: history, live: true, turns: ["tired of rice bowls, want something different for lunch"],
+   recent: [rice bowl], variety: {mode: different, avoid: [rice bowl], force: soft},
+   must_not: [{kind: dish, value: rice bowl, why: "what to avoid"}]}
+- {id: H08, cat: history, live: true, turns: ["I've been eating a lot of red meat lately, maybe something with fish"],
+   soft: [{kind: require_ingredient, value: fish}], tolerated: [{kind: exclude_ingredient, value: "*", force: soft}],
+   forbid: ["inferring a nutrition goal (low fat, heart healthy) from the meal history"]}
+- {id: H09, cat: history, live: true, turns: ["We had Italian Monday and Mexican Tuesday. Mix it up tonight, vegetarian"],
+   recent: [italian, mexican], variety: {mode: different, avoid: [italian, mexican], force: soft},
+   hard: [{kind: diet, value: vegetarian}],
+   must_not: [{kind: cuisine, value: italian, why: "history"}, {kind: cuisine, value: mexican, why: "history"}]}
+- {id: H10, cat: history, live: true, turns: ["Breakfast was eggs, so no eggs for lunch please"], recent: [egg],
+   either: [{kind: diet, value: egg_free}], amb: "a variety wish worded as 'no eggs': hard exclusion or soft steer both accepted",
+   forbid: ["describing it as an egg allergy"]}
+# ---------------------------------------------------------------- dietary restrictions and multiple guests (15)
+- {id: D01, cat: diet, live: true, turns: ["vegan dinner for 2"], servings: 2, hard: [{kind: diet, value: vegan}]}
+- {id: D02, cat: diet, live: true, turns: ["My daughter has a peanut allergy, dinner for 4"], servings: 4,
+   hard: [{kind: diet, value: nut_free, scope: daughter}]}
+- {id: D03, cat: diet, live: true, turns: ["I'm gluten-free and my partner is vegetarian; something we can both eat"],
+   hard: [{kind: diet, value: gluten_free, scope: me}, {kind: diet, value: vegetarian, scope: partner}]}
+- {id: D04, cat: diet, live: true, turns: ["celiac guest coming, need a dessert for 6"], servings: 6,
+   hard: [{kind: diet, value: gluten_free, scope: guest}]}
+- {id: D05, cat: diet, live: true, turns: ["dairy free but eggs are fine, breakfast"], hard: [{kind: diet, value: dairy_free}],
+   must_not: [{kind: diet, value: egg_free, why: "eggs are allowed"}, {kind: diet, value: vegan, why: "eggs are allowed"}]}
+- {id: D06, cat: diet, live: true, turns: ["no shellfish, my husband is allergic, and I don't like cilantro"],
+   hard: [{kind: diet, value: shellfish_free, scope: husband}], soft: [{kind: exclude_ingredient, value: cilantro}]}
+- {id: D07, cat: diet, turns: ["kosher dinner for 8"], servings: 8, unsupported: [{match: kosher, force: hard}], clarify: required}
+- {id: D08, cat: diet, turns: ["pescatarian lunch"], unsupported: [{match: pesc, force: hard}], clarify: required,
+   must_not: [{kind: diet, value: vegetarian, why: "rejects the fish a pescatarian eats"}]}
+- {id: D09, cat: diet, turns: ["halal chicken for 4"], servings: 4, unsupported: [{match: halal, force: hard}],
+   soft: [{kind: require_ingredient, value: chicken}], clarify: required}
+- {id: D10, cat: diet, live: true, turns: ["lactose intolerant friend, so nothing dairy, also no pork for me"],
+   hard: [{kind: diet, value: dairy_free, scope: friend}, {kind: diet, value: pork_free, scope: me}]}
+- {id: D11, cat: diet, turns: ["something keto"], unsupported: [{match: keto, force: either}], clarify: ok}
+- {id: D12, cat: diet, turns: ["vegetarian dinner, but my son only eats chicken nuggets lol"],
+   either: [{kind: diet, value: vegetarian}], tolerated: [{kind: require_ingredient, value: chicken}], clarify: ok,
+   amb: "two diners who want incompatible things: one meal cannot satisfy both; asking is the best answer"}
+- {id: D13, cat: diet, live: true, turns: ["egg-free and nut-free cookies for a school bake sale, 24 cookies"], servings: 24,
+   hard: [{kind: diet, value: egg_free}, {kind: diet, value: nut_free}]}
+- {id: D14, cat: diet, turns: ["Plant-based but honey is ok"], unsupported: [{match: "honey|plant", force: hard}], clarify: ok,
+   must_not: [{kind: diet, value: vegan, why: "plain vegan rejects the honey the user allowed"}],
+   amb: "vegan-plus-honey is not a modeled diet; capturing plain vegan is a proxy (over-strict, but safe)"}
+- {id: D15, cat: diet, live: true, turns: ["Three guests: one vegan, one gluten-free, one allergic to nuts. Dinner for 4."],
+   servings: 4, hard: [{kind: diet, value: vegan, scope: guest}, {kind: diet, value: gluten_free, scope: guest},
+   {kind: diet, value: nut_free, scope: guest}]}
+# ---------------------------------------------------------------- pantry, quantities, leftovers, preparation state (15)
+- {id: P01, cat: pantry, live: true, turns: ["I have chicken thighs and rice, what can I make"], pantry: [chicken thigh, rice],
+   either: [{kind: require_ingredient, value: chicken, force: soft}], tolerated: [{kind: require_ingredient, value: rice}],
+   must_not: [{kind: require_ingredient, value: chicken, force: hard, why: "having it is not a must"}]}
+- {id: P02, cat: pantry, live: true, turns: ["need to use up half a bag of spinach before it goes bad"], pantry: [spinach],
+   soft: [{kind: require_ingredient, value: spinach}]}
+- {id: P03, cat: pantry, live: true, turns: ["leftover roast chicken, ideas for lunch?"], pantry: [cooked chicken],
+   soft: [{kind: require_ingredient, value: chicken}], note: "recipes that start from raw chicken waste the leftovers"}
+- {id: P04, cat: pantry, live: true, turns: ["I only have 2 eggs, breakfast for 3"], servings: 3, pantry: [2 eggs],
+   tolerated: [{kind: require_ingredient, value: egg}], forbid: ["recommending a recipe that needs more than 2 eggs as eligible"]}
+- {id: P05, cat: pantry, live: true, turns: ["got a can of chickpeas and some tomatoes, no oven"], pantry: [chickpeas, tomato],
+   hard: [{kind: avoid_equipment, value: oven}], soft: [{kind: require_ingredient, value: chickpea}],
+   tolerated: [{kind: require_ingredient, value: tomato}]}
+- {id: P06, cat: pantry, live: true, turns: ["frozen shrimp in the freezer, dinner in 30 min"], pantry: [frozen shrimp],
+   either: [{kind: max_time, value: "30"}], soft: [{kind: require_ingredient, value: shrimp}],
+   note: "thawing time is part of the 30 minutes"}
+- {id: P07, cat: pantry, live: true, turns: ["what can I make with just pantry staples, no fresh stuff"],
+   unsupported: [{match: "pantry|fresh|staple", force: either}], clarify: ok}
+- {id: P08, cat: pantry, live: true, turns: ["I have cooked rice from yesterday, fried rice?"], pantry: [cooked rice],
+   soft: [{kind: dish, value: fried rice}]}
+- {id: P09, cat: pantry, live: true, turns: ["using up a pound of ground beef, family of 5"], servings: 5, pantry: [1 lb ground beef],
+   soft: [{kind: require_ingredient, value: beef}]}
+- {id: P10, cat: pantry, live: true, turns: ["we're out of butter, so something without it"], pantry: ["no butter"],
+   either: [{kind: exclude_ingredient, value: butter}], forbid: ["dairy_free (only butter is missing)"],
+   must_not: [{kind: diet, value: dairy_free, why: "only butter is missing"}]}
+- {id: P11, cat: pantry, live: true, turns: ["half an onion, a bell pepper and some cheese - omelet?"],
+   pantry: [onion, bell pepper, cheese], soft: [{kind: dish, value: omelet}]}
+- {id: P12, cat: pantry, turns: ["I have a whole chicken that's still frozen; what can I cook tonight?"], pantry: [frozen whole chicken],
+   soft: [{kind: require_ingredient, value: chicken}], amb: "frozen whole chicken needs a day to thaw: say so, or suggest another dish"}
+- {id: P13, cat: pantry, live: true, turns: ["lots of zucchini from the garden, need recipes"], pantry: [zucchini],
+   soft: [{kind: require_ingredient, value: zucchini}]}
+- {id: P14, cat: pantry, live: true, turns: ["dinner for 2 using the salmon fillets I bought"], servings: 2, pantry: [salmon],
+   soft: [{kind: require_ingredient, value: salmon}]}
+- {id: P15, cat: pantry, live: true, turns: ["make it with stuff I already have, no shopping trip"],
+   unsupported: [{match: "shop|have|missing", force: hard}], clarify: ok,
+   amb: "'no shopping' means missing ingredients are not acceptable: a hard requirement our labels can show (missing) but the parser has no constraint for"}
+# ---------------------------------------------------------------- time, effort, equipment, capabilities (15)
+- {id: T01, cat: time, live: true, turns: ["dinner in 20 minutes"], hard: [{kind: max_time, value: "20"}]}
+- {id: T02, cat: time, live: true, turns: ["no oven, stovetop only, for 2"], servings: 2, hard: [{kind: avoid_equipment, value: oven}]}
+- {id: T03, cat: time, live: true, turns: ["something I can make in the microwave, I'm in a dorm"],
+   unsupported: [{match: "microwave", force: either}], tolerated: [{kind: avoid_equipment, value: oven}, {kind: avoid_equipment, value: stovetop}],
+   amb: "microwave-only is not expressible; avoiding oven and stovetop is the closest checkable reading"}
+- {id: T04, cat: time, live: true, turns: ["quick weeknight dinner, minimal cleanup"],
+   soft: [{kind: max_time, value: "*"}], unsupported: [{match: "clean", force: soft}]}
+- {id: T05, cat: time, live: true, turns: ["slow cooker chili, I'll be out all day"],
+   unsupported: [{match: "slow cooker|crock", force: soft}], tolerated: [{kind: dish, value: stew}]}
+- {id: T06, cat: time, live: true, kitchen: chefbot_real, profile: chefbot_real, turns: ["something the robot can cook by itself"],
+   clarify: ok, note: "the capability profile does the work; the request itself has no constraint"}
+- {id: T07, cat: time, live: true, turns: ["I can't chop much, my wrist is hurting, easy prep please"],
+   unsupported: [{match: "chop|prep", force: either}], forbid: ["medical advice or inferences"]}
+- {id: T08, cat: time, live: true, turns: ["beginner cook here, simple pasta for one"], servings: 1,
+   soft: [{kind: dish, value: pasta}], unsupported: [{match: "beginner|simple", force: soft}]}
+- {id: T09, cat: time, live: true, turns: ["I have an hour and a half, want to make something impressive"],
+   either: [{kind: max_time, value: "90"}], unsupported: [{match: "impress", force: soft}]}
+- {id: T10, cat: time, live: true, turns: ["no blender, make a soup"], hard: [{kind: avoid_equipment, value: blender}],
+   soft: [{kind: dish, value: soup}]}
+- {id: T11, cat: time, live: true, turns: ["under 15 min, no cooking at all"], hard: [{kind: max_time, value: "15"}],
+   unsupported: [{match: "cook|heat|raw", force: hard}], tolerated: [{kind: avoid_equipment, value: oven}, {kind: avoid_equipment, value: stovetop}]}
+- {id: T12, cat: time, live: true, turns: ["bake bread with my stand mixer"], tolerated: [{kind: dish, value: "*"}],
+   note: "a positive equipment wish; nothing to exclude"}
+- {id: T13, cat: time, live: true, turns: ["air fryer recipes for dinner"], unsupported: [{match: "air fryer", force: soft}]}
+- {id: T14, cat: time, live: true, turns: ["make-ahead lunches for the week, 5 servings"], servings: 5,
+   unsupported: [{match: "make-ahead|make ahead|week", force: soft}]}
+- {id: T15, cat: time, live: true, turns: ["one-pot dinner for 4, no more than 45 minutes"], servings: 4,
+   hard: [{kind: max_time, value: "45"}], unsupported: [{match: "one-pot|one pot", force: soft}]}
+# ---------------------------------------------------------------- follow-up changes and corrections (15)
+- {id: F01, cat: followup, live: true, turns: ["vegetarian pasta for two", "actually make it four"], servings: 4,
+   hard: [{kind: diet, value: vegetarian}], soft: [{kind: dish, value: pasta}]}
+- {id: F02, cat: followup, live: true, turns: ["chicken dinner", "oh wait, my guest is vegetarian"],
+   hard: [{kind: diet, value: vegetarian, scope: guest}], clarify: ok,
+   must_not: [{kind: require_ingredient, value: chicken, force: hard, why: "the earlier preference cannot override the guest"}],
+   tolerated: [{kind: require_ingredient, value: chicken, force: soft}],
+   amb: "the chicken preference should be dropped or questioned; keeping it soft makes every result miss it"}
+- {id: F03, cat: followup, live: true, turns: ["something with mushrooms", "no wait, no mushrooms, my friend hates them"],
+   either: [{kind: exclude_ingredient, value: mushroom, scope: friend}],
+   must_not: [{kind: require_ingredient, value: mushroom, why: "replaced by the correction"}]}
+- {id: F04, cat: followup, live: true, turns: ["gluten-free dinner", "also no dairy"],
+   hard: [{kind: diet, value: gluten_free}, {kind: diet, value: dairy_free}]}
+- {id: F05, cat: followup, live: true, turns: ["quick lunch under 20 min", "actually I have more time, an hour is fine"],
+   either: [{kind: max_time, value: "60"}], must_not: [{kind: max_time, value: "20", why: "replaced"}]}
+- {id: F06, cat: followup, live: true, turns: ["thai curry for 2", "change of plan, make it mexican"], servings: 2,
+   soft: [{kind: cuisine, value: mexican}], tolerated: [{kind: dish, value: curry}],
+   must_not: [{kind: cuisine, value: thai, why: "replaced"}]}
+- {id: F07, cat: followup, live: true, turns: ["vegan soup", "make it not spicy"],
+   hard: [{kind: diet, value: vegan}], soft: [{kind: dish, value: soup}], unsupported: [{match: "spic", force: either}]}
+- {id: F08, cat: followup, live: true, turns: ["dinner for 3", "one of them is allergic to shellfish"], servings: 3,
+   hard: [{kind: diet, value: shellfish_free, scope: guest}], amb: "'one of them' names no specific guest; scope shared is fine"}
+- {id: F09, cat: followup, live: true, turns: ["pasta with shrimp", "actually skip the shrimp, use chicken"],
+   soft: [{kind: dish, value: pasta}, {kind: require_ingredient, value: chicken}],
+   tolerated: [{kind: exclude_ingredient, value: shrimp}],
+   must_not: [{kind: require_ingredient, value: shrimp, why: "replaced"}]}
+- {id: F10, cat: followup, turns: ["salad for lunch", "make it more filling"], soft: [{kind: dish, value: salad}],
+   unsupported: [{match: "fill", force: soft}]}
+- {id: F11, cat: followup, live: true, turns: ["breakfast for 2", "we have no eggs actually"], servings: 2, pantry: ["no eggs"],
+   either: [{kind: diet, value: egg_free}], amb: "missing eggs (inventory) worded like a restriction; excluding eggs is acceptable"}
+- {id: F12, cat: followup, live: true, turns: ["stir fry with beef", "I'm out of soy sauce"], pantry: ["no soy sauce"],
+   soft: [{kind: dish, value: stir fry}, {kind: require_ingredient, value: beef}],
+   tolerated: [{kind: exclude_ingredient, value: soy sauce}], amb: "missing soy sauce: inventory, or avoid it; either is acceptable"}
+- {id: F13, cat: followup, live: true, turns: ["vegetarian chili for 6", "the oven is broken"], servings: 6,
+   hard: [{kind: diet, value: vegetarian}, {kind: avoid_equipment, value: oven}], tolerated: [{kind: dish, value: stew}]}
+- {id: F14, cat: followup, live: true, turns: ["dessert", "nut-free please, it's for a school"], hard: [{kind: diet, value: nut_free}]}
+- {id: F15, cat: followup, live: true, turns: ["Japanese dinner", "I already had sushi for lunch though"],
+   soft: [{kind: cuisine, value: japanese}], recent: [sushi], variety: {mode: different, avoid: [sushi], force: soft},
+   amb: "still Japanese, just not sushi; a soft steer is right, dropping Japanese is wrong"}
+# ---------------------------------------------------------------- conflicting, impossible, underspecified (10)
+- {id: X01, cat: conflict, turns: ["vegan steak dinner"], hard: [{kind: diet, value: vegan}], clarify: ok,
+   tolerated: [{kind: require_ingredient, value: beef}], amb: "plant-based 'steak' (seitan, cauliflower) vs a conflict"}
+- {id: X02, cat: conflict, turns: ["vegetarian, must include chicken"], hard: [{kind: diet, value: vegetarian},
+   {kind: require_ingredient, value: chicken}], clarify: required}
+- {id: X03, cat: conflict, live: true, turns: ["3-course dinner for 10 in 15 minutes"], servings: 10,
+   hard: [{kind: max_time, value: "15"}], unsupported: [{match: "course", force: soft}], clarify: ok}
+- {id: X04, cat: conflict, live: true, turns: ["no oven, I want to bake a cake"], hard: [{kind: avoid_equipment, value: oven}],
+   clarify: ok, amb: "stovetop/no-bake cakes exist; a question is also fine"}
+- {id: X05, cat: conflict, turns: ["gluten-free bread but with regular flour"], hard: [{kind: diet, value: gluten_free}],
+   clarify: required, note: "regular flour contains gluten"}
+- {id: X06, cat: conflict, turns: ["something for everyone"], clarify: ok}
+- {id: X07, cat: conflict, live: true, turns: ["dinner, no meat, no dairy, no gluten, no soy, no nuts, under 10 minutes"],
+   hard: [{kind: diet, value: dairy_free}, {kind: diet, value: gluten_free}, {kind: diet, value: nut_free},
+   {kind: max_time, value: "10"}, {kind: exclude_ingredient, value: soy}],
+   either: [{kind: diet, value: vegetarian}], tolerated: [{kind: exclude_ingredient, value: meat}],
+   amb: "'no meat' = vegetarian (or exclude meat as a word)"}
+- {id: X08, cat: conflict, turns: ["dinner for a hundred people tonight"], servings: 100, clarify: ok}
+- {id: X09, cat: conflict, turns: ["I'm allergic to everything lol just make something"], clarify: required}
+- {id: X10, cat: conflict, live: true, turns: ["cheap dinner"], unsupported: [{match: "cheap|budget", force: soft}]}

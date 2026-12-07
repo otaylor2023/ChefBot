@@ -1,0 +1,98 @@
+name: za_atar_olive_oil_fried_eggs_adapted
+goal: 'Za''atar Olive Oil Fried Eggs (ADAPTED for the simulator: see source.adaptations)'
+limits:
+  max_turns: 400
+steps:
+- id: s1
+  goal: Crack your egg in a ramekin or small dish.
+  done_when: 1 cracked egg(s) inside the bowl, no eggshell in it
+  hint: 'ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za''atar (the recipe''s words are kept as the goal;
+    see source.adaptations)'
+- id: s2
+  goal: Over medium-high heat, warm a nonstick skillet.
+  done_when: the pan is on a burner (lit right before the food goes in)
+  hint: 'ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za''atar (the recipe''s words are kept as the goal;
+    see source.adaptations)'
+- id: s6
+  goal: Carefully slide the eggs in the heated oil.
+  done_when: it is all inside the pan
+  hint: 'ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za''atar (the recipe''s words are kept as the goal;
+    see source.adaptations)'
+  depends_on:
+  - s1
+  - s2
+- id: s8
+  goal: Cook for about 2 to 3 minutes over medium heat, spooning some of the olive oil on top
+  done_when: cooked to the sim's 'set' stage (150 s of heat in all)
+  hint: 'ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za''atar (the recipe''s words are kept as the goal;
+    see source.adaptations)'
+  depends_on:
+  - s2
+  - s6
+- id: x1
+  goal: Turn off the burner
+  done_when: every burner is off
+  hint: 'ADAPTED variant: omitted extra virgin olive oil, Kosher salt, za''atar; this step is not in the published recipe:
+    the published recipe never turns the heat off; added for safety so the run ends with every burner off (the recipe''s words
+    are kept as the goal; see source.adaptations)'
+  depends_on:
+  - s8
+symbolic:
+  kitchen: default
+  objects:
+  - name: egg
+    in: fridge
+  - name: egg_cracker
+    kind: egg cracker
+    'on': counter_1
+  - name: bowl
+    'on': counter_1
+  - name: pan
+    'on': counter_2
+  success:
+    require:
+    - 'cracked_egg_1: inside pan'
+    - 'cracked_egg_1: cook state = set'
+    - 'cracked_egg_1: set in one piece, not scrambled'
+    forbid:
+    - overcooked
+    - burnt
+    - splattered
+    - has eggshell in it
+    - 'fridge: open'
+    - 'burner_\w+: on'
+source:
+  compiled_from: recipe_planning actions.json via recipe_ir/to_sim.py
+  variant: adapted
+  adaptations:
+    omit_ingredients:
+    - id: olive_oil
+      reason: 'no oil object in the sim: the egg is fried in a dry pan'
+    - id: kosher_salt
+      reason: no seasoning skill and salt is not a sim object
+    - id: za_atar
+      reason: no seasoning skill and za'atar is not a sim object
+    omit_steps:
+    - id: s3
+      reason: 'add the olive oil: oil omitted'
+    - id: s4
+      reason: 'turn the heat to medium: the sim''s burners are on/off only'
+    - id: s5
+      reason: 'tilt the pan, wait for the oil to shimmer: oil omitted'
+    - id: s7
+      reason: 'season with salt and za''atar: no seasoning skill'
+    add_steps:
+    - id: x1
+      verb: turn_off
+      goal: Turn off the burner
+      reason: the published recipe never turns the heat off; added for safety so the run ends with every burner off
+  constraints:
+    repo: ChefBot
+    commit: c5fac1a
+    dirty: false
+    files:
+    - chefbot/environments/symbolic/world.py
+    - chefbot/environments/symbolic/timing.yaml
+    - chefbot/environments/symbolic/kitchens/default.yaml
+    - chefbot/skills/*/robotapi_v1/skill.yaml
+    - chefbot/tools/*/*.yaml

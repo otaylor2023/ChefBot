@@ -1,0 +1,403 @@
+{
+ "executable": false,
+ "variant": "published",
+ "adaptations": [],
+ "blockers": [
+  {
+   "kind": "ingredient",
+   "subject": "salt",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "ingredient",
+   "subject": "warm water",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "ingredient",
+   "subject": "water for steaming",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "equipment",
+   "subject": "strainer",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "equipment",
+   "subject": "plastic wrap",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "equipment",
+   "subject": "foil",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "equipment",
+   "subject": "knife",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s4 cover",
+   "why": "'Cover with plastic wrap or foil': no simulator skill for 'cover' (no lid objects in tasks)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s5 other",
+   "why": "'gently pierce with a knife to create a steam vent': no simulator skill for 'other' (verb outside the vocabulary)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s8 cook",
+   "why": "cook: the pot was never lit"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s9 transfer",
+   "why": "don't know where 'egg_custard_vented' is"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s11 cover",
+   "why": "'Cover and steam': no simulator skill for 'cover' (no lid objects in tasks)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s12 cook",
+   "why": "cook: the pot was never lit"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s13 transfer",
+   "why": "don't know where 'steamed_custard' is"
+  },
+  {
+   "kind": "ordering",
+   "subject": "s10",
+   "why": "the pot is put on a burner but no food ever goes in: the sim turns an empty lit burner off after 30 s"
+  }
+ ],
+ "assumptions": [
+  "'medium bowl' is the sim's bowl (the sim has one kind of bowl)",
+  "'small ramekins' is the sim's bowl (the sim has one kind of bowl)",
+  "the recipe's whisk is the sim's ELECTRIC whisk (squeeze to run); the sim has no hand whisk",
+  "s7: 'high' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)",
+  "preheating is not modelled: an empty pan does not heat; food heats while it is in cookware on a lit burner. The burner is lit right before the food goes in (an empty lit burner turns itself off after 30 s)",
+  "s10: 'medium-low' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)"
+ ],
+ "ingredients": [
+  {
+   "id": "eggs",
+   "recipe": "large eggs",
+   "quantity": "2",
+   "binding": "egg",
+   "chose": null,
+   "need": 2,
+   "in_scene": 4,
+   "objects": [
+    "egg",
+    "egg_2"
+   ]
+  },
+  {
+   "id": "salt",
+   "recipe": "salt",
+   "quantity": "1/4 tsp",
+   "binding": "none"
+  },
+  {
+   "id": "warm_water",
+   "recipe": "warm water",
+   "quantity": "1 cup",
+   "binding": "none"
+  },
+  {
+   "id": "steam_water",
+   "recipe": "water for steaming",
+   "quantity": null,
+   "binding": "none"
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "medium bowl",
+   "id": "bowl",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl"
+  },
+  {
+   "recipe": "small ramekins",
+   "id": "ramekins",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl_2"
+  },
+  {
+   "recipe": "pot",
+   "id": "pot",
+   "role": "container",
+   "binding": "pot",
+   "object": "pot"
+  },
+  {
+   "recipe": "whisk",
+   "role": "tool",
+   "steps": [
+    "s1",
+    "s2"
+   ],
+   "binding": "whisk",
+   "object": "whisk"
+  },
+  {
+   "recipe": "strainer",
+   "role": "tool",
+   "steps": [
+    "s3"
+   ],
+   "binding": null
+  },
+  {
+   "recipe": "plastic wrap",
+   "role": "tool",
+   "steps": [
+    "s4"
+   ],
+   "binding": null
+  },
+  {
+   "recipe": "foil",
+   "role": "tool",
+   "steps": [
+    "s4"
+   ],
+   "binding": null
+  },
+  {
+   "recipe": "knife",
+   "role": "tool",
+   "steps": [
+    "s5"
+   ],
+   "binding": null
+  }
+ ],
+ "steps": [
+  {
+   "id": "s14",
+   "verb": "garnish",
+   "recipe": "garnish with desired toppings",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s1",
+   "verb": "mix",
+   "recipe": "gently whisk the eggs with the eggs with the salt",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "mixed",
+   "truth": [],
+   "ops": [
+    [
+     "whisk",
+     "whisk",
+     "bowl",
+     40.0
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "verb": "mix",
+   "recipe": "carefully whisk until thoroughly combined",
+   "after": [
+    "s1"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "mixed",
+   "truth": [],
+   "ops": [
+    [
+     "whisk",
+     "whisk",
+     "bowl",
+     40.0
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "verb": "transfer",
+   "recipe": "Carefully pour the egg mixture through a fine-mesh sieve and into 2 small ramekins",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the bowl_2",
+   "truth": [],
+   "ops": [
+    [
+     "pour",
+     "bowl",
+     "bowl_2"
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "verb": "cover",
+   "recipe": "Cover with plastic wrap or foil",
+   "after": [],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "other",
+   "recipe": "gently pierce with a knife to create a steam vent",
+   "after": [
+    "s3"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s6",
+   "verb": "transfer",
+   "recipe": "fill the pot with water until it reaches just below the rack",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pot",
+   "truth": [],
+   "ops": []
+  },
+  {
+   "id": "s7",
+   "verb": "heat",
+   "recipe": "bring to a boil over high heat",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pot is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pot: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pot",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "s8",
+   "verb": "cook",
+   "recipe": "bring to a boil",
+   "after": [
+    "s6",
+    "s7"
+   ],
+   "profile_status": "partial",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s9",
+   "verb": "transfer",
+   "recipe": "gently place the ramekins on the rack",
+   "after": [
+    "s5"
+   ],
+   "profile_status": "supported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s10",
+   "verb": "heat",
+   "recipe": "lower the heat to medium-low",
+   "after": [
+    "s7",
+    "s8"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pot is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pot: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pot",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "s11",
+   "verb": "cover",
+   "recipe": "Cover and steam",
+   "after": [
+    "s10"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s12",
+   "verb": "cook",
+   "recipe": "steam for 10 minutes",
+   "after": [
+    "s11",
+    "s9"
+   ],
+   "profile_status": "partial",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s13",
+   "verb": "transfer",
+   "recipe": "Carefully remove the ramekins from the steamer",
+   "after": [
+    "s12"
+   ],
+   "profile_status": "supported",
+   "binding": "BLOCKED",
+   "ops": []
+  }
+ ],
+ "job": null,
+ "script": null,
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

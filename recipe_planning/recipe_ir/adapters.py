@@ -90,7 +90,8 @@ def from_html(page: str) -> SourceDocument:
             text = (f"{_strip_tags(recipe.get('name', ''))}\n\nIngredients\n"
                     + "".join(f"- {i}\n" for i in ingredients)
                     + "\nInstructions\n" + "".join(f"{n}. {s}\n" for n, s in enumerate(steps, 1)))
-            hints = {k: recipe[k] for k in ("recipeYield", "prepTime", "cookTime", "totalTime") if k in recipe}
+            hints = {k: recipe[k] for k in ("recipeYield", "prepTime", "cookTime", "totalTime", "recipeCuisine",
+                                                  "image", "description", "recipeCategory") if k in recipe}
             doc = from_text(text)
             doc.structured_hints = {"source": "json-ld", **hints}
             return doc

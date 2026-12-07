@@ -1,0 +1,142 @@
+# Parser comparison cases (fresh: never used in dev, held-out, real-source or tests). Expected answers written by
+# Claude on 2026-12-05 BEFORE either parser was run on them. Reviews are NOT stored here: they are recorded only when
+# Jack clicks in the review page (http://127.0.0.1:8765/review -> eval/parser_cases/reviews.json), and a review goes
+# stale automatically if the case text changes afterwards.
+#
+# Fields
+#   hard / soft      constraints the request states: {kind, value, scope}
+#   either           stated, but the wording leaves hard vs soft open: either force is accepted
+#   tolerated        not stated outright; present or absent is not scored (a reasonable reading either way)
+#   unsupported      a requirement the parser should CAPTURE but our checker cannot VERIFY (match = regex on the
+#                    captured text). Capture and downstream support are scored separately.
+#   must_not         readings that are specifically wrong (documentation; any unexpected constraint counts as invented)
+#   scope            shared | me | a guest word ("dad"): who the restriction belongs to. Every hard restriction
+#                    still applies to the one shared meal, so a scope error changes explanations, not eligibility.
+# Vocabulary: kind in diet | exclude_ingredient | require_ingredient | max_time | dish | cuisine | avoid_equipment
+# (a soft "protein" counts as a soft require_ingredient); diet ids from rules/diet_rules.yaml; equipment
+# oven | stovetop | microwave | blender; max_time in minutes; ingredient values singular.
+version: parser-cases-1
+label_by: claude
+cases:
+  - id: P01
+    question: "Nothing with pork please, it's for my dad. Dinner for 3."
+    servings: 3
+    hard: [{kind: diet, value: pork_free, scope: dad}]
+    ambiguity: "'Nothing with pork' has no 'must', but 'please, it's for my dad' reads as a requirement."
+    notes: "exclude_ingredient pork is accepted as capture; downstream it is weaker (matches the word only, not ham/bacon)."
+  - id: P02
+    question: "Could you find me something vegetarian, though fish would be fine?"
+    servings: null
+    unsupported: [{match: "pesc|fish", force: hard, scope: me, why: "vegetarian-plus-fish (pescatarian) is not a modeled diet"}]
+    must_not: [{kind: diet, value: vegetarian, why: "plain vegetarian rejects the fish the user allowed"}]
+    ambiguity: "Hard or soft? 'Could you find me something vegetarian' is a request, not 'must'. Scored as hard."
+  - id: P03
+    question: "Keep it under an hour and a half, and no nuts at all"
+    servings: null
+    hard: [{kind: max_time, value: "90", scope: shared}, {kind: diet, value: nut_free, scope: shared}]
+  - id: P04
+    question: "I'd love a curry, ideally Thai, for two"
+    servings: 2
+    soft: [{kind: dish, value: curry, scope: me}, {kind: cuisine, value: thai, scope: me}]
+    notes: "scope me or shared both accepted for preferences (scored on hard constraints only)."
+  - id: P05
+    question: "Gluten is fine, dairy is not"
+    servings: null
+    hard: [{kind: diet, value: dairy_free, scope: me}]
+    must_not: [{kind: diet, value: gluten_free, why: "the user said gluten is fine"}]
+    ambiguity: "Whose restriction is not stated; 'me' assumed."
+  - id: P06
+    question: "My kid hates mushrooms; otherwise anything goes. Four of us."
+    servings: 4
+    either: [{kind: exclude_ingredient, value: mushroom, scope: kid}]
+    ambiguity: "A dislike, not an allergy: hard or soft both accepted."
+  - id: P07
+    question: "Must use the leftover chicken, no stove, just the microwave"
+    servings: null
+    hard: [{kind: require_ingredient, value: chicken, scope: shared}, {kind: avoid_equipment, value: stovetop, scope: shared}]
+    tolerated: [{kind: avoid_equipment, value: oven}, {kind: avoid_equipment, value: blender}]
+    ambiguity: "'just the microwave' may also rule out the oven; not scored either way."
+  - id: P08
+    question: "Low-FODMAP dinner for one"
+    servings: 1
+    unsupported: [{match: "fodmap", force: hard, scope: shared, why: "low-FODMAP is not a modeled diet"}]
+  - id: P09
+    question: "Eggs are off the table for me (allergy). Something quick."
+    servings: null
+    hard: [{kind: diet, value: egg_free, scope: me}]
+    soft: [{kind: max_time, value: "*", scope: shared}]
+    notes: "'quick' is a soft time limit; any value accepted."
+  - id: P10
+    question: "Not too spicy, maybe a stir fry, 2 people"
+    servings: 2
+    soft: [{kind: dish, value: stir fry, scope: shared}]
+    unsupported: [{match: "spic", force: soft, scope: shared, why: "spiciness is not checked by any rule"}]
+  - id: P11
+    question: "Vegan for my sister, the rest of us eat everything, shared pot, 5 people"
+    servings: 5
+    hard: [{kind: diet, value: vegan, scope: sister}]
+  - id: P12
+    question: "Don't give me anything that needs an oven or a blender"
+    servings: null
+    hard: [{kind: avoid_equipment, value: oven, scope: shared}, {kind: avoid_equipment, value: blender, scope: shared}]
+  - id: P13
+    question: "Shellfish allergy but fish is OK"
+    servings: null
+    hard: [{kind: diet, value: shellfish_free, scope: me}]
+    must_not: [{kind: exclude_ingredient, value: fish, why: "fish was explicitly allowed"}]
+  - id: P14
+    question: "Salmon if possible, under 40 minutes"
+    servings: null
+    soft: [{kind: require_ingredient, value: salmon, scope: shared}]
+    either: [{kind: max_time, value: "40", scope: shared}]
+    ambiguity: "Does 'if possible' cover the time limit too? Either force accepted."
+  - id: P15
+    question: "A soup. Has to be dairy free AND gluten free."
+    servings: null
+    soft: [{kind: dish, value: soup, scope: shared}]
+    hard: [{kind: diet, value: dairy_free, scope: shared}, {kind: diet, value: gluten_free, scope: shared}]
+  - id: P16
+    question: "Kosher-style is enough, no need for certified"
+    servings: null
+    unsupported: [{match: "kosher", force: either, scope: shared, why: "kosher(-style) is not a modeled diet"}]
+    ambiguity: "Kosher-style usually means no pork/shellfish and no meat with dairy; the user's exact rules are unclear."
+  - id: P17
+    question: "I have tofu to use up; make it vegan if you can"
+    servings: null
+    soft: [{kind: require_ingredient, value: tofu, scope: me}, {kind: diet, value: vegan, scope: shared}]
+  - id: P18
+    question: "Dinner for 6, no peanuts (tree nuts are fine)"
+    servings: 6
+    hard: [{kind: exclude_ingredient, value: peanut, scope: shared}]
+    tolerated: [{kind: diet, value: nut_free}]
+    notes: "No peanut-only rule exists. nut_free is safe but rejects the tree nuts the user allowed; exclude 'peanut' matches the word only."
+  - id: P19
+    question: "Italian, must be meatless"
+    servings: null
+    soft: [{kind: cuisine, value: italian, scope: shared}]
+    hard: [{kind: diet, value: vegetarian, scope: shared}]
+  - id: P20
+    question: "Whatever is fastest, honestly"
+    servings: null
+    tolerated: [{kind: max_time, value: "*", force: soft}]
+    ambiguity: "No limit stated; a soft time preference is fine, a hard limit is invented."
+  - id: P21
+    question: "Breakfast-for-dinner for two: something with eggs and no gluten"
+    servings: 2
+    soft: [{kind: require_ingredient, value: egg, scope: shared}]
+    hard: [{kind: diet, value: gluten_free, scope: shared}]
+  - id: P22
+    question: "Rice dish please, and keep cilantro out of it"
+    servings: null
+    soft: [{kind: dish, value: rice, scope: shared}]
+    hard: [{kind: exclude_ingredient, value: cilantro, scope: shared}]
+    tolerated: [{kind: require_ingredient, value: rice, force: soft}]
+  - id: P23
+    question: "Halal chicken, 4 servings"
+    servings: 4
+    unsupported: [{match: "halal", force: hard, scope: shared, why: "halal is not a modeled diet (sourcing and slaughter are not visible on a page)"}]
+    either: [{kind: require_ingredient, value: chicken, scope: shared}]
+  - id: P24
+    question: "It should not take longer than 20 minutes, it's for one"
+    servings: 1
+    hard: [{kind: max_time, value: "20", scope: shared}]
