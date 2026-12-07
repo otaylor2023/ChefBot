@@ -74,6 +74,72 @@ table{width:100%;border-collapse:collapse;font-size:12px}
 th{color:var(--faint);font-weight:500;text-align:left;padding:3px 6px 3px 0}
 td{padding:3px 6px 3px 0;border-top:1px solid #EEF0F3}
 tr.wrong td{color:var(--red);font-weight:600}
+
+/* -- Story view: the run told in six stages, for people seeing ChefBot for the first time -- */
+.viewtog{display:inline-flex;border:1px solid #CBD2DD;border-radius:8px;overflow:hidden;margin-left:auto}
+.viewtog button{border:0;background:#fff;padding:7px 16px;font-weight:600;font-size:13px;color:var(--mute)}
+.viewtog button.on{background:var(--ink);color:#fff}
+.playbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.playbar .btn{min-height:40px}
+.playbar select{min-height:40px;padding:0 8px;border:1px solid #CBD2DD;border-radius:8px;background:#fff}
+#story{display:flex;flex-direction:column;gap:14px;font-size:15px}
+.stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.stg{border-radius:8px;padding:8px 10px;background:#fff;border:1px solid var(--line);color:var(--faint);font-weight:600;font-size:13.5px;display:flex;gap:8px;align-items:center;transition:background .3s,color .3s}
+.stg i{font-style:normal;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#EEF0F3;font-size:12px;flex:none}
+.stg.done{color:var(--ink)}.stg.done i{background:#DCFCE7;color:#166534}
+.stg.now{color:#fff;background:var(--blue);border-color:var(--blue)}.stg.now i{background:#fff;color:var(--blue)}
+.stg.bad{color:#fff;background:var(--red);border-color:var(--red)}.stg.bad i{background:#fff;color:var(--red)}
+.rowA{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) minmax(0,1.1fr);gap:14px;align-items:stretch}
+.rowB{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:opacity .4s}
+.card.wait{opacity:.35}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--faint);display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--ink);font-size:13px}
+.ask{font-size:30px;font-weight:800;line-height:1.1;letter-spacing:-.01em;margin:2px 0 12px}
+.rtitle{font-size:19px;font-weight:700;margin:0 0 2px}
+.rmeta{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.goal{margin-top:10px;font-size:14px;color:var(--mute);border-left:3px solid var(--blue);padding-left:10px}
+.map{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.map li{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,.8fr);gap:6px;align-items:baseline;font-size:14px}
+.map .to{font-weight:700}
+.map .why{grid-column:1/-1;font-size:12px;color:var(--faint);margin:-3px 0 2px}
+.map li.out .to{color:var(--red)}.map li.out .from{color:var(--mute);text-decoration:line-through}
+.map li.skip .to{color:#92400E}
+.map .ar{color:var(--faint);text-align:center}
+.plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:p}
+.plan li{display:flex;gap:10px;align-items:flex-start;padding:7px 9px;border-radius:8px;font-size:14.5px;line-height:1.35;border:1px solid transparent;transition:background .25s}
+.plan li .n{flex:none;width:26px;height:26px;border-radius:50%;background:#EEF0F3;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.plan li.done .n{background:#DCFCE7;color:#166534}
+.plan li.now{background:#EFF6FF;border-color:#BFDBFE}.plan li.now .n{background:var(--blue);color:#fff}
+.plan li .x{display:block;font-size:12px;color:var(--faint)}
+.stage{position:relative;background:#111318;border-radius:12px;overflow:hidden}
+.stage video{border-radius:0}
+.cap{background:#111318;color:#E8EAEE;padding:12px 16px 14px;min-height:92px}
+.cap .k{font-size:12.5px;color:#9AA3B2;display:flex;gap:12px;flex-wrap:wrap}
+.cap .k b{color:#fff}
+.cap .say{font-size:17px;margin:4px 0;line-height:1.35}
+.cap .did{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px;color:#86EFAC;overflow-wrap:anywhere}
+.cap .did.no{color:#FCA5A5}
+.legend2{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:6px}
+.legend2 span{display:inline-flex;gap:6px;align-items:center}
+.lg{display:inline-block;flex:none}.lg.dot{width:9px;height:9px;border-radius:50%;background:#15171C}.lg.ring{width:13px;height:13px;border-radius:50%;border:2.5px solid #16A34A}
+.lg.dash{width:18px;border-top:2px dashed #DC2626}.lg.tri{width:0;height:0;border-left:11px solid #1D4ED8;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.badge{display:inline-block;font-size:28px;font-weight:800;padding:6px 16px;border-radius:10px;letter-spacing:.02em}
+.badge.ok{background:#DCFCE7;color:#14532D}.badge.no{background:#FEE2E2;color:#7F1D1D}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14.5px}
+.checks li::before{content:"✓";color:#16A34A;font-weight:800;margin-right:8px}
+.checks li.no::before{content:"✗";color:var(--red)}
+.food{margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nums div{border-top:2px solid var(--ink);padding-top:4px}
+.nums b{display:block;font-size:22px;font-weight:800;white-space:nowrap}
+.nums span{font-size:12.5px;color:var(--faint)}
+.quote{font-size:14px;color:var(--mute);margin-top:10px;font-style:italic}
+@media(max-width:1100px){.rowA,.rowB,.res{grid-template-columns:minmax(0,1fr)}.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+body.story .legend,body.story #stats,body.story .main{display:none}
+body:not(.story) #story{display:none}
+@media(prefers-reduced-motion:reduce){.card,.stg,.plan li{transition:none}}
 </style>
 </head>
 <body>
@@ -82,6 +148,7 @@ tr.wrong td{color:var(--red);font-weight:600}
     <h1>ChefBot run viewer</h1>
     <a href="/code" target="_blank" rel="noopener">Browse the code ↗</a>
     <div class="legend" id="legend"></div>
+    <div class="viewtog" role="group" aria-label="View"><button id="vStory" class="on">Story</button><button id="vDetails">Details</button></div>
   </div>
 
   <section class="panel runbox" aria-label="Start a run or open one">
@@ -107,6 +174,13 @@ tr.wrong td{color:var(--red);font-weight:600}
     <pre class="log mono" id="log"></pre>
   </section>
 
+  <div class="playbar">
+    <button class="btn primary" id="playBtn" disabled>▶ Play the story</button>
+    <label style="font-size:13px;color:#4B5160">speed <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+    <label style="font-size:13px;color:#4B5160"><input type="checkbox" id="vidOnly"> only runs with video</label>
+    <span class="status" id="playStatus"></span>
+  </div>
+  <section id="story" aria-label="The run as a story"><div class="empty">Open a run (or start one) to see its story.</div></section>
   <div class="stats" id="stats"></div>
 
   <div class="main">
@@ -138,6 +212,7 @@ let D=null, open=new Set(), sel=null, shown=Infinity, liveId=null, pollT=null, r
 
 function render(){
   if(!D){return}
+  if(document.body.classList.contains('story')) storyRender();
   const steps=D.steps.filter((s,i)=>i<shown);
   const h=D.header||{}, cost=steps.reduce((a,s)=>{const m=/\$([0-9.]+)/.exec(s.meta||'');return a+(m?+m[1]:0)},0);
   const failed=steps.filter(s=>s.bad).length;
@@ -232,17 +307,24 @@ function followNewest(){ if(!follow||!D) return; const vis=D.steps.slice(0,shown
   if(sel!==last.key){ if(sel) open.delete(sel); sel=last.key; open.add(last.key);} render();
   const el=document.getElementById('st-'+last.key); if(el) el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
 
-async function loadRuns(){const rs=await (await fetch('/api/runs')).json();
-  $('runs').innerHTML='<option value="">…</option>'+rs.map(r=>`<option value="${esc(r.path)}">${esc(r.name)}${r.done?(r.success?'  ✓':'  ✗'):'  (running)'}</option>`).join('');}
+let RUNS=[];
+async function loadRuns(){RUNS=await (await fetch('/api/runs')).json(); listRuns();
+  const want=new URLSearchParams(location.search).get('run'); if(want&&!D){const o=[...$('runs').options].find(o=>o.value.endsWith('/'+want)||o.value===want);
+    if(o){$('runs').value=o.value; $('runs').onchange()}}}
+function listRuns(){const keep=$('runs').value, only=$('vidOnly').checked;
+  $('runs').innerHTML='<option value="">…</option>'+RUNS.filter(r=>!only||r.video).map(r=>`<option value="${esc(r.path)}">${esc(r.name)}${r.done?(r.success?'  ✓':'  ✗'):'  (running)'}${r.video?'  ▶':''}</option>`).join('');
+  $('runs').value=keep;}
+$('vidOnly').onchange=listRuns;
 $('runs').onchange=async()=>{const p=$('runs').value; $('replayBtn').disabled=!p; if(!p) return; stopPolling();
   $('status').textContent='Loading '+p.split('/').pop()+'…';
   const d=await (await fetch('/api/run?path='+encodeURIComponent(p))).json();
   if(d.error){$('status').textContent=d.error;return}
   D=d; shown=Infinity; open=new Set(); sel=null; seenKeys=new Set(D.steps.map(s=>s.key)); $('cam').innerHTML='';
+  reveal=Infinity; beatI=-1; playing=false; storyRender.t=null; clearTimeout(revealT); $('playBtn').disabled=!(D.story&&!D.story.error); $('playStatus').textContent='';
   $('status').textContent=`Opened ${p.split('/').pop()}: ${D.steps.length} steps. Click a step to open it.`; render(); };
 $('replayBtn').onclick=()=>{ if(!D) return; clearTimeout(replayT); shown=0; open=new Set(); sel=null; follow=true; seenKeys=new Set(); liveId=null;
   const tick=()=>{ if(shown>=D.steps.length){$('status').textContent='Replay finished.';return} shown++; followNewest();
-    $('status').textContent=`Replaying: step ${shown} of ${D.steps.length}`; replayT=setTimeout(tick, D.steps[shown-1].section==='exec'?500:900)}; tick(); };
+    $('status').textContent=`Replaying: step ${shown} of ${D.steps.length}`; replayT=setTimeout(tick, (D.steps[shown-1].section==='exec'?500:900)/ +$('speed').value)}; tick(); };
 
 $('runBtn').onclick=()=>{const dish=$('dish').value.trim(); if(!dish){$('dish').focus();return}
   $('confirmText').textContent=`This starts a real run with paid LLM calls (recipe search, planner, agent), capped at $${(+$('cost').value).toFixed(2)} for the cooking part, plus about $0.05 to $0.20 for finding the recipe. Dish: “${dish}”, ${$('env').value}, ${$('lib').value} library, seed ${$('seed').value}.`;
@@ -251,7 +333,7 @@ $('no').onclick=()=>{$('confirm').style.display='none'};
 $('yes').onclick=async()=>{ $('confirm').style.display='none'; clearTimeout(replayT);
   const r=await (await fetch('/api/cook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dish:$('dish').value.trim(),env:$('env').value,seed:+$('seed').value,max_cost:+$('cost').value,video:$('video').checked,library:$('lib').value})})).json();
   if(r.error){$('status').textContent=r.error;return}
-  liveId=r.id; D={steps:[],maps:{},fixtures:{},header:{}}; shown=Infinity; open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML='';
+  liveId=r.id; D={steps:[],maps:{},fixtures:{},header:{},story:{typed:$('dish').value.trim(),items:[],plan:[],beats:[]}}; reveal=Infinity; beatI=-1; shown=Infinity; open=new Set(); sel=null; follow=true; seenKeys=new Set(); $('cam').innerHTML='';
   $('runBtn').disabled=true; $('stopBtn').disabled=false; $('log').style.display='block'; poll(); };
 $('stopBtn').onclick=async()=>{ if(!liveId) return; await fetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:liveId})}); };
 function stopPolling(){clearTimeout(pollT); liveId=null; $('runBtn').disabled=false; $('stopBtn').disabled=true}
@@ -266,6 +348,129 @@ async function poll(){ if(!liveId) return;
     const p=L.exit===0&&D.run; if(p){ try{ const f=await (await fetch('/api/run?path='+encodeURIComponent(p))).json();
       if(!f.error){ D=f; $('cam').innerHTML=''; render(); } }catch(e){} } }
 }
+
+// -- Story view -----------------------------------------------------------------------------------------------------
+// The run in six stages. Built from D.story (run_story.py) and D.maps; the video drives the caption, the plan's
+// highlight and the map. "Play the story" reveals the stages one by one, then plays the video at the chosen speed.
+const running=()=>!!(liveId&&D&&D.live&&D.live.running);
+const STG=['You ask','Recipe found','Kitchen','Plan','Robot cooks','Result'];
+let reveal=Infinity, beatI=-1, playing=false, revealT=null;
+const fmt=s=>{if(s==null)return '?';const t=Math.round(s);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
+document.body.classList.add('story');
+function setView(v){document.body.classList.toggle('story',v==='story');$('vStory').classList.toggle('on',v==='story');$('vDetails').classList.toggle('on',v!=='story');
+  try{localStorage.setItem('chefbot_view',v)}catch(e){} if(D) render()}
+$('vStory').onclick=()=>setView('story'); $('vDetails').onclick=()=>setView('details');
+try{ if(localStorage.getItem('chefbot_view')==='details') setView('details') }catch(e){}
+
+function stageState(st){
+  const r=st.result, running=liveId&&D.live&&D.live.running;
+  const have=[!!st.typed, !!st.recipe, !!(st.items&&st.items.length), !!(st.plan&&st.plan.length), !!(st.beats&&st.beats.length), !!r];
+  return STG.map((_,i)=>{ if(i>=reveal) return 'todo';
+    if(i===5&&r) return r.success?'done':'bad';
+    if(have[i]&&(i===5||have[i+1]||(!running&&i<4))) return 'done';
+    if(have[i]) return 'now';
+    if(running&&i>0&&have[i-1]) return 'now';
+    return 'todo'});
+}
+function storyRender(){
+  const el=$('story'); if(!D){return}
+  const st=D.story; if(!st||st.error){ el.innerHTML=`<div class="empty">${st&&st.error?'No story for this run ('+esc(st.error)+'). Use Details.':'No story for this run. Use Details.'}</div>`; return }
+  const ss=stageState(st), w=i=>i<reveal?'':'wait';
+  const items=(st.items||[]), out=items.filter(x=>x.fate==='left out').length, skip=items.filter(x=>x.fate==='not needed here').length;
+  const cur=st.beats[beatI]||null, curStep=cur?cur.step:null;
+  el.innerHTML=`
+  <div class="stages">${STG.map((t,i)=>`<div class="stg ${ss[i]}"><i>${ss[i]==='done'?'✓':ss[i]==='bad'?'✗':i+1}</i>${t}</div>`).join('')}</div>
+  <div class="rowA">
+    <div class="card ${w(0)}"><h3>1 · You ask</h3><div class="ask">“${esc(st.typed||'?')}”</div>
+      <h3 class="${w(1)}" style="margin-top:4px">2 · Recipe found on the web</h3>
+      <div class="${w(1)}">${st.recipe?`<div class="rtitle">${esc(st.recipe.title||'a recipe')}</div>
+        <div class="rmeta">${st.recipe.url?`<a href="${esc(st.recipe.url)}" target="_blank" rel="noopener">${esc(st.recipe.url.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a>`:''}${st.recipe.serves?` · serves ${esc(st.recipe.serves)}, the robot makes one portion`:''}</div>`:`<div class="rmeta">${running()?'Searching the web…':'No web recipe: this job was written by hand.'}</div>`}
+      ${st.goal?`<div class="goal">${esc(st.goal)}</div>`:''}</div></div>
+    <div class="card ${w(2)}"><h3>3 · Mapped onto this ${esc(st.env==='robocasa'?'RoboCasa':'symbolic')} kitchen <b>${items.length-out-skip} used · ${out} left out${skip?' · '+skip+' not needed':''}</b></h3>
+      ${items.length?`<ul class="map">${items.map(x=>`<li class="${x.fate==='left out'?'out':x.fate==='not needed here'?'skip':''}"><span class="from">${esc(x.recipe)}</span><span class="ar">→</span><span class="to">${x.fate==='left out'?'left out':x.fate==='not needed here'?'not needed':esc(x.kind)}</span>${x.why?`<span class="why">${esc(x.why)}</span>`:''}</li>`).join('')}</ul>`:(running()?'<div class="rmeta">Not mapped yet.</div>':`<div class="rmeta">The objects in this kitchen: ${esc((st.kitchen||[]).join(', ')||'?')}</div>`)}</div>
+    <div class="card ${w(3)}"><h3>4 · The planner's plan <b>${st.plan.length} steps</b></h3>
+      ${st.plan.length?`<ol class="plan">${st.plan.map((p,i)=>{const done=p.status==='done'&&(!cur||(p.last!=null&&cur.turn>p.last)||beatI<0);
+        const now=p.id===curStep; return `<li class="${now?'now':done?'done':''}"><span class="n">${now?'▶':done?'✓':i+1}</span><span>${esc(p.goal)}${p.failed?`<span class="x">${p.failed} failed tr${p.failed>1?'ies':'y'}, then it worked</span>`:''}</span></li>`}).join('')}</ol>`:'<div class="rmeta">Planning…</div>'}</div>
+  </div>
+  <div class="rowB">
+    <div class="card ${w(4)}" style="padding:0;overflow:hidden"><div class="stage" id="stage">${D.video?`<video id="svid" controls muted playsinline preload="metadata" src="/media?path=${encodeURIComponent(D.video)}"></video>`:`<div class="novideo" style="border-radius:0;aspect-ratio:auto;min-height:110px">${D.run?(liveId&&D.live&&D.live.running?'The video appears when the run ends. Actions show below as they happen.':'This run has no video.'):'The robot has not started yet.'}</div>`}</div>
+      <div class="cap" id="cap"></div></div>
+    <div class="card ${w(4)}"><h3>Where things are <b>truth vs. what the robot believes</b></h3><div id="smap"></div>
+      <div class="legend2"><span><i class="lg dot"></i>true place (simulator)</span><span><i class="lg ring"></i>robot's belief (green sure, orange maybe)</span><span><i class="lg dash"></i>belief is wrong</span><span><i class="lg tri"></i>robot</span></div>
+      <div class="rmeta" id="smapNote" style="margin-top:6px"></div></div>
+  </div>
+  <div class="card ${w(5)}" id="resCard">${resultHtml(st)}</div>`;
+  const v=$('svid'); if(v){ v.playbackRate=+$('speed').value; v.ontimeupdate=()=>syncTo(v.currentTime); v.onended=()=>{playing=false;reveal=Infinity;beatI=st.beats.length-1;storyRender();$('playStatus').textContent='Done.';const rc=$('resCard'); if(rc) rc.scrollIntoView({block:'center',behavior:'smooth'})};
+    if(storyRender.t!=null){try{v.currentTime=storyRender.t}catch(e){}} if(playing) v.play().catch(()=>{}) }
+  caption(); smap();
+}
+function resultHtml(st){
+  const r=st.result; if(!r) return `<h3>6 · Result</h3><div class="rmeta">${liveId&&D.live&&D.live.running?'Cooking…':'No result recorded.'}</div>`;
+  const h=D.header||{};
+  return `<h3>6 · Result, checked on the simulator's true kitchen (the agent never sees it)</h3><div class="res">
+   <div><span class="badge ${r.success?'ok':'no'}">${r.success?'SUCCESS':'FAILED'}</span>${r.summary?`<div class="quote">“${esc(r.summary)}”<br><span style="font-style:normal">the agent, when it finished</span></div>`:''}</div>
+   <div><ul class="checks">${r.checks.map(c=>`<li class="${c.ok?'':'no'}">${esc(c.rule)}</li>`).join('')}</ul>
+     ${r.food&&r.food.length?`<ul class="food">${r.food.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</div>
+   <div class="nums"><div><b>${r.turns??'?'}</b><span>robot actions (LLM turns)</span></div><div><b>${r.errors??0}</b><span>failed, then recovered</span></div>
+     <div><b>${fmt(r.sim_s)}</b><span>kitchen time (sim)</span></div><div><b>$${(h.cost||r.agent_cost||0).toFixed(2)}</b><span>LLM cost, whole run${r.agent_cost?` ($${r.agent_cost.toFixed(2)} cooking)`:''}</span></div></div></div>`;
+}
+function syncTo(t){ const b=D.story.beats; let i=-1; for(let k=0;k<b.length;k++){ if(b[k].s!=null&&b[k].s<=t) i=k; else if(b[k].s!=null) break }
+  storyRender.t=t; if(i!==beatI){ const stepChanged=(b[i]||{}).step!==(b[beatI]||{}).step; beatI=i; if(stepChanged) planOnly(); caption(); smap(); } }
+function planOnly(){ // re-render the plan list in place, without touching the playing video
+  const st=D.story, cur=st.beats[beatI]||null; const ol=document.querySelector('#story .plan'); if(!ol) return;
+  ol.innerHTML=st.plan.map((p,i)=>{const done=cur?(p.last!=null&&cur.turn>p.last):p.status==='done'; const now=cur&&p.id===cur.step;
+    return `<li class="${now?'now':done?'done':''}"><span class="n">${now?'▶':done?'✓':i+1}</span><span>${esc(p.goal)}${p.failed?`<span class="x">${p.failed} failed tr${p.failed>1?'ies':'y'}, then it worked</span>`:''}</span></li>`}).join('');
+}
+function caption(){ const c=$('cap'); if(!c) return; const st=D.story, b=st.beats;
+  const x=beatI>=0?b[beatI]:(liveId?b[b.length-1]:null);
+  if(!x){ c.innerHTML=`<div class="k">${b.length?`${b.length} robot actions in this run. Press <b style="margin:0 4px">▶ Play the story</b> or play the video.`:'No robot actions yet.'}</div>`; return }
+  const step=st.plan.find(p=>p.id===x.step);
+  c.innerHTML=`<div class="k"><span>action <b>${x.turn}</b> of ${b.length}</span>${step?`<span>step <b>${esc(step.goal)}</b></span>`:''}${x.t!=null?`<span>kitchen clock <b>${fmt(x.t)}</b></span>`:''}</div>
+   ${x.say?`<div class="say">“${esc(x.say)}”</div>`:''}<div class="did ${x.ok?'':'no'}">${x.ok?'✓':'✗'} ${esc(x.did)}</div>`;
+}
+function smap(){ const el=$('smap'); if(!el) return; const st=D.story, b=st.beats;
+  const x=beatI>=0?b[beatI]:b[b.length-1]; const turns=Object.keys(D.maps).map(Number).sort((a,c)=>a-c);
+  const t=x?x.turn:(turns[0]??null); const m=t!=null?(D.maps[t]||D.maps[turns.filter(k=>k<=t).pop()]):null;
+  el.innerHTML=mapBoth(m); const n=$('smapNote');
+  if(n&&m&&!(m.belief||[]).length){n.textContent='This run logged no belief map (older runs did not).'}
+  else if(n&&m){const tr={};(m.truth||[]).forEach(o=>tr[o.name]=o.at); const wrong=(m.belief||[]).filter(o=>o.at!=='?'&&o.at!=='gripper'&&o.at!==tr[o.name]);
+    n.textContent=wrong.length?`Belief differs for ${wrong.map(o=>o.name.replace(/_/g,' ')+(tr[o.name]?' (thinks '+o.at+', is '+tr[o.name]+')':' (thinks '+o.at+', not in this kitchen)')).join(', ')}.`:'The robot’s belief matches the truth here.'}
+}
+function mapBoth(m){
+  const fx=D.fixtures||{}, tru=(m&&m.truth)||[], bel=(m&&m.belief)||[], robot=m&&m.robot;
+  const pts=Object.values(fx).concat(tru.filter(o=>o.xy).map(o=>o.xy)); if(robot) pts.push(robot);
+  if(!Object.keys(fx).length){ // the symbolic kitchen has no floor plan: the same comparison as a table
+    if(!tru.length&&!bel.length) return `<div class="rmeta">No kitchen yet.</div>`;
+    const tr={};tru.forEach(o=>tr[o.name]=o.at); const bl={};bel.forEach(o=>bl[o.name]=o);
+    const names=[...new Set([...bel.map(o=>o.name),...Object.keys(tr)])].sort();
+    return `<table style="font-size:13.5px"><tr><th>object</th><th>robot believes</th><th>truth</th></tr>${names.map(n=>{const b=bl[n],wrong=b&&tr[n]&&b.at!==tr[n]&&b.at!=='?';
+      return `<tr class="${wrong?'wrong':''}"><td>${esc(n)}</td><td>${b?esc(b.at)+` <span style="color:${BAND[b.band]||'#6B7280'}">(${esc(b.band||'?')})</span>`:'<span style="color:#9CA3AF">not on its map</span>'}</td><td>${esc(tr[n]||'?')}</td></tr>`}).join('')}</table>`;
+  }
+  const x0=Math.min(...pts.map(p=>p[0]))-.6,x1=Math.max(...pts.map(p=>p[0]))+1.2,y0=Math.min(...pts.map(p=>p[1]))-.6,y1=Math.max(...pts.map(p=>p[1]))+.6;
+  const W=420,H=Math.max(200,Math.min(360,W*(y1-y0)/(x1-x0))),sx=x=>(x-x0)/(x1-x0)*W,sy=y=>H-(y-y0)/(y1-y0)*H;
+  let g=''; for(const [n,p] of Object.entries(fx)) g+=`<rect x="${sx(p[0])-6}" y="${sy(p[1])-6}" width="12" height="12" rx="2" fill="#fff" stroke="#CBD2DD"/><text x="${sx(p[0])}" y="${sy(p[1])-9}" text-anchor="middle" font-size="9" fill="#9CA3AF">${esc(n)}</text>`;
+  const slot={}, pos={}; const at=(xy,k)=>{const key=xy.map(v=>v.toFixed(2)).join(','); const i=slot[key]=(slot[key]||0)+1; return [sx(xy[0])+10, sy(xy[1])+4+(i-1)*13]};
+  for(const o of tru){ if(!o.xy) continue; const [cx,cy]=at(o.xy); pos[o.name]=[cx,cy];
+    g+=`<circle cx="${cx}" cy="${cy}" r="4.5" fill="#15171C"><title>${esc(o.name)}: ${esc(o.at)}</title></circle><text x="${cx>W-120?cx-12:cx+15}" text-anchor="${cx>W-120?'end':'start'}" y="${cy+3.5}" font-size="11" fill="#15171C" paint-order="stroke" stroke="#F7F8FA" stroke-width="3">${esc(o.name.replace(/_/g,' '))}</text>`}
+  for(const o of bel){ if(!o.xy) continue; const tp=pos[o.name]; const same=tp&&(o.at===((tru.find(t=>t.name===o.name)||{}).at));
+    const [cx,cy]=same?tp:at(o.xy); const col=BAND[o.band]||'#9CA3AF';
+    if(tp&&!same) g+=`<line x1="${tp[0]}" y1="${tp[1]}" x2="${cx}" y2="${cy}" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="3 2"/>`;
+    g+=`<circle cx="${cx}" cy="${cy}" r="7.5" fill="none" stroke="${col}" stroke-width="2.5"><title>robot believes ${esc(o.name)}: ${esc(o.at)} (${esc(o.band)})</title></circle>`;
+    if(!same) g+=`<text x="${cx>W-120?cx-12:cx+12}" text-anchor="${cx>W-120?'end':'start'}" y="${cy+3.5}" font-size="11" fill="${col}" paint-order="stroke" stroke="#F7F8FA" stroke-width="3">${esc(o.name.replace(/_/g,' '))}${tp?'':' (believed)'}</text>`}
+  if(robot){const a=robot[2]||0;g+=`<g transform="translate(${sx(robot[0])},${sy(robot[1])}) rotate(${-a*180/Math.PI})"><polygon points="12,0 -7,-8 -7,8" fill="#1D4ED8"/></g>`}
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="kitchen map: truth and belief">${g}</svg>`;
+}
+$('speed').onchange=()=>{const v=$('svid'); if(v) v.playbackRate=+$('speed').value};
+$('playBtn').onclick=()=>{ if(!D||!D.story||D.story.error) return; clearTimeout(revealT); setView('story');
+  reveal=1; beatI=-1; playing=false; storyRender.t=0; storyRender(); $('playStatus').textContent='Telling the story…';
+  const show=i=>{const c=document.querySelectorAll('#story .rowA .card, #story .rowB .card, #resCard')[[0,0,1,2,3,5][i]||0]; if(c) c.scrollIntoView({block:i>=4?'start':'nearest',behavior:'smooth'})};
+  const next=()=>{ reveal++; storyRender(); show(reveal-1); if(reveal<5){ revealT=setTimeout(next, 1600) } else { playing=true; const v=$('svid');
+      if(v){ v.currentTime=0; v.playbackRate=+$('speed').value; v.play().catch(()=>{}); $('playStatus').textContent=`Playing the robot at ${$('speed').value}×.` }
+      else { // no video: step through the actions
+        const b=D.story.beats; let k=0; const tick=()=>{ if(k>=b.length){reveal=Infinity;storyRender();$('playStatus').textContent='Done.';return}
+          beatI=k++; planOnly(); caption(); smap(); revealT=setTimeout(tick, 700/ +$('speed').value)}; tick(); } } };
+  revealT=setTimeout(next, 1400) };
+
 loadRuns();
 </script>
 </body>

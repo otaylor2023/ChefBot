@@ -104,7 +104,7 @@ def fixtures_for(start: dict) -> dict[str, list[float]]:
     return {}
 
 
-LINE = re.compile(r"^([\w\- ]+): (on|in) (\S+)\s*$")
+LINE = re.compile(r"^([\w\- ]+): (on|in|inside) (\S+)\s*$")
 
 
 def truth_places(world: list[str]) -> dict[str, str]:
@@ -116,6 +116,8 @@ def truth_places(world: list[str]) -> dict[str, str]:
             out[m.group(1)] = m.group(3)
         elif re.match(r"^[\w\- ]+: held\s*$", line):
             out[line.split(":")[0]] = "gripper"
+        elif re.match(r"^[\w\- ]+: on the floor\s*$", line):
+            out[line.split(":")[0]] = "floor"
     return out
 
 
@@ -415,7 +417,8 @@ class Server:
                 e = _load(run / "end.json", {}) or {}
                 st = _load(s, {}) or {}
                 out.append({"path": str(run), "name": run.name, "root": str(root), "task": st.get("task"), "env": st.get("env"),
-                            "success": (e.get("ground_truth") or {}).get("success"), "done": bool(e), "mtime": s.stat().st_mtime})
+                            "success": (e.get("ground_truth") or {}).get("success"), "done": bool(e), "mtime": s.stat().st_mtime,
+                            "video": (run / "video.mp4").exists()})
         return sorted(out, key=lambda r: -r["mtime"])[:300]
 
     def state(self, run: Path) -> dict:
@@ -427,9 +430,18 @@ class Server:
         if hit and hit[0] == sig:
             return hit[1]
         data = build(run)
+        data["story"] = self.story(run, None, None, None)
         with self.lock:
             self.cache[key] = (sig, data)
         return data
+
+    def story(self, run: Path | None, job: Path | None, find: Path | None, typed: str | None) -> dict | None:
+        from chefbot.scripts.run_story import build_story, find_dir_for
+
+        try:
+            return build_story(run, job, find or find_dir_for(run, self.roots + [REPO / "runs"]), typed)
+        except Exception as exc:  # the story is a view: a run it can't tell still opens in Details
+            return {"error": f"{type(exc).__name__}: {exc}"}
 
     def start_cook(self, dish: str, env: str, seed: int, max_cost: float, video: bool, lib: str = "chefbot") -> str:
         child = dict(os.environ, PYTHONPATH=str(REPO))
@@ -467,6 +479,7 @@ class Server:
             j["run"] = max(runs, key=lambda p: p.stat().st_ctime) if runs else None
         try:
             data = build(j["run"], j["find"], j["job"], j["dish"])
+            data["story"] = self.story(j["run"], j["job"], j["find"], j["dish"])
         except Exception as exc:  # a file half-written this instant: the next poll reads it whole
             data = {"steps": [], "maps": {}, "fixtures": {}, "header": {}, "retry": f"{type(exc).__name__}: {exc}"}
         log = j["log"].read_text(errors="replace") if j["log"].exists() else ""
