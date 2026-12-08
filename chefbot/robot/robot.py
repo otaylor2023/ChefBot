@@ -23,6 +23,7 @@ from chefbot.interface.robot_api import (
     BASE,
     GRASP,
     HANDHELD_TOOLS,
+    ABSTRACT,
     EGGS,
     LIDS,
     LIFT_OUT,
@@ -149,6 +150,8 @@ class Robot(RobotAPI):
         scripted = {APPLIANCES, LIDS} if self._fixture_actuator is not None else set()
         if hasattr(self._fixture_actuator, "crack_egg"):
             scripted.add(EGGS)  # RoboCasa: the held egg cracked into a pan or bowl (environments/robocasa/crack.py)
+        if getattr(self._env, "abstract", None) is not None and hasattr(self._fixture_actuator, "abstract_action"):
+            scripted.add(ABSTRACT)  # a job with an abstract: section (environments/abstract_ops.py)
         return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | scripted)
 
     def use_tool(self, action: str, target: Detection | None = None, seconds: float | None = None) -> None:
@@ -175,6 +178,9 @@ class Robot(RobotAPI):
 
     def crack_egg(self, target: Detection) -> None:
         self._motion.start(lambda preempt: self._run_crack(target, preempt))
+
+    def abstract_action(self, action: str, target: Detection, params: dict) -> None:
+        self._motion.start(lambda preempt: self._run_abstract(action, target, dict(params or {}), preempt))
 
     def wait(self, timeout_s: float | None = None) -> MotionResult:
         return self._motion.wait(timeout_s)
@@ -655,6 +661,31 @@ class Robot(RobotAPI):
         for _ in range(2 * _FIXTURE_SETTLE_TICKS):  # the egg settles in the vessel
             self._env.wait_for_next_tick(self._cfg.control_dt)
         return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
+
+    def _run_abstract(self, action: str, target: Detection, params: dict, preempt: threading.Event) -> MotionResult:
+        """An abstract action (environments/abstract_ops.py). Physical part, checked here: the base at rest, the
+        target within arm reach, the gripper empty; the arm holds still a moment. The change itself is state only."""
+        actuator = self._fixture_actuator
+        if ABSTRACT not in self.capabilities():
+            return self._result(MotionStatus.UNSUPPORTED, "this kitchen has no abstract actions", abstract=True)
+        if self._held is not None:
+            return self._result(MotionStatus.ALREADY_HOLDING,
+                                f"holding the {self._held.label}: put it down first (the gripper must be empty)", abstract=True)
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first",
+                                abstract=True)
+        for _ in range(_FIXTURE_SETTLE_TICKS):  # the arm holds still over it a moment
+            if preempt.is_set():
+                return self._result(MotionStatus.STOPPED, "stopped", abstract=True)
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        actuation = actuator.abstract_action(action, target, params)
+        if not actuation.success:
+            return self._result(MotionStatus.FAILED, actuation.message, abstract=True, reason=actuation.fixture)
+        return self._result(MotionStatus.SUCCESS, actuation.message, abstract=True, scripted=True)
 
     def _run_actuate(self, fixture: Detection, open: bool, preempt: threading.Event) -> MotionResult:
         actuator, verb = self._fixture_actuator, "open" if open else "close"

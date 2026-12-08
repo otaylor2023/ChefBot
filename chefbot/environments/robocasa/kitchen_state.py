@@ -18,6 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 from chefbot import library
+from chefbot.environments import abstract_ops
 from chefbot.environments.robocasa import crack, lids
 from chefbot.environments.robocasa.appliances import (appliance_on, burner_on, burner_position, burners,
                                                       powered_appliances, set_appliance, set_burner, show_toaster_lever)  # fmt: skip
@@ -61,6 +62,8 @@ class RoboCasaKitchen:
         self._empty_since: dict[str, float] = {}
         self._last = None
         self._rng = np.random.RandomState(1)
+        # Abstract cut / measured add (environments/abstract_ops.py): only when the job has an `abstract:` section.
+        self.abstract: abstract_ops.AbstractKitchen | None = getattr(env, "abstract", None)
         with env.lock:
             self._burners = burners(env)
             self._fixtures = named_fixtures(env)
@@ -146,6 +149,8 @@ class RoboCasaKitchen:
                     if stage in SPOILED and name not in self._reported:
                         self._reported.add(name)
                         self.events.append(f"the {label} is {stage}")
+        if self.abstract is not None:
+            self.abstract.update(self._abstract_view(where, lit, powered, stirring, covered))
         for appliance in self._appliances:
             since = self._power_since.get(appliance.name)
             if appliance.kind != "toaster" or since is None:
@@ -173,6 +178,44 @@ class RoboCasaKitchen:
                 self.events.append(
                     f"{burner.name} was on with nothing on it for {self.timing.empty_burner_s:.0f} s; the robot turned it off"
                 )
+
+    def _abstract_view(self, where, lit, powered, stirring, covered) -> abstract_ops.View:
+        """The kitchen as abstract_ops sees it: foods, where things are, cook stages, heating containers."""
+        labels = {name: label for name, label, _ in self.objects}
+        heat = lit | {p for p in powered if self._kind(p) != "toaster"}
+        heating = {n for n, label in labels.items() if label in COOKWARE and where.get(n, ("", ""))[1] in heat}
+        foods = {n: label for n, label in labels.items() if label in FOOD}
+        return abstract_ops.View(foods, dict(where), dict(self.stage), heating, stirring, set(covered), labels)
+
+    def abstract_do(self, action: str, target, params: dict) -> str:
+        """Run an abstract action on the object `target` (a Detection) names: the nearest object of its label.
+        Raises abstract_ops.AbstractError when it is refused."""
+        if self.abstract is None:
+            raise abstract_ops.AbstractError("unsupported", "this kitchen has no abstract actions (the job has no abstract: section)")
+        self.update(force=True)
+        env = self.env
+        position = np.asarray(target.position_world, dtype=float)
+        with env.lock:
+            where = self.relations()
+            lit = {b.name for b in self._burners if burner_on(env, b)}
+            powered = self._powered()
+            best, name = _LOOK_MATCH, None
+            for n, label, body in self.objects:
+                if label != target.label:
+                    continue
+                pts = object_points(env, body)
+                d = float(np.linalg.norm((pts.min(axis=0) + pts.max(axis=0)) / 2 - position)) if len(pts) else np.inf
+                if d <= best:
+                    best, name = d, n
+        if name is None:
+            raise abstract_ops.AbstractError("not_visible", f"no {target.label} where it was seen")
+        view = self._abstract_view(where, lit, powered, None, self.covered(where))
+        if action == "cut":
+            return self.abstract.cut(name, params.get("style", ""), view, self.now())
+        if action == "add":
+            return self.abstract.add(params.get("item", ""), params.get("amount"), params.get("unit", ""), name, view,
+                                     self.now())
+        raise abstract_ops.AbstractError("unsupported", f"no abstract action {action!r}")
 
     def _stirred_container(self, where: dict) -> str | None:
         """The container a held utensil is moving in right now, if any."""
@@ -409,6 +452,10 @@ class RoboCasaKitchen:
                     else:
                         texture = "stir-fried" if stirred >= self.timing.scrambled_after else "not stirred while cooking"
                     lines.append(f"{name}: {texture} ({_clock(stirred)} stirred while cooking)")
+        if self.abstract is not None:
+            with env.lock:
+                powered_now = self._powered()
+            lines += self.abstract.facts(self._abstract_view(where, lit, powered_now, None, covered))
         return "\n".join(lines)
 
 

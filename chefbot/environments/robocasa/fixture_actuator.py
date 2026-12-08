@@ -152,6 +152,21 @@ class ScriptedFixtureActuator(FixtureActuator):
             crack.crack_into(env, body, vessel)
         return ActuationResult(True, True, f"cracked the egg into the {target.label} (scripted)")
 
+    # -- abstract actions (environments/abstract_ops.py) -----------------------------------------------------
+
+    kitchen = None  # the RoboCasaKitchen (scripts/envs.py sets it): names objects and holds the abstract state
+
+    def abstract_action(self, action: str, target: Detection, params: dict) -> ActuationResult:
+        """cut / add on the object `target` names. ActuationResult.fixture carries the refusal's reason code."""
+        from chefbot.environments.abstract_ops import AbstractError
+
+        if self.kitchen is None:
+            return ActuationResult(False, True, "no kitchen state for abstract actions", fixture="unsupported")
+        try:
+            return ActuationResult(True, True, self.kitchen.abstract_do(action, target, params))
+        except AbstractError as e:
+            return ActuationResult(False, True, f"[{e.code}] {e}", fixture=e.code)
+
     def _pot(self, detection: Detection) -> int | None:
         """Body of the (non-lid) loose object a detection names: same label, nearest its middle."""
         if lids.is_lid(detection.label):

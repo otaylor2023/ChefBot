@@ -105,6 +105,9 @@ class RemoteRobot(RobotAPI):
     def crack_egg(self, target: Detection) -> None:
         self._channel.call("crack_egg", target)
 
+    def abstract_action(self, action: str, target: Detection, params: dict) -> None:
+        self._channel.call("abstract_action", action, target, dict(params))
+
     def get_held(self) -> HeldObject | None:
         return self._channel.call("get_held")
 

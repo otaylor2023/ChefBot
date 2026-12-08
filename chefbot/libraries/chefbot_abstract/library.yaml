@@ -1,0 +1,23 @@
+# chefbot + ABSTRACT cooking mode (2026-12-08): the chefbot library unchanged, plus two abstract actions, cut and
+# add_ingredient (environments/abstract_ops.py), offered only to this library's runs and only for a job with an
+# `abstract:` section (pantry + required dish state). The chefbot library and its verified demo are untouched.
+# Ours to change: starts as jack with its own copy of the verbs, skills split per kitchen and checked against the
+# code, and strict coherence. See chefbot/libraries/jack/library.yaml for what each entry means.
+name: chefbot_abstract
+description: >-
+  The library we extend: own copy of the Recipe IR verbs, skills rated per kitchen from the current code, strict
+  coherence (a verb the robot can do must leave a state the kitchen shows).
+strict: true
+recipe:
+  verbs: verbs.yaml
+skills:
+  recipe: skills_symbolic.yaml     # the feasibility report recipe_planning writes rates the symbolic kitchen
+  symbolic: skills_symbolic.yaml
+  robocasa: skills_robocasa.yaml
+kitchens:
+  symbolic: kitchen_symbolic.yaml
+  robocasa: kitchen_robocasa.yaml
+timing: timing.yaml
+# Tools and skills only this library's runs are offered (agent/tools/registry.py): jack's runs keep the tool list
+# they ran with.
+tools: [cover, uncover, check_doneness, crack, cut, add_ingredient]

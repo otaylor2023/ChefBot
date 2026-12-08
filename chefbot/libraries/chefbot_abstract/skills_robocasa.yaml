@@ -1,0 +1,38 @@
+# What the robot can do per recipe verb in the ROBOCASA kitchen, checked against the code on 28 Nov 2026 (appliance
+# power, lids and check_doneness on 5 Dec 2026)
+# (chefbot/environments/robocasa/kitchen_state.py). Started from Jack's chefbot_sim.yaml, split per kitchen.
+# status: supported (a task does it) | partial (a narrow case, see note) | unsupported (no tool, or no state to show it)
+# A verb rated supported or partial must leave a state this kitchen represents (kitchen_robocasa.yaml), or the
+# library refuses to load.
+# status abstract: the robot reaches the target physically (align, reach, empty gripper) and the change is STATE only
+# (environments/abstract_ops.py): nothing rendered. Labelled abstract in the profile, the job, the UI and the trace.
+name: chefbot_robocasa_abstract
+version: 1
+verbs:
+  heat:      {status: supported, primitives: [pick, place, turn_on], note: "pan onto a burner, burner on (no heat level)"}
+  turn_off:  {status: supported, primitives: [turn_off], note: "burner, toaster, oven or microwave off"}
+  transfer:  {status: supported, primitives: [pick, pour, place], note: "pour from a held container, or move a whole item"}
+  mix:       {status: supported, primitives: [pick, lower_into, stir, lift_out], note: "spoon stir in a pan or bowl"}
+  wait:      {status: supported, primitives: [wait, set_timer]}
+  cool:      {status: unsupported, note: "the robot can wait, but the kitchen has no cooled state"}
+  cook:      {status: partial, primitives: [stir, wait, watch, check_doneness, turn_on], note: "food inside cookware on a lit burner, or bread down in a toaster that is on (pops after its cycle); doneness from heat time, seen with check_doneness. Bread into a toaster slot: no placement for slots yet"}
+  cook/scramble: {status: partial, primitives: [crack, stir, turn_on, wait], note: "crack the egg into the pan (scripted), then stir while it cooks: scrambled"}
+  cook/fry:  {status: supported, primitives: [wait, watch], note: "a whole egg, sausage or steak in the pan (uova in purgatorio, 27 Nov)"}
+  crack:     {status: partial, primitives: [crack], note: "the held egg into a pan, pot or bowl, scripted (environments/robocasa/crack.py); no egg cracker needed; one egg stays one body"}
+  beat:      {status: partial, primitives: [lower_into, stir, lift_out], note: "a cracked egg stirred with the hand whisk in a bowl or a cold pan (a spoon beats at spoon_rate): beaten after 30 s; a bowl with food in it spills when picked up, so beat it in the pan"}
+  melt:      {status: unsupported, note: "no melted state"}
+  bake:      {status: partial, primitives: [open, place, close, turn_on, wait, check_doneness], note: "food in cookware inside a closed oven that is on cooks (timing.yaml stages); one setting, no temperature; layouts with an oven (layout 2)"}
+  preheat:   {status: partial, primitives: [turn_on], note: "oven on at one setting (about 180 C); no temperature reading"}
+  cover:     {status: partial, primitives: [cover], note: "a saucepan lid on a pot or saucepan, scripted (environments/robocasa/lids.py); covered food heats faster"}
+  uncover:   {status: partial, primitives: [uncover], note: "the lid set down beside the pot, scripted"}
+  cut:       {status: abstract, primitives: [align, cut], note: "ABSTRACT: a raw modelled food's preparation state becomes cut (style kept); no knife, no pieces, mesh unchanged"}
+  knead:     {status: unsupported}
+  shape:     {status: unsupported}
+  blend:     {status: unsupported}
+  measure:   {status: abstract, primitives: [add_ingredient], note: "ABSTRACT: amounts are part of add_ingredient (taken from the finite pantry); no quantity sensing"}
+  season:    {status: abstract, primitives: [align, add_ingredient], note: "ABSTRACT: a measured pantry item into a pan, pot, bowl or plate; finite pantry; mixes into the food there"}
+  portion:   {status: unsupported}
+  drain:     {status: unsupported, note: "no liquids"}
+  garnish:   {status: unsupported, note: "no sprinkle skill"}
+  prepare_container: {status: unsupported}
+  other:     {status: unsupported, note: "verb outside the vocabulary"}

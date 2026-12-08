@@ -1,0 +1,46 @@
+name: add_ingredient
+version: robotapi_v1
+entry: main.py:run
+interface: robot-api-v1
+envs:
+- robocasa
+sandboxed: false
+robot: any
+needs:
+- abstract
+description: >-
+  ABSTRACT action: nothing is poured or rendered; a measured amount of a PANTRY item (the job's prompt lists the
+  pantry and how much of each there is) leaves the pantry and goes into a container. How to use it: go_to and align
+  to the pan, pot, saucepan, bowl or plate with the gripper empty, then add_ingredient("olive oil", 1, "tbsp", "pan").
+  Units: ml, l, tsp, tbsp, cup, g, kg, oz, clove, count, piece, or pinch (to taste). The pantry is finite: what you add
+  is taken from it. What you add mixes into the food in that container when the food is heated there (then it is
+  "cooked in"), stirred there, or served on a plate it was added to; added to an empty pan, it waits there for the
+  food. The kitchen then says "<food>: with <item> (<amount>, cooked in | mixed in raw, abstract)". Add oil and
+  aromatics to the pan before or with the food you cook in it; season at the end on the plate or in the pan.
+  Fails with already_holding, unreachable (align to it first), unknown_id, not_visible, or failed with a reason in
+  brackets: [missing_ingredient] (not in the pantry), [insufficient_quantity] (not that much left),
+  [invalid_destination] (not a pan, pot, saucepan, bowl or plate; held; covered), [invalid_arguments] (a unit that
+  does not fit the item, or an amount of 0).
+args:
+  item:
+    type: string
+    description: A pantry item, as the pantry names it, e.g. "olive oil".
+  amount:
+    type: number
+    description: How much, in `unit`, e.g. 1.
+  unit:
+    type: string
+    description: e.g. "tbsp", "tsp", "ml", "g", "clove", "pinch".
+  into:
+    type: string
+    description: A visible pan, pot, saucepan, bowl or plate, e.g. "pan".
+  wait:
+    type: boolean
+    description: >-
+      true (default): block until the motion ends and return its result. false: return immediately with
+      status "moving"; follow up with wait or get_status, or cancel with stop.
+    default: true
+provenance:
+  written: >-
+    2026-12-08, abstract cooking mode (environments/abstract_ops.py). RoboCasa has no oils, spices or sauces; this
+    keeps a recipe's measured additions, labelled abstract, instead of leaving them out.

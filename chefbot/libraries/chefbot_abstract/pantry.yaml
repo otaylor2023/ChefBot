@@ -1,0 +1,24 @@
+# The ABSTRACT pantry of the chefbot_abstract RoboCasa kitchen: ingredients with no 3D model, represented only as
+# state (environments/abstract_ops.py). Explicit and finite: only these items exist, each with this much at the start
+# of a run; add_ingredient takes from it and fails when it is short or the item is not here. Being in the pantry says
+# how an ingredient is REPRESENTED, nothing else: it is an ordinary recipe ingredient for every request and dietary
+# check (feta and butter are dairy; nothing here is unlimited, optional or exempt).
+#
+# amount/unit: the stock (unit ml, g or count; the units the recipe parser normalises to).
+# form: how it was prepared before the run. A recipe that prepares it that way (minced garlic, crumbled feta) gets an
+#       INITIAL PREPARATION ASSUMPTION, labelled, instead of a step.
+# aliases: recipe names that mean this item (a different variety is a labelled stand-in, e.g. flaky sea salt -> salt).
+#
+# Sized for one portion of the dishes validated on 2026-12-08 (Tomato Salad, Scrambled Eggs with Spinach and Feta,
+# Caramelized Onions) with some slack. Extending it is a kitchen setup change: a new revision, not a silent default.
+items:
+  olive oil:        {amount: 30, unit: ml, aliases: [extra virgin olive oil, extra-virgin olive oil, evoo]}
+  butter:           {amount: 15, unit: ml, aliases: [unsalted butter, salted butter]}
+  salt:             {amount: 5, unit: ml, aliases: [kosher salt, sea salt, flaky sea salt, table salt, fine salt]}
+  black pepper:     {amount: 2, unit: ml, form: ground, aliases: [pepper, ground black pepper, cracked black pepper, freshly ground black pepper, freshly cracked black pepper]}
+  crushed red pepper: {amount: 1, unit: ml, aliases: [red pepper flakes, red pepper, chili flakes]}
+  red wine vinegar: {amount: 15, unit: ml}
+  spinach:          {amount: 60, unit: g, form: washed, aliases: [fresh spinach, baby spinach]}
+  feta:             {amount: 30, unit: g, form: crumbled, aliases: [feta cheese, crumbled feta]}
+  basil:            {amount: 3, unit: g, form: leaves picked, aliases: [basil leaf, basil leaves, fresh basil, fresh basil leaves]}
+  gremolata:        {amount: 30, unit: ml, form: made before the run (parsley, lemon zest, garlic), aliases: []}

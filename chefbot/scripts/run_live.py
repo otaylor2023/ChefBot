@@ -479,7 +479,7 @@ class Server:
         log = REPO / "runs" / "live" / f"{jid}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         cmd = [self.python, "-u", "-m", "chefbot.scripts.cook", dish, "--env", env, "--seed", str(seed), "--max-cost", str(max_cost),
-               "--library", lib if lib in ("chefbot", "jack") else "chefbot"]
+               "--library", lib if lib in ("chefbot", "jack", "chefbot_abstract") else "chefbot"]
         if video and env == "robocasa":
             cmd.append("--video")
         if find_only:
@@ -684,7 +684,9 @@ def handler(srv: Server):
                     if not re.fullmatch(r"[a-z0-9_]+", name) or not (REPO / "chefbot" / "jobs" / f"{name}.yaml").exists():
                         return self._send({"error": "no such recipe"}, code=400)
                     jid = srv.start_cook(name.removeprefix("web_").replace("_", " "), "robocasa", int(body.get("seed") or 0),
-                                         min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video", True)), "chefbot", job=name)
+                                         min(float(body.get("max_cost") or 3), 10.0), bool(body.get("video", True)),
+                                         body.get("library") if body.get("library") in ("chefbot", "chefbot_abstract") else "chefbot",
+                                         job=name)
                     return self._send({"id": jid})
                 if u.path == "/api/stop":
                     srv.stop(body.get("id", ""))

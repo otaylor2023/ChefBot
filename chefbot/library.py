@@ -202,7 +202,7 @@ class Library:
                     if verb != "other" and verb not in verbs:
                         probs.append(Problem("error", f"skills.{kname}", f"{key}: no such recipe verb"))
                         continue
-                    if (rule or {}).get("status") in ("supported", "partial"):
+                    if (rule or {}).get("status") in ("supported", "partial", "abstract"):
                         for state in _sets(verbs.get(verb) or {}):
                             if not _shown(state, k):
                                 probs.append(Problem("error", f"skills.{kname}",

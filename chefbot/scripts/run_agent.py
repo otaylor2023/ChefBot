@@ -50,7 +50,7 @@ def _plain(v):
 
 
 # Planner prompt sections, added when the session offers the skill (as the executor's, plan_loop/context.py).
-PLANNER_SECTIONS = {"crack": "planner_eggs.md"}
+PLANNER_SECTIONS = {"crack": "planner_eggs.md", "cut": "planner_abstract.md"}
 
 
 def planner_sections(prompts_dir: Path, run_session) -> str:

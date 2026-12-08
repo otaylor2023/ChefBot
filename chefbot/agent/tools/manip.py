@@ -216,6 +216,25 @@ class KitchenTools:
         return nav.motion_tool_result(wait, f'crack("{id}")', {"id": id}, on_done)
 
 
+    # -- abstract actions (environments/abstract_ops.py): the change is state only, nothing is rendered ---------
+
+    def cut(self, id: str, style: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        self._robot.abstract_action("cut", _detection(entry), {"style": style})
+        return self._nav.motion_tool_result(wait, f'cut("{id}", "{style}")', {"id": id, "style": style, "abstract": True})
+
+    def add_ingredient(self, item: str, amount: float, unit: str, into: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(into)
+        if isinstance(entry, ToolResult):
+            return entry
+        self._robot.abstract_action("add", _detection(entry), {"item": item, "amount": amount, "unit": unit})
+        what = f'add_ingredient("{item}", {amount:g}, "{unit}", "{into}")'
+        return self._nav.motion_tool_result(wait, what, {"item": item, "amount": amount, "unit": unit, "into": into,
+                                                         "abstract": True})
+
+
 class HandheldTools:
     """lower_into, lift_out, squeeze, release, pour: working the held tool or container."""
 

@@ -79,6 +79,13 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
     if spec.get("objects"):
         config = dataclasses.replace(config, objects=tuple(dict(o) for o in spec["objects"]))
     env = RoboCasaEnv(config, render=True)
+    if spec.get("abstract"):  # abstract cut / measured add (environments/abstract_ops.py): this job's pantry only
+        from chefbot import library as _library
+        from chefbot.environments.abstract_ops import AbstractKitchen
+
+        if "cut" not in _library.load().tools and "add_ingredient" not in _library.load().tools:
+            raise SystemExit(f"{task_path.name} has an abstract: section; run it with --library chefbot_abstract")
+        env.abstract = AbstractKitchen(spec["abstract"])
     name = task.get("name", task_path.stem)
     # The map depends on the spawned objects: one per task and kitchen, built once.
     map_dir = REPO / "runs" / "maps" / f"{name}_layout{layout:03d}_style{style:03d}"
@@ -86,6 +93,7 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
         build_map(env, map_dir)
     stack: RoboCasaStack = wire_stack(env, map_dir, RobotConfig.load())
     kitchen = RoboCasaKitchen(env, stack.robot._fixture_actuator, Timing.load(spec.get("timing")))
+    stack.robot._fixture_actuator.kitchen = kitchen  # abstract actions name objects through the kitchen
     stack.detector.doneness_of = kitchen.doneness  # check_doneness: the cook model, as a doneness classifier would see it
     rules = spec.get("success") or {}
 

@@ -1,0 +1,63 @@
+# The RoboCasa kitchen (chefbot/environments/robocasa/kitchen_state.py): MuJoCo geometry gives on / inside / held, and
+# heat accumulates on food inside cookware on a lit burner, down in a toaster that is on, or in (cookware in) an oven
+# or microwave that is on. In lists, $name stands for that whole group.
+kinds:
+  cookware: [pan, pot, saucepan, kettle]
+  containers: [$cookware, bowl, mug, cup, fridge, microwave, oven, dishwasher, sink, toaster]
+  food: [sausage, hot dog, steak, tomato, corn, potato, bacon, egg, bread, pancake, broccoli, carrot, onion, mushroom, cheese,
+         fish, chicken breast, pork chop, lamb chop,
+         zucchini, bell pepper, asparagus, shrimp, hotdog bun,          # pan-roasted vegetables, seafood, the hot dog's bun
+         apple, banana, orange, kiwi, strawberry, grapes]               # fruit: served raw (default cook stages if heated)
+  openable: [fridge, microwave, oven, dishwasher]
+  utensils: [wooden spoon, spoon, spatula, whisk, ladle]   # stirred with, held
+  lids: [saucepan lid, pot lid, lid]   # cover / uncover put one on cookware (environments/robocasa/lids.py)
+  powered: [toaster, oven, microwave]  # turn_on / turn_off (environments/robocasa/appliances.py)
+  serving: [plate]   # things sit "on" it (not a container); listed so its 3D model names a kind
+spoiled: [burnt, overcooked]
+represents:
+  cooked: {shows: "<food>: cook state = <stage>", how: "seconds inside cookware on a lit burner, staged by timing.yaml"}
+  heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
+  temp_c: {shows: "oven: on (for m:ss)", how: "the oven on or off (its knob at about 180 C); no temperature", approximate: true}
+  covered: {shows: "<cookware>: covered by <lid>", how: "a lid resting over the cookware's opening (scripted cover)"}
+  form=cracked: {shows: "<egg>: cracked (out of its shell)", how: "crack: the held egg emptied into a pan, pot or bowl (scripted)", kinds: [egg]}
+  form=cut: {shows: "<food>: cut (<style>, abstract)", how: "ABSTRACT: cut() records it (environments/abstract_ops.py); no pieces", abstract: true}
+  form=beaten: {shows: "<egg>: beaten", how: "a cracked egg stirred in a bowl with the whisk (or a spoon, slower)", kinds: [egg]}
+# The 3D model each job object uses (a path under robocasa/models/assets/objects; objaverse/ when no set is named).
+# A web job gets a RoboCasa section only when every object has one.
+models:
+  egg: aigen_objs/egg/egg_0
+  tomato: tomato/tomato_0
+  sausage: aigen_objs/sausage/sausage_0
+  steak: aigen_objs/steak/steak_0
+  mushroom: mushroom/mushroom_0
+  corn: corn/corn_0
+  pan: pan/pan_24
+  bowl: bowl/bowl_2
+  plate: plate/plate_0
+  wooden_spoon: lightwheel/wooden_spoon/WoodenSpoon001
+  # Added 5 Dec 2026 (Tier B recipes): each loads, settles on a counter and gets grasp proposals (pinned to one model
+  # whose narrow side fits the 2F-85's 85 mm stroke). Picked, cooked and served in a scripted run
+  # (chefbot/scripts/scripted_cook.py): potato, onion, zucchini, bell pepper, chicken breast, hotdog bun, banana, kiwi,
+  # strawberry. The rest are only probed. No fish or shrimp model: every one tried slips out of the gripper or closes
+  # on nothing (fish objaverse fish_0, shrimp aigen shrimp_0 and shrimp_2), so no RoboCasa job gets one.
+  potato: aigen_objs/potato/potato_1
+  onion: aigen_objs/onion/onion_0
+  zucchini: aigen_objs/zucchini/zucchini_0
+  bell_pepper: aigen_objs/bell_pepper/bell_pepper_0
+  asparagus: aigen_objs/asparagus/asparagus_0
+  chicken_breast: aigen_objs/chicken_breast/chicken_breast_0
+  pork_chop: aigen_objs/pork_chop/pork_chop_0
+  hotdog_bun: lightwheel/hotdog_bun/HotdogBun001
+  apple: aigen_objs/apple/apple_0
+  banana: objaverse/banana/banana_1
+  orange: aigen_objs/orange/orange_0
+  kiwi: aigen_objs/kiwi/kiwi_0
+  strawberry: aigen_objs/strawberry/strawberry_0
+  grapes: aigen_objs/grapes/grapes_0
+  bread: aigen_objs/bread/bread_0
+  saucepan: lightwheel/saucepan/Saucepan002
+  saucepan_lid: lightwheel/saucepan/Saucepan002/Saucepan002_Lid
+  # Added 7 Dec 2026 (frittata): picked and set on a plate (cheese), picked, lowered into a bowl, stirred and lifted
+  # out (whisk) by the agent's tools, layout 2, seed 0. All 4 cheeses and 3 whisks tried worked.
+  cheese: aigen_objs/cheese/cheese_0
+  whisk: lightwheel/whisk/Whisk001
