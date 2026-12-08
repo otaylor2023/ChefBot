@@ -269,6 +269,39 @@ def _trim(steps: list[dict]) -> list[dict]:
     return out
 
 
+def _live_plan(run_dir: Path | None, beats: list[dict]) -> list[dict]:
+    """The plan while the run is going (the viewer's story has it only once end.json exists): the planner's last
+    accepted plan (planner.json) with the status changes the run has logged since (run.jsonl plan_edit)."""
+    if not run_dir or not (run_dir / "planner.json").exists():
+        return []
+    try:
+        calls = json.loads((run_dir / "planner.json").read_text()).get("calls") or []
+    except ValueError:
+        return []
+    plan = next((c["plan"] for c in reversed(calls) if c.get("plan") and not c.get("refused")), None)
+    if not plan:
+        return []
+    status = {st["id"]: st.get("status") for st in plan.get("steps") or []}
+    if (run_dir / "run.jsonl").exists():
+        for line in (run_dir / "run.jsonl").read_text().splitlines():
+            if '"plan_edit"' not in line:
+                continue
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            m = str(e.get("change") or "")
+            if e.get("step") in status and m.startswith("status:") and "->" in m:
+                status[e["step"]] = m.split("->", 1)[1].strip()
+    out = []
+    for st in plan.get("steps") or []:
+        mine = [b for b in beats if b.get("step") == st["id"]]
+        out.append({"id": st["id"], "goal": st.get("goal"), "status": status.get(st["id"]),
+                    "first": mine[0]["turn"] if mine else None, "last": mine[-1]["turn"] if mine else None,
+                    "failed": sum(1 for b in mine if not b.get("ok"))})
+    return out
+
+
 def run_status(sid: str, cid: str, full: bool = False) -> dict:
     """The latest run of this recipe: live state from the viewer, then (once ended) the verified outcome from the
     run's end.json, its cost recorded in the shared ledger exactly once. full: also the plan, the robot's actions
@@ -309,7 +342,7 @@ def run_status(sid: str, cid: str, full: bool = False) -> dict:
         e["run"] = str(run_dir)
     if full:
         story = data.get("story") or {}
-        out.update(plan=story.get("plan") or [], beats=story.get("beats") or [], steps=_trim(data.get("steps") or []),
+        out.update(plan=story.get("plan") or _live_plan(run_dir, story.get("beats") or []), beats=story.get("beats") or [], steps=_trim(data.get("steps") or []),
                    header=data.get("header") or {}, items=story.get("items") or [],
                    video=data.get("video"), video_len=story.get("video_len"),
                    frame=str(run_dir / "live.jpg") if run_dir and (run_dir / "live.jpg").exists() else None,

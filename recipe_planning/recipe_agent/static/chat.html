@@ -371,8 +371,8 @@ body.rv-on .wrap,body.rv-on .bar{display:none}
 .pl li.done i{background:var(--have);border-color:var(--have);color:#fff}.pl li.cur{background:var(--chip);color:var(--ink)}.pl li.cur i{border-color:var(--primary);color:var(--primary)}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .nums div{background:var(--bg);border-radius:var(--r-ctl);padding:8px 10px}
-.chk{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.chk li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.vchk{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.vchk li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
 .acts2{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .acts2 details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-ctl)}
 .acts2 summary{display:flex;gap:10px;align-items:center;padding:8px 12px;cursor:pointer;min-height:44px;font-size:13.5px;list-style:none}
@@ -485,7 +485,8 @@ async function init(){
   const tn=tt&&/^t\d+$/.test(tt)?+tt.slice(1):null;
   if(tn&&tn!=+(latestTurn()||{dataset:{}}).dataset.turn)openTurn(tn,false);
   if(tt&&cc&&tt!="robocasa"){const el=document.getElementById(`card-${tt}-${cc}`);if(el){el.scrollIntoView({block:"center"});el.classList.add("flash")}}
-  else if(!tn)window.scrollTo(0,0)}}   // setup, active requirements, history button, then the latest turn
+  else if(!tn)window.scrollTo(0,0)}
+  else if(S.id){SID=sid;try{SETUP=await api("/api/agent/setup/"+sid)}catch(e){logError("setup",e)}CTX=S.context||CTX;drawCtx();setFlow()}}   // no message yet: its setup
  catch(e){RESTORING=false;logError("restore",e);note("Couldn't restore this conversation. Start a new chat or reload.")}}
  // a run view link (/chat#<sid>/robocasa/<cid>) reconnects to that recipe's run, even in a conversation with no turns
  if(tt=="robocasa"&&cc&&/^[\w-]+$/.test(sid||"")&&/^[\w-]+$/.test(cc)){
@@ -1073,7 +1074,7 @@ const site=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(_){retu
 async function drawDemo(){const el=$("#rcdemo");if(!el)return;
  if(!DEMO){try{DEMO=await api("/api/robocasa/demo")}catch(e){DEMO={error:String(e)}}}
  if(DEMO.error||!SETUP){el.hidden=true;return}
- const busy=$("#chat").children.length>0,rc=SETUP.profile=="chefbot_robocasa",D=DEMO,T=D.tested_with||{};
+ const busy=!!document.querySelector("#chat .bubble"),rc=SETUP.profile=="chefbot_robocasa",D=DEMO,T=D.tested_with||{};
  if(!rc){el.hidden=busy;el.innerHTML=`<div class="rcd slim"><span><b>RoboCasa demo.</b> One recipe variant has run in the simulator and passed its check. Switch to the RoboCasa setup to try it.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Use the RoboCasa setup</button></div>`;return}
  el.hidden=false;
  const watch=`<a class="btn quiet" href="${rcHost(8791)}/?replay=${encodeURIComponent(D.run)}&jump=end" target="_blank" rel="noopener">Watch previous verified run</a>`;
@@ -1139,7 +1140,7 @@ function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P
  const pill=!started?"":running?`<span class="rv-tag">Running · ${esc(r.stage||"starting")}</span>`:ended?(r.verified_success?`<span class="rv-tag">Verified</span>`:`<span class="rv-tag bad">Check failed</span>`):`<span class="rv-tag bad">Stopped</span>`;
  const cost=r.cost_usd;
  rvPut("rv-head",`<div><h2>${esc(title)}</h2></div>
-  <div class="rv-ctl">${started?`<div class="rv-num">Elapsed<b id="rv-el">${mmss(r.elapsed_s)}</b></div><div class="rv-num">LLM cost<b>${usd(cost)}<span class="small"> / ${usd(r.max_cost)}</span></b></div>`:""}
+  <div class="rv-ctl">${started?`<div class="rv-num">${r.wall_s!=null&&!running?"Run time":"Elapsed"}<b id="rv-el">${mmss(r.wall_s!=null&&!running?r.wall_s:r.elapsed_s)}</b></div><div class="rv-num">LLM cost<b>${usd(cost)}<span class="small"> / ${usd(r.max_cost)}</span></b></div>`:""}
    ${running?`<button class="btn stop" type="button" id="rv-stop" onclick="rvStop(this)">Stop</button>`:""}</div>
   <div class="rv-var">${varTags}${pill}<span class="small">${esc(site(c?c.recipe.url:""))}${P.setup.rev!=null?` · setup revision ${P.setup.rev}`:" · example setup"} · cook ${esc(P.setup.profile||"")}</span></div>`);
  // the rail
@@ -1197,7 +1198,7 @@ function rvVerify(P){const c=P.conversion,r=P.run||{};if(!c||!c.job)return "";
  const sr=(c.job.robocasa||{}).success||{};const res=r.result;
  const rows=res&&res.checks?res.checks.map(x=>({t:rcRule(x.rule),ok:x.ok})):[...(sr.require||[]).map(x=>({t:rcRule(x),ok:null})),{t:"Nothing left on, burnt or overcooked; fridge closed",ok:null}];
  const verdict=r.outcome==null?(r.status=="failed"?"Not checked: the run stopped first":"Checked on the true kitchen state when the run ends"):r.verified_success?"Every required outcome passed":"Not every required outcome passed";
- return `<h3>6 · Final-state verification <span>${esc(verdict)}</span></h3><div class="rv-card"><ul class="chk">${rows.map(x=>`<li><span class="mk ${x.ok==null?"wait":x.ok?"":"no"}">${x.ok==null?"":x.ok?"✓":"✕"}</span><span>${esc(x.t)}${x.ok==null?' <span class="small">· pending</span>':""}</span></li>`).join("")}</ul>
+ return `<h3>6 · Final-state verification <span>${esc(verdict)}</span></h3><div class="rv-card"><ul class="vchk">${rows.map(x=>`<li><span class="mk ${x.ok==null?"wait":x.ok?"":"no"}">${x.ok==null?"":x.ok?"✓":"✕"}</span><span>${esc(x.t)}${x.ok==null?' <span class="small">· pending</span>':""}</span></li>`).join("")}</ul>
   ${r.outcome!=null?`<p class="small" style="margin:10px 0 0">${esc(r.outcome)} · ${r.turns} actions · ${mmss(r.sim_s)} kitchen time · ${Math.round(r.wall_s||0)} s wall · ${usd(r.cost_usd)} · ${r.executed_matches_reviewed?"executed exactly the reviewed variant":"executed variant not confirmed"}</p>
    ${(res&&res.food||[]).length?`<p class="small" style="margin:4px 0 0">Food at the end: ${res.food.map(esc).join("; ")}</p>`:""}
    <details data-k="world" ${RV.open.has("world")?"open":""}><summary class="small">Final kitchen state (${(r.world||[]).length} facts)</summary><div class="cell"><pre>${esc((r.world||[]).join("\n"))}</pre></div></details>`:""}</div>`}
@@ -1241,7 +1242,7 @@ function rvStages(P){const sel=P.selection,c=P.conversion,r=P.run||{};
 function rvPrev(P){const D=P.demo,c=P.conversion;if(!D||!c||D.recipe.url!=c.recipe.url)return "";
  return `<div class="rv-prev"><h3 style="margin:0 0 6px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)">Previous verified run · recorded earlier, not this run</h3>
   <div style="font-size:14px">${esc(D.run)} · ${D.verdict.success?"passed every final-state check":"failed"} · ${D.verdict.turns} actions · ${mmss(D.verdict.sim_s)} kitchen time · ${usd(D.verdict.cost_usd)}</div>
-  <ul class="chk" style="margin-top:8px">${D.verdict.checks.map(x=>`<li><span class="mk ${x.ok?"":"no"}">${x.ok?"✓":"✕"}</span><span>${esc(rcRule(x.rule))}</span></li>`).join("")}</ul>
+  <ul class="vchk" style="margin-top:8px">${D.verdict.checks.map(x=>`<li><span class="mk ${x.ok?"":"no"}">${x.ok?"✓":"✕"}</span><span>${esc(rcRule(x.rule))}</span></li>`).join("")}</ul>
   <div class="small" style="margin-top:6px">Tested with: ${esc(D.tested_with.simulator)}; seed ${esc(D.tested_with.seed)}; library ${esc(D.tested_with.library)}; planner ${esc(D.tested_with.agent_model)}; ${esc(D.tested_with.setup)}.</div>
   <div class="acts"><a class="btn quiet" href="${rcHost(P.viewer_port)}/?replay=${encodeURIComponent(D.run)}&jump=end" target="_blank" rel="noopener">Watch previous verified run</a><span class="small">Opens the recorded replay in ChefBot's viewer. It does not start a simulation.</span></div></div>`}
 function backToCurrent(silent){
