@@ -79,6 +79,8 @@ NOT_POSSIBLE = {
 
 def main():
     commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    # the source commit's date: the kitchen as that code defines it
+    committed = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%cI", "HEAD"], capture_output=True, text=True).stdout.strip()
     branch = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True).stdout.strip()
     skills = yaml.safe_load((REPO / "chefbot/libraries/chefbot/skills_robocasa.yaml").read_text())
     kitchen = yaml.safe_load((REPO / "chefbot/libraries/chefbot/kitchen_robocasa.yaml").read_text())
@@ -121,7 +123,7 @@ def main():
     }
     foods = out["food_with_a_3d_model"]
     kitchen_fixture = {
-        "id": "kitchen-chefbot-robocasa", "version": 1, "captured_at": None, "capability_profile": "chefbot_robocasa",
+        "id": "kitchen-chefbot-robocasa", "version": 1, "captured_at": committed, "capability_profile": "chefbot_robocasa",
         "notes": [f"GENERATED from ChefBot {branch}@{commit} (sim_integration/dump_robocasa_profile.py): the RoboCasa "
                   "kitchen, layout 2. Only foods with a 3D model the robot can spawn and hold; ONE of each, whatever a "
                   "recipe asks for. No liquids, salt, pepper or oil; no knife or cutting board.",

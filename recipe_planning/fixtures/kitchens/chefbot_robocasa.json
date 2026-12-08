@@ -1,7 +1,7 @@
 {
  "id": "kitchen-chefbot-robocasa",
  "version": 1,
- "captured_at": null,
+ "captured_at": "2026-12-07T19:43:54-08:00",
  "capability_profile": "chefbot_robocasa",
  "notes": [
   "GENERATED from ChefBot recipe-robocasa-integration@971e374 (sim_integration/dump_robocasa_profile.py): the RoboCasa kitchen, layout 2. Only foods with a 3D model the robot can spawn and hold; ONE of each, whatever a recipe asks for. No liquids, salt, pepper or oil; no knife or cutting board.",

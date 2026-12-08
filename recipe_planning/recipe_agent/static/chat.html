@@ -963,7 +963,7 @@ async function saveSetup(){
  await commitSetup({kitchen,profile:ED.profile,note:"edited in the setup sheet",base:SETUP.base})}
 async function loadExample(){await commitSetup({example:$("#exsel").value})}
 async function commitSetup(body){
- if(BUSY){ED.err="Wait for the current answer to finish, then save.";drawSetup();return}
+ if(BUSY){if(ED&&SHEET&&SHEET.editor){ED.err="Wait for the current answer to finish, then save.";drawSetup()}return}
  const btn=$("#edsave");if(btn)btn.disabled=true;
  try{const r=await api("/api/agent/setup",{...body,session_id:SID,context:CTX});
   SETUP=r;SID=r.session_id;CARRY=false;history.replaceState(null,"","#"+SID);setFlow();closeSheet();drawCtx();drawDemo();
@@ -972,7 +972,8 @@ async function commitSetup(body){
   const live=add(`<div class="live">Rechecking…</div>`);
   try{const res=await poll(r.job,live);live.remove();show(res)}catch(e){logError("setup turn",e);live.innerHTML=`<span class="small">Saved, but couldn't recheck the options. Send a message to continue.</span>`}
   finally{BUSY=false;$("#go").disabled=false}}
- catch(e){logError("setup save",e);ED.err="Couldn't save this setup. Check the names and amounts, then try again.";if(btn)btn.disabled=false;drawSetup()}}
+ catch(e){logError("setup save",e);if(!ED||!SHEET||!SHEET.editor){note("Couldn't load that setup. Try again, or open Edit to choose it.");return}
+  ED.err="Couldn't save this setup. Check the names and amounts, then try again.";if(btn)btn.disabled=false;drawSetup()}}
 // ---------- the Details sheet's recorded context, and the explicit recheck
 const NOIMG=`<div class="noimg" role="img" aria-label="No photo">${SV(P.img)}</div>`;
 function checkedWith(d){
@@ -1085,7 +1086,7 @@ async function drawDemo(){const el=$("#rcdemo");if(!el)return;
   <details><summary>Tested with</summary><dl>${[["Setup",T.setup],["Cook profile",T.cook_profile],["Simulator",T.simulator],["Seed",T.seed],["Skill library",T.library],["Planner model",T.agent_model],["Judge model",T.judge_model],["LLM cap",usd(T.llm_cap_usd)],["Code",T.code],["Machine",T.machine]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??"–")}</dd>`).join("")}</dl></details>
   <div class="acts"><button class="btn primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button>${watch}</div>
   <span class="small">Trying it rechecks the recipe against your current setup and maps it to a RoboCasa job again. Nothing runs until you review the changes and press Start simulation. An earlier success is evidence, not a guarantee.</span></div>`}
-async function useRoboCasa(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa"});drawDemo()}
+async function useRoboCasa(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa"});btn.disabled=false;drawDemo()}
 async function tryDemo(btn){btn.disabled=true;const t=btn.textContent;btn.textContent="Rechecking against your setup…";
  try{const r=await api("/api/robocasa/demo",{session_id:SID});
   if(r.session_id!==SID){SID=r.session_id;try{SETUP=await api("/api/agent/setup/"+SID)}catch(_){};setFlow();drawCtx()}
