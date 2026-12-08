@@ -46,7 +46,8 @@ Start: http://batcomputer.tail26e5f7.ts.net:8765/chat
    variant (8 changes, ran once and passed), the changes, and what it was tested with (`sim_integration/verified_demo.json`,
    written by `record_verified_demo.py` from the run's own start.json/end.json/job.yaml).
 3. **Try verified demo recipe** (`POST /api/robocasa/demo`): the recipe comes from the local catalog (no search), its stored
-   Recipe IR is reused, it is selected = revalidated against THIS conversation's setup, then mapped. The run view opens at
+   Recipe IR is reused, and prepare (revalidate against THIS conversation's setup, then map) starts in the background;
+   the call returns at once. The run view opens at
    `/chat#<sid>/robocasa/<cid>`: Selected recipe → Constraint checks → Adaptations and job → Execution plan → Robot
    actions → Final-state verification, each waiting / running / completed / blocked / failed. "Same variant as the
    verified run" = today's job fingerprint equals the verified one (`de0d063d…`); otherwise it says it is not verified.
@@ -60,7 +61,23 @@ Start: http://batcomputer.tail26e5f7.ts.net:8765/chat
    Links: our trace (`/flow#<sid>/robocasa/robocasa_<cid>`: map → review+start (viewer id) → end (run id, verdict, cost)),
    the run ID, ChefBot's back view. **Watch previous verified run** opens the earlier replay; it never starts a run.
 
-Choosing any recipe while the cook is `chefbot_robocasa` opens the same run view after the plan is validated.
+### Searching under the RoboCasa cook (4493447)
+
+- Every card gets a **quick check** (`robocasa_bridge.quick_check`): the same converter the job uses, run in memory on the
+  page's ingredient list and step sentences (or the Recipe IR if this conversation has one). No model call, about 20 ms.
+  Status: *Ran successfully in RoboCasa* (the verified demo's URL) · *Compatible, not run yet* (no blocker, from a detailed
+  extraction) · *Needs the detailed check* (no blocker from page text alone) · *Can't run in RoboCasa* (a blocker).
+- The shortlist shows the runnable cards first, in that order; incompatible cards sit behind **Show N incompatible recipes**. If
+  none qualify it says so and offers the verified demo variant. Nothing here changes what the converter supports: left-out
+  liquids and pre-cut foods stay labelled adaptations or blockers.
+- **Prepare and open the RoboCasa pipeline** (`POST /api/robocasa/prepare`) returns at once and opens the run view. A
+  quick-check blocker shows immediately (status `blocked_quick`, nothing spent) with **Run the detailed check anyway**.
+  Otherwise `Session.select` runs in a thread; the view polls `prepare` and shows the extraction state (reused / cached /
+  new), each model call or retry with its time, error and cost, elapsed time, and **Cancel extraction** (the call in flight
+  finishes and is billed; no further call starts). State: `runs/agent/<sid>/robocasa_<cid>/prepare.json`; a prepare that a
+  server restart interrupted reads as "interrupted: prepare it again".
+- Checked: the earlier session's noodle recipe (Honey Sesame Shirataki, 171.5 s of extraction, 37 blockers) gives the same
+  37 blockers from the quick check alone.
 
 ## The journey in our UI (first version)
 
@@ -98,6 +115,12 @@ Choosing any recipe while the cook is `chefbot_robocasa` opens the same run view
 
 | `2026-12-07_213618_ui_za_atar_olive_oil_fried_eggs_de0d063d_robocasa_s0` | **run view**: fresh chat → RoboCasa setup (rev 1) → Try verified demo recipe → reviewed 8 changes → Start simulation (same fingerprint as the verified run) | **SUCCESS**: egg on the plate, set (2:30 of heat), burners off, fridge closed; executed exactly the reviewed variant | live frames, video, trace, replay | $0.324 |
 
+| `2026-12-08_132907_ui_za_atar_olive_oil_fried_eggs_de0d063d_robocasa_s0` | **4493447 journey**: fresh chat → Use the RoboCasa setup → Try verified demo recipe (pipeline opened at once) → reviewed 8 changes → Start simulation | **SUCCESS**: all 3 required outcomes; 42 actions, 4:26 kitchen time, 165 s wall; executed exactly the reviewed variant | live frames, video, trace, replay | $0.312 |
+
+Under the RoboCasa cook, "a quick egg breakfast" returned one card (Menemen): quick check 5 blockers (tomato paste has no
+model, chopping onion/pepper/tomato), hidden behind "Show 1 incompatible recipe", the verified demo offered. Prepare on it
+showed the blockers at once (`blocked_quick`, $0).
+
 Blocked before execution (no job written, no Run button): Sweet Potato Breakfast with Fried Eggs (themediterraneandish):
 roasted sweet potato and Urfa biber have no model; two cut steps (halve, cut a pocket).
 
@@ -107,7 +130,7 @@ Replay: http://batcomputer.tail26e5f7.ts.net:8791/?replay=2026-12-07_200351_ui_z
 `MUJOCO_GL=egl PYTHONPATH=$PWD $PY -m chefbot.scripts.cook "za atar fried eggs" --job chefbot/jobs/ui_za_atar_olive_oil_fried_eggs.yaml --env robocasa --library chefbot --video --max-cost 2`
 (a run started that way, or from the viewer's own front, is NOT recorded in the shared ledger: add it by hand).
 
-Shared spend after these: $3.69 of $20 (18 ledger rows, including a reconcile row for the Mac recipe ledger's $1.1261).
+Shared spend after these: $4.04 of $20 on 2026-12-08 (31 ledger rows; it was $3.69 / 18 rows on 12-07, including a reconcile row for the Mac recipe ledger's $1.1261).
 
 ## Known gaps
 

@@ -736,6 +736,7 @@ function show(r){
  const d=add(h);fillNutrition(d);
  if(CURW&&r.turn){CURW.dataset.turn=r.turn;CURW.dataset.kind=r.type||"";CURW.dataset.ncards=(r.cards||[]).length}
  if(r.looking_for){ACTIVE={rows:r.looking_for,cards:r.cards||[],turn:r.turn};drawActive()}
+ if(DEMO)drawDemo();
  settle()}
 // ---------- choose, then (separately) prepare the cooking plan
 function choose(btn){
@@ -1136,7 +1137,7 @@ setInterval(rvTick,1000);
 const STW={waiting:"Waiting",running:"Running",completed:"Completed",blocked:"Blocked",failed:"Failed"};
 const STI={completed:SV(P.check),failed:SV(P.x),blocked:SV(P.ban)};
 function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P.viewer_port;
- const title=(c&&c.recipe.title)||(sel&&sel.title)||"Recipe";
+ const title=(c&&c.recipe.title)||(sel&&sel.title)||(P.prepare&&P.prepare.title)||"Recipe";
  const a=c&&c.adapted,started=r.status&&r.status!="none",running=r.status=="running",ended=r.status=="ended",failed=r.status=="failed";
  // links: our trace, the viewer's run id, its back view
  rvPut("rv-links",`<a href="/flow#${esc(RV.sid)}/robocasa/robocasa_${esc(RV.cid)}">How this run was decided (trace)</a>${r.run?`<span class="small">Run ID ${esc(r.run)}</span><a href="${rcHost(port)}/back?run=${encodeURIComponent(r.run)}" target="_blank" rel="noopener">Open in ChefBot's back view</a>`:r.viewer_id?`<span class="small">Viewer job ${esc(r.viewer_id)}</span>`:""}`);
@@ -1149,7 +1150,7 @@ function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P
  rvPut("rv-head",`<div><h2>${esc(title)}</h2></div>
   <div class="rv-ctl">${started?`<div class="rv-num">${r.wall_s!=null&&!running?"Run time":"Elapsed"}<b id="rv-el">${mmss(r.wall_s!=null&&!running?r.wall_s:r.elapsed_s)}</b></div><div class="rv-num">LLM cost<b>${usd(cost)}<span class="small"> / ${usd(r.max_cost)}</span></b></div>`:""}
    ${running?`<button class="btn stop" type="button" id="rv-stop" onclick="rvStop(this)">Stop</button>`:""}</div>
-  <div class="rv-var">${varTags}${pill}<span class="small">${esc(site(c?c.recipe.url:""))}${P.setup.rev!=null?` · setup revision ${P.setup.rev}`:" · example setup"} · cook ${esc(P.setup.profile||"")}</span></div>`);
+  <div class="rv-var">${varTags}${pill}<span class="small">${esc(site(c?c.recipe.url:""))}${(P.setup.rev??P.setup.current_rev)!=null?` · setup revision ${P.setup.rev??P.setup.current_rev}`:" · example setup"} · cook ${esc(P.setup.profile||"")}</span></div>`);
  // the rail
  rvPut("rv-rail",P.stages.map((s,i)=>{const rv=s.needs_review;const w=rv?"Your review":STW[s.status];
   return `<li class="s-${s.status}${rv?" s-review":""}"><a href="#rv-s-${s.key}" onclick="event.preventDefault();rvJump('${s.key}')"><span class="nd">${STI[s.status]||i+1}</span><b>${esc(s.label)}</b><em>${w}</em><small title="${esc(s.summary)}">${esc(s.summary||"")}</small></a></li>`}).join(""));
@@ -1197,7 +1198,7 @@ function rcCards(r){const cs=r.cards,rc=cs.some(c=>c.robocasa);if(!rc)return `<d
  const ord={verified:0,compatible:1,needs_check:2};const ok=cs.filter(c=>c.robocasa.status!="incompatible").sort((a,b)=>ord[a.robocasa.status]-ord[b.robocasa.status]),no=cs.filter(c=>c.robocasa.status=="incompatible");
  const D=DEMO&&!DEMO.error?DEMO:null,demoIn=D&&cs.some(c=>c.url==D.recipe.url);
  const lead=D&&!demoIn?`<div class="rcd slim"><span><b>Ran successfully in RoboCasa:</b> ${esc(D.recipe.title)}, adapted variant (${D.adaptations.length} changes). Rechecked against your setup when you open it.</span><button class="btn sm primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button></div>`:"";
- const none=!ok.length?`<div class="turnctx">${SV(P.alert)}None of these ${cs.length} recipes can run in RoboCasa (the quick check found a blocker in each). The verified demo variant can.</div>`:"";
+ const none=!ok.length?`<div class="turnctx">${SV(P.alert)}${cs.length==1?"This recipe can't run in RoboCasa (the quick check found a blocker).":`None of these ${cs.length} recipes can run in RoboCasa (the quick check found a blocker in each).`} The verified demo variant can.</div>`:"";
  return none+lead+(ok.length?`<div class="cards">${ok.map(c=>card(c,r.turn)).join("")}</div>`:"")+
   (no.length?`<details class="rcno"><summary>Show ${no.length} incompatible recipe${no.length==1?"":"s"}</summary><div class="cards">${no.map(c=>card(c,r.turn)).join("")}</div></details>`:"")}
 function rvJump(k){const el=document.getElementById("rv-s-"+k)||document.getElementById("rv-"+({actions:"actions",verify:"verify"}[k]||""));if(!el)return;if(el.tagName=="DETAILS")el.open=true;el.scrollIntoView({behavior:"smooth",block:"start"})}
