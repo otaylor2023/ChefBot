@@ -61,10 +61,14 @@ def _release_gl_context() -> None:
 
     if os.environ.get("MUJOCO_GL") != "egl":
         return
+    import ctypes
+
     from OpenGL import EGL
 
     display = EGL.eglGetCurrentDisplay()
-    if display != EGL.EGL_NO_DISPLAY:
+    # PyOpenGL's opaque pointers compare by identity, so `display != EGL_NO_DISPLAY` is true even for a null display
+    # (no context current, e.g. render=False) and eglMakeCurrent then fails with EGL_BAD_DISPLAY: test the address.
+    if ctypes.cast(display, ctypes.c_void_p).value:
         EGL.eglMakeCurrent(display, EGL.EGL_NO_SURFACE, EGL.EGL_NO_SURFACE, EGL.EGL_NO_CONTEXT)
 
 
