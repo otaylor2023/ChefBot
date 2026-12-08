@@ -117,7 +117,8 @@ if __name__ == "__main__":
 
 
 # ------------------------------------------------------------------ deterministic layer around the model
-NEG = re.compile(r"\b(not|no|anything but|except|without|never|nothing|but not|other than|neither|nor)\b", re.I)
+# A negator, not a hyphenated method word: "no-cook tomato side" and "no-bake" negate nothing.
+NEG = re.compile(r"(?<![\w-])(not|no|anything but|except|without|never|nothing|but not|other than|neither|nor)\b(?!-)", re.I)
 NUMW = {"ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45, "fifty": 50, "sixty": 60,
         "half an hour": 30, "an hour": 60, "hour and a half": 90}
 

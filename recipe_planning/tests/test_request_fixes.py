@@ -206,3 +206,18 @@ def test_a_method_word_is_not_an_ingredient_exclusion():
         r = to_request(text, {"constraints": [{"kind": "exclude_ingredient", "value": "tomato", "force": "hard",
                                                  "source_text": text}]})
         assert [c.value for c in r.constraints if c.kind == "exclude_ingredient"] == ["tomato"], text
+
+
+def test_validate_does_not_turn_a_no_cook_dish_into_an_exclusion():
+    from recipe_agent.contracts import Constraint, MealRequest
+    from recipe_agent.request_llm_explore import validate
+    text = "a fresh no-cook tomato side for a hot evening"
+    req = MealRequest(id="r", text=text, constraints=[Constraint(id="c1", kind="dish", value="tomato side", force="soft",
+                                                                 source_text=text)])
+    out, fixes = validate(req, [text])
+    assert [(c.kind, c.value) for c in out.constraints] == [("dish", "tomato side")] and not fixes
+    neg = "a side, not tomato"
+    req = MealRequest(id="r", text=neg, constraints=[Constraint(id="c1", kind="require_ingredient", value="tomato",
+                                                                force="soft", source_text=neg)])
+    out, _ = validate(req, [neg])
+    assert [(c.kind, c.value) for c in out.constraints] == [("exclude_ingredient", "tomato")]
