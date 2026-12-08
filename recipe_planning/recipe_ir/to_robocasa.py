@@ -30,7 +30,7 @@ SKILLS = Path(__file__).resolve().parents[1] / "skills"
 PROFILE = SKILLS / "chefbot_robocasa.yaml"
 
 # Left out of the adapted variant (labelled), never a blocker: RoboCasa has no salt, spices, herbs or oils.
-SEASONINGS = re.compile(r"\b(salt|pepper(?:corns?)?|za'?atar|paprika|cumin|chil(?:i|li|e) (?:flakes|powder)|red pepper flakes|"
+SEASONINGS = re.compile(r"\b(salt|pepper(?:corns?)?|za['\s]?atar|paprika|cumin|chil(?:i|li|e) (?:flakes|powder)|red pepper flakes|"
                         r"oregano|thyme|basil|parsley|chives|dill|cilantro|coriander|rosemary|sage|nutmeg|cinnamon|"
                         r"garlic powder|onion powder|seasoning|spices?|herbs?|sumac|turmeric|cayenne|mint)\b", re.I)
 FATS = re.compile(r"\b(oil|butter|ghee|cooking spray|lard|margarine)\b", re.I)

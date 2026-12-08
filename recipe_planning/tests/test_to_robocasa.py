@@ -81,6 +81,13 @@ def test_liquids_and_unknown_foods_block():
     assert "liquid" in whys and "garlic" in whys
 
 
+def test_seasoning_names_as_the_extractor_writes_them():
+    h = handoff("Eggs", [("2 large eggs", "large eggs", 2, "count", False), ("2 tsp za'atar", "za atar", 2, "tsp", False)],
+                ["Fry the eggs in a skillet."], equipment=["skillet"])
+    c = convert(h, PROFILE, ops_of)
+    assert c["adapted"]["compatible"] and c["mapping"][1]["how"] == "omitted"
+
+
 def test_not_a_stand_in():
     h = handoff("Sweet potato hash", [("1 sweet potato", "sweet potato", 1, "count", False)],
                 ["Cook the sweet potato in a skillet."], equipment=["skillet"])
