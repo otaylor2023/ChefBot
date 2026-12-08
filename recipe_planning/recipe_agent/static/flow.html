@@ -151,8 +151,8 @@ function pickComp(id){
  $("#panel").querySelectorAll("a[data-g]").forEach(a=>a.onclick=ev=>{ev.preventDefault();setTab("run");pick(+a.dataset.g,a.dataset.e)})}
 // ---------------- run map
 const gname=g=>g.kind=="select"?"Selection (after turn "+g.turn+")":g.kind=="swap"?"Swap check (after turn "+g.turn+")":
- g.kind=="setup"?"Setup change (after turn "+g.turn+")":g.kind=="recheck"?"Recheck (after turn "+g.turn+")":"Turn "+g.turn;
-const TRACED=["swap","setup","recheck"];
+ g.kind=="setup"?"Setup change (after turn "+g.turn+")":g.kind=="recheck"?"Recheck (after turn "+g.turn+")":g.kind=="robocasa"?"RoboCasa run of "+g.cid:"Turn "+g.turn;
+const TRACED=["swap","setup","recheck","robocasa"];
 function drawRules(){const R=F.rule_files||[],d=R.filter(r=>r.draft).length,n=R.filter(r=>!r.draft&&r.status.startsWith("no ")).length;
  $("#rules summary").innerHTML=`Rule files: ${d} draft, ${n} with no review status recorded, ${R.length-d-n} reviewed <span class="small">(tests check the code against these rules; they don't validate the rules themselves)</span>`;
  $("#rules div").innerHTML=`<table><tr><th>file</th><th>version</th><th>review status</th><th>reviewer note</th></tr>${R.map(r=>`<tr><td><code>${esc(r.file)}</code></td><td>${esc(r.version||"—")}</td><td class="${r.draft?"err":""}">${esc(r.status)}</td><td class="small">${esc(r.reviewer||"")}</td></tr>`).join("")}</table>`}

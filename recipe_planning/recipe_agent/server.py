@@ -711,7 +711,12 @@ def agent_flow(sid: str) -> dict:
     for su in st.get("setups", []):
         groups.append({"kind": "setup", "turn": su.get("after_turn") or 0, "label": f"setup revision {su['rev']}: {su.get('note') or ''}",
                        "trace": su["trace"], "events": read(d / su["trace"] / "trace.jsonl")})
-    groups.sort(key=lambda g: (g["turn"], {"turn": 0, "swap": 1, "recheck": 2, "select": 3, "setup": 4}[g["kind"]]))
+    after = {x["id"]: x["after_turn"] for x in st.get("selections", [])}
+    for p in sorted(d.glob("robocasa_*/trace.jsonl")):      # map, review + start, end: linked to the viewer's run id
+        cid = p.parent.name.removeprefix("robocasa_")
+        groups.append({"kind": "robocasa", "turn": after.get(cid) or 0, "label": f"RoboCasa run of {cid}", "cid": cid,
+                       "trace": p.parent.name, "events": read(p)})
+    groups.sort(key=lambda g: (g["turn"], {"turn": 0, "swap": 1, "recheck": 2, "select": 3, "setup": 4, "robocasa": 5}[g["kind"]]))
     ue = d / "ui_errors.jsonl"
     ui_errors = [json.loads(l) for l in ue.read_text().splitlines() if l.strip()] if ue.exists() else []
     has_corr = (d / "corrections.jsonl").exists()
@@ -846,6 +851,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/robocasa/status":
                 from . import robocasa_bridge as RB
                 return self._send(200, RB.status())
+            if self.path == "/api/robocasa/demo":
+                from . import robocasa_bridge as RB
+                return self._send(200, RB.verified_demo() or {"error": "no verified demo recorded"})
+            if self.path.startswith("/api/robocasa/pipeline/"):
+                from . import robocasa_bridge as RB
+                _, _, _, _, sid, cid = self.path.split("?")[0].split("/")[:6]
+                if not _safe(sid) or not _safe(cid):
+                    return self._send(400, {"error": "bad id"})
+                return self._send(200, RB.pipeline(sid, cid))
             if self.path.startswith("/api/robocasa/run/"):
                 from . import robocasa_bridge as RB
                 _, _, _, _, sid, cid = self.path.split("?")[0].split("/")[:6]
@@ -895,14 +909,24 @@ class Handler(BaseHTTPRequestHandler):
                       "/api/agent/context": agent_context, "/api/agent/swap": agent_swap,
                       "/api/agent/recheck": agent_recheck, "/api/agent/setup": agent_setup,
                       "/api/agent/client_error": agent_client_error}
-            if self.path in ("/api/robocasa/map", "/api/robocasa/run"):
+            if self.path == "/api/robocasa/demo":          # the verified demo shortcut: revalidate + map, no search
+                from . import robocasa_bridge as RB
+                sid = body.get("session_id") or None
+                if sid and not _safe(sid):
+                    return self._send(400, {"error": "bad id"})
+                s = _session(sid, {"kitchen": RB.PROFILE_NAME, "profile": RB.PROFILE_NAME})
+                return self._send(200, RB.demo_select(s))
+            if self.path in ("/api/robocasa/map", "/api/robocasa/run", "/api/robocasa/stop"):
                 from . import robocasa_bridge as RB
                 sid, cid = str(body.get("session_id") or ""), str(body.get("candidate_id") or "")
                 if not _safe(sid) or not _safe(cid):
                     return self._send(400, {"error": "bad id"})
                 if self.path == "/api/robocasa/map":
                     return self._send(200, RB.map_selection(sid, cid))
-                return self._send(200, RB.run(sid, cid, body.get("accept_adaptations") is True, body.get("max_cost")))
+                if self.path == "/api/robocasa/stop":
+                    return self._send(200, RB.stop(sid, cid))
+                return self._send(200, RB.run(sid, cid, body.get("accept_adaptations") is True, body.get("max_cost"),
+                                              body.get("fingerprint"), body.get("setup_rev", RB.UNSET)))
             if self.path in routes:
                 return self._send(200, routes[self.path](body))
             self._send(404, {"error": "not found"})

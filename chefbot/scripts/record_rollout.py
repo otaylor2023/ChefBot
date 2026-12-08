@@ -17,6 +17,7 @@ import json
 import math
 import queue
 import threading
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Callable
@@ -132,6 +133,7 @@ class Recorder:
                         frame = self._frame()
                         for _ in range(repeat):
                             writer.append_data(frame)
+                        self._live_frame(frame)
                 except BaseException as exc:  # reported to the caller of capture()
                     self._error = exc
                 finally:
@@ -139,6 +141,21 @@ class Recorder:
         finally:
             writer.close()
             self._renderer.close()
+
+    def _live_frame(self, frame: np.ndarray) -> None:
+        """The latest frame as live.jpg next to the video, at most once a second, so a page can show the run while
+        the mp4 is still being written (it is unreadable until close). Never breaks the recording."""
+        now = time.monotonic()
+        if now - getattr(self, "_live_t", 0.0) < 1.0:
+            return
+        self._live_t = now
+        try:
+            from PIL import Image
+            tmp = self._path.with_name(".live.tmp.jpg")
+            Image.fromarray(frame).save(tmp, "JPEG", quality=72)
+            tmp.replace(self._path.with_name("live.jpg"))
+        except Exception:
+            pass
 
     # -- frame ------------------------------------------------------------
 
