@@ -190,3 +190,19 @@ def test_inventory_accepts_a_listed_alternative():
     r = evaluate(cand, P("eggs"), load_snapshot(root / "fixtures/kitchens/home_v1.json"), load_profile("home_cook"))
     inv = [x for x in r.results if x.dimension == "inventory"]
     assert inv and inv[0].verdict == "pass" and "allows 'butter'" in " ".join(e.text for e in inv[0].evidence)
+
+
+def test_a_method_word_is_not_an_ingredient_exclusion():
+    """The model once read "a fresh no-cook tomato side" as exclude tomato. An exclusion needs the person's own
+    negation of the ingredient; without one it is recorded as an assumption, not a restriction."""
+    from recipe_agent.request_llm import to_request
+    bad = {"constraints": [{"kind": "exclude_ingredient", "value": "tomato", "force": "hard",
+                            "source_text": "no-cook tomato side"}]}
+    r = to_request("a fresh no-cook tomato side for a hot evening", bad)
+    assert not [c for c in r.constraints if c.kind == "exclude_ingredient"]
+    assert any("tomato" in a for a in r.assumptions)
+    for text in ("no tomatoes please", "a side without the tomato", "I'm allergic to tomato", "tomato-free salad",
+                 "a no-cook side, no tomato"):
+        r = to_request(text, {"constraints": [{"kind": "exclude_ingredient", "value": "tomato", "force": "hard",
+                                                 "source_text": text}]})
+        assert [c.value for c in r.constraints if c.kind == "exclude_ingredient"] == ["tomato"], text
