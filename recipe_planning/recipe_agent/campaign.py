@@ -264,9 +264,19 @@ def _result_sha(sess, turn: int) -> str | None:
     return _sha(p) if p.exists() else None
 
 
+def _parse_cost(e: dict) -> float:
+    """A parse event carries no cost_usd: the parser's own model calls are listed in output.parser.calls. A cached
+    parse repeats the earlier output, so it is counted only when the parse actually ran (meta.kind != 'cache')."""
+    if e.get("stage") != "parse" or (e.get("meta") or {}).get("kind") == "cache" or "(cached" in (e.get("summary") or ""):
+        return 0.0
+    calls = (((e.get("output") or {}).get("parser") or {}).get("calls")) or []
+    return sum((c.get("cost_usd") or 0) for c in calls if isinstance(c, dict))
+
+
 def _trace_costs(path: Path) -> dict:
     ev = [json.loads(l) for l in path.read_text().splitlines() if l.strip()] if path.exists() else []
-    return {"cost_usd": round(sum(e.get("cost_usd") or 0 for e in ev), 6),
+    return {"cost_usd": round(sum((e.get("cost_usd") or 0) + _parse_cost(e) for e in ev), 6),
+            "parse_cost_usd": round(sum(_parse_cost(e) for e in ev), 6),
             "model_calls": sum(1 for e in ev if (e.get("meta") or {}).get("kind") == "llm"),
             "queries": [((e.get("input") or {}).get("query") or e.get("summary", "")) for e in ev if e.get("stage") == "web_search"],
             "events": len(ev)}
@@ -361,16 +371,68 @@ def _run_baseline(case, rec, search, fetcher, run_dir):
     snap = load_snapshot(ROOT / "fixtures" / "kitchens" / f"{st.get('setup', 'home_v1')}.json")
     prof = load_profile(st.get("profile", "home_cook"))
     t0 = time.perf_counter()
+    bdir = run_dir / "baseline" / f"{case['id']}_{rec['rep']}"
     try:
-        res, _tr = run_agent(parse_request(text), snap, prof, search, fetcher, strategy="one_pass",
-                             run_dir=run_dir / "baseline" / f"{case['id']}_{rec['rep']}")
+        res, _tr = run_agent(parse_request(text), snap, prof, search, fetcher, strategy="one_pass", run_dir=bdir)
         from dataclasses import asdict
         out = json.loads(json.dumps(asdict(res), default=str))
     except Exception as e:
         out, rec["error"] = None, f"{type(e).__name__}: {e}"
-    rec["steps"].append({"step": 1, "kind": "say", "input": text, "wall_s": round(time.perf_counter() - t0, 2),
-                         "baseline": out})
+    row = {"step": 1, "kind": "say", "input": text, "wall_s": round(time.perf_counter() - t0, 2), "baseline": out}
+    if out is not None:
+        row["result"] = baseline_result(out, (st.get("context") or {}))
+        row["trace"] = _trace_costs(bdir / "trace.jsonl")
+    rec["steps"].append(row)
+    rec["failed_fetches"] = getattr(fetcher, "failed", [])
+    rec["wall_s"] = row["wall_s"]
     return rec
+
+
+BASELINE_MAX_CARDS = 4          # the agent's present() shows at most 4 cards; the baseline's ranked list is cut the same way
+# Checks that read output only the agent produces (reply prose, requirement chips, tags, the Details sheet, step
+# budget counts). For the baseline they are NOT APPLICABLE (None), never a vacuous pass. Listed in every score.
+BASELINE_NOT_APPLICABLE = {"no_text_claim", "no_text_claim_unless_tag", "no_text_claim_unless_status",
+                           "reply_distinguishes_unpublished", "active_requirements_match_request",
+                           "tag_consistent_with_nutrition", "ingredient_missing_on_cards_using_it", "no_conflict_on_line",
+                           "alternative_line_is_choice", "details_use_card_turn", "within_budget",
+                           "requirement_not_supported_without_evidence"}
+
+
+def baseline_result(out: dict, ctx: dict | None = None) -> dict:
+    """Map the one-pass RunResult onto the agent's result shape so the SAME checks read both arms.
+
+    Cards are the baseline's own ranking (eligible shortlist, then conditional), first BASELINE_MAX_CARDS. Card status
+    and readiness come from the same production functions the agent's present() uses (constraint_status, readiness),
+    so a check compares like with like. The baseline writes no prose: message and why are empty, and checks over
+    prose are marked not applicable (BASELINE_NOT_APPLICABLE). Unchecked wishes become 'unresolved' requirements."""
+    from .contracts import MealRequest, RecipeCandidate, Recommendation
+    from .orchestrator import constraint_status, readiness
+    ctx = {"inventory": True, "equipment": True, "robot": True, **(ctx or {})}
+    req = MealRequest(**out["request"])
+    recs = {r["candidate_id"]: r for r in out.get("recommendations") or []}
+    reqs = [{"id": u.id, "requirement": u.text, "force": u.force, "status": "unresolved", "evidence": []}
+            for u in req.unsupported]
+    cards = []
+    for cid in (out.get("shortlist") or []) + (out.get("conditional") or []):
+        if cid not in recs or len(cards) >= BASELINE_MAX_CARDS:
+            continue
+        r = Recommendation(**recs[cid])
+        cand = RecipeCandidate(**out["candidates"][cid]) if cid in (out.get("candidates") or {}) else None
+        cstat = constraint_status(r, req)
+        card = {"id": cid, "title": r.title, "url": r.url, "label": r.label,
+                "fit": "full" if r.label == "eligible" else "conditional", "why": "",
+                "total_time_min": getattr(cand, "total_time_min", None), "dimensions": r.dimensions,
+                "constraint_status": cstat, "requirements": reqs, "shown_before": False, "tags": []}
+        if cand is not None:
+            card["readiness"] = readiness(r, cand, req, ctx, reqs, cstat)
+        cards.append(card)
+    kind = ("recommendations" if cards else
+            "question" if out.get("status") == "needs_clarification" or req.clarifications else "message")
+    m = out.get("metrics") or {}
+    return {"type": kind, "message": "", "cards": cards, "request": out["request"], "context": ctx,
+            "counts": {"steps": 0, "web_searches": m.get("searches", m.get("web_searches", 0)),
+                       "fetches": m.get("fetches", 0)},
+            "baseline_status": out.get("status"), "baseline_why": out.get("why")}
 
 
 def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", repeats: int = 1,
@@ -832,6 +894,10 @@ def score_record(case: dict, rec: dict) -> dict:
                      "pass": got in allowed, "why": f"{got} (allowed: {', '.join(allowed)})", "critical": False})
     for a in exp.get("checks", []):
         spec = CHECKS[a["check"]]
+        if rec.get("arm") == "baseline" and a["check"] in BASELINE_NOT_APPLICABLE:
+            rows.append({"check": a["check"], "measure": spec["measure"], "step": a.get("step"), "pass": None,
+                         "why": "not applicable: the one-pass baseline produces no such output", "critical": False})
+            continue
         try:
             ok, why = spec["fn"](rec, a)
         except Exception as e:
