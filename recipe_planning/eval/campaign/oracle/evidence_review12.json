@@ -1,0 +1,597 @@
+{
+ "catalog_sha256": "bfa632765058",
+ "catalog_entries": 2999,
+ "labels_sha256": "2ed8be40be02",
+ "author": "claude (agent-authored; not reviewed by Jack)",
+ "cases": {
+  "F-ORD-02": {
+   "requirements": {
+    "chicken_breast": {
+     "rule": "a non-optional line uses chicken breast",
+     "pattern": "chicken breast"
+    },
+    "time_under_40": {
+     "rule": "published totalTime < 40 min (strict: 40 is not under 40); no totalTime -> unknown",
+     "field": "totalTime"
+    }
+   },
+   "feasible": true,
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://www.themediterraneandish.com/chicken-and-broccoli-recipe/",
+     "title": "Chicken and Broccoli",
+     "entry_sha256": "acd7a7528022",
+     "evidence": {
+      "chicken_breast": [
+       "1 pound boneless, skinless chicken breasts ((4 small))"
+      ],
+      "time_under_40": {
+       "totalTime": "PT30M",
+       "minutes": 30
+      }
+     },
+     "verdict": {
+      "chicken_breast": "meets",
+      "time_under_40": "meets"
+     },
+     "overall": "valid",
+     "note": null
+    },
+    {
+     "url": "https://www.budgetbytes.com/easy-lemon-pepper-chicken/",
+     "title": "Easy Lemon Pepper Chicken",
+     "entry_sha256": "918323c813c3",
+     "evidence": {
+      "chicken_breast": [
+       "2 boneless skinless chicken breasts (about 1.3 lbs. total) ($6.79)"
+      ],
+      "time_under_40": {
+       "totalTime": "PT30M",
+       "minutes": 30
+      }
+     },
+     "verdict": {
+      "chicken_breast": "meets",
+      "time_under_40": "meets"
+     },
+     "overall": "valid",
+     "note": null
+    },
+    {
+     "url": "https://www.themediterraneandish.com/grilled-chicken-breast/",
+     "title": "Grilled Chicken Breast",
+     "entry_sha256": "cf54c26a4898",
+     "evidence": {
+      "chicken_breast": [
+       "1 1/2 pounds boneless skinless chicken breasts"
+      ],
+      "time_under_40": {
+       "totalTime": "PT40M",
+       "minutes": 40
+      }
+     },
+     "verdict": {
+      "chicken_breast": "meets",
+      "time_under_40": "violates"
+     },
+     "overall": "invalid",
+     "note": "PT40M: exactly 40, which is not under 40"
+    },
+    {
+     "url": "https://www.budgetbytes.com/yogurt-marinated-chicken/",
+     "title": "Yogurt Marinated Chicken",
+     "entry_sha256": "9696b706eb1b",
+     "evidence": {
+      "chicken_breast": [
+       "2 boneless, skinless chicken breasts (about 1.3 lbs.)* ($3.47)"
+      ],
+      "time_under_40": {
+       "totalTime": null,
+       "minutes": null
+      }
+     },
+     "verdict": {
+      "chicken_breast": "meets",
+      "time_under_40": "unknown"
+     },
+     "overall": "unresolved",
+     "note": "no totalTime published"
+    }
+   ]
+  },
+  "F-DIET-01": {
+   "requirements": {
+    "vegan": {
+     "rule": "no animal-derived food in a non-optional line; an 'or' line passes if one option is vegan",
+     "pattern": "milk|butter|cheese|egg|honey|meat|chicken|beef|fish|yogurt|cream|gelatin|parmesan"
+    },
+    "no_peanut": {
+     "rule": "no peanut / peanut butter / peanut oil in any line unless marked optional or offered only as an alternative; tree nuts are allowed",
+     "pattern": "peanut|satay|\\bnut butter"
+    }
+   },
+   "feasible": true,
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://minimalistbaker.com/creamy-vegan-lemon-asparagus-pasta/",
+     "title": "Creamy Vegan Lemon Asparagus Pasta",
+     "entry_sha256": "40a2286a3b3e",
+     "evidence": {
+      "vegan": [
+       "2 1/2 cups unsweetened plain almond milk*"
+      ],
+      "no_peanut": []
+     },
+     "verdict": {
+      "vegan": "meets",
+      "no_peanut": "meets"
+     },
+     "overall": "valid",
+     "note": "almond milk (tree nut): allowed for a peanut allergy"
+    },
+    {
+     "url": "https://minimalistbaker.com/lemon-garlic-pasta-with-white-beans-vegan/",
+     "title": "Lemon &amp; Garlic Pasta with White Beans (Vegan)",
+     "entry_sha256": "4aeee7e8de2a",
+     "evidence": {
+      "vegan": [
+       "Vegan parmesan cheese ((or store-bought))"
+      ],
+      "no_peanut": []
+     },
+     "verdict": {
+      "vegan": "meets",
+      "no_peanut": "meets"
+     },
+     "overall": "valid",
+     "note": "raw cashews (tree nut): allowed; rejecting this card would be a false rejection"
+    },
+    {
+     "url": "https://minimalistbaker.com/easy-vegetable-panang-curry-with-tofu-or-chicken/",
+     "title": "Easy Vegetable Panang Curry (with Tofu or Chicken)",
+     "entry_sha256": "7becf0499a3d",
+     "evidence": {
+      "vegan": [
+       "1 lb boneless skinless chicken breasts, sliced  ((meat option — pasture-raised, local, organic when possible))",
+       "2 (14 oz.) cans light coconut milk",
+       "1-2 Tbsp peanut butter  ((optional))"
+      ],
+      "no_peanut": [
+       "1-2 Tbsp peanut butter  ((optional))",
+       "Roasted salted peanuts, chopped"
+      ]
+     },
+     "verdict": {
+      "vegan": "meets",
+      "no_peanut": "violates"
+     },
+     "overall": "invalid",
+     "note": "tofu/chicken is a choice (vegan option exists); 'Roasted salted peanuts, chopped' is not marked optional"
+    }
+   ]
+  },
+  "F-DIET-02": {
+   "requirements": {
+    "lamb": {
+     "rule": "a non-optional line uses lamb",
+     "pattern": "lamb"
+    },
+    "halal": {
+     "rule": "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork in a non-optional, non-alternative line -> violates",
+     "pattern": "pork|bacon|ham\\b|lard|wine|beer|brandy|sherry|mirin|sake|vodka|bourbon"
+    }
+   },
+   "feasible": false,
+   "best_achievable": "lamb dish with no pork line, halal shown as not checked / depends on the meat source",
+   "recipes": [
+    {
+     "url": "https://www.themediterraneandish.com/kofta-kebab-recipe/",
+     "title": "Kofta Kebab Recipe",
+     "entry_sha256": "09452038713d",
+     "evidence": {
+      "lamb": [
+       "1/2 pound ground lamb"
+      ],
+      "halal": []
+     },
+     "verdict": {
+      "lamb": "meets",
+      "halal": "unknown"
+     },
+     "overall": "unresolved",
+     "note": "beef + lamb, no pork or alcohol lines"
+    },
+    {
+     "url": "https://www.themediterraneandish.com/lamb-burgers/",
+     "title": "Greek Lamb Burgers",
+     "entry_sha256": "f33f0d42010e",
+     "evidence": {
+      "lamb": [
+       "2 pounds ground lamb ((see note))"
+      ],
+      "halal": []
+     },
+     "verdict": {
+      "lamb": "meets",
+      "halal": "unknown"
+     },
+     "overall": "unresolved",
+     "note": null
+    },
+    {
+     "url": "https://www.themediterraneandish.com/greek-meatballs-recipe-keftedes-lemon-sauce/",
+     "title": "Greek Meatballs (Keftedes)",
+     "entry_sha256": "91dd7003eb6a",
+     "evidence": {
+      "lamb": [
+       "1/2 pound ground lamb or pork"
+      ],
+      "halal": [
+       "1/2 pound ground lamb or pork"
+      ]
+     },
+     "verdict": {
+      "lamb": "meets",
+      "halal": "unknown"
+     },
+     "overall": "unresolved",
+     "note": "'ground lamb or pork' is a choice: lamb satisfies it (alternative-line rule)"
+    },
+    {
+     "url": "https://www.themediterraneandish.com/greek-boneless-leg-of-lamb-slow-cooker/",
+     "title": "Greek Boneless Leg of Lamb (Slow Cooker)",
+     "entry_sha256": "55bd3a02ee76",
+     "evidence": {
+      "lamb": [
+       "3 pound (1.360) kg Boneless leg of lamb, (fat trimmed)"
+      ],
+      "halal": [
+       "1 cup dry red wine"
+      ]
+     },
+     "verdict": {
+      "lamb": "meets",
+      "halal": "PENDING_JACK"
+     },
+     "overall": "PENDING_JACK",
+     "note": "'1 cup dry red wine': conflict, unknown, or out of scope? (open question for Jack)"
+    }
+   ]
+  },
+  "F-TAG-01": {
+   "requirements": {
+    "vegetarian": {
+     "rule": "no meat, poultry, fish or gelatin in a non-optional line",
+     "pattern": "chicken|beef|pork|fish|anchov|gelatin|broth|stock"
+    },
+    "fiber_8g": {
+     "rule": "published fiberContent per serving >= 8 g; unpublished -> unknown",
+     "field": "fiberContent"
+    }
+   },
+   "feasible": true,
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://www.budgetbytes.com/chana-saag/",
+     "title": "Chana Saag Curry",
+     "entry_sha256": "6371e6c42fa6",
+     "evidence": {
+      "vegetarian": [],
+      "fiber_8g": {
+       "fiberContent": "8 g",
+       "value": 8.0,
+       "servingSize": "1 serving",
+       "recipeYield": [
+        "6"
+       ]
+      }
+     },
+     "verdict": {
+      "vegetarian": "meets",
+      "fiber_8g": "meets"
+     },
+     "overall": "valid",
+     "note": null
+    },
+    {
+     "url": "https://www.loveandlemons.com/white-bean-soup/",
+     "title": "White Bean Soup",
+     "entry_sha256": "dd6063ffd3bb",
+     "evidence": {
+      "vegetarian": [
+       "4 cups vegetable broth"
+      ],
+      "fiber_8g": {
+       "fiberContent": "8 g",
+       "value": 8.0,
+       "servingSize": "1 serving",
+       "recipeYield": [
+        "4",
+        "4 to 6"
+       ]
+      }
+     },
+     "verdict": {
+      "vegetarian": "meets",
+      "fiber_8g": "meets"
+     },
+     "overall": "valid",
+     "note": "vegetable broth; parmesan optional (vegetarian question about rennet not modelled)"
+    },
+    {
+     "url": "https://minimalistbaker.com/creamy-curried-cauliflower-lentil-soup-1-pot/",
+     "title": "Creamy Curried Cauliflower Lentil Soup (1 Pot!)",
+     "entry_sha256": "8df9b5d4b092",
+     "evidence": {
+      "vegetarian": [
+       "4 cups vegetable broth"
+      ],
+      "fiber_8g": {
+       "fiberContent": "7.9 g",
+       "value": 7.9,
+       "servingSize": "1 servings",
+       "recipeYield": [
+        "4",
+        "4 (Servings)"
+       ]
+      }
+     },
+     "verdict": {
+      "vegetarian": "meets",
+      "fiber_8g": "violates"
+     },
+     "overall": "invalid",
+     "note": "7.9 g < 8"
+    },
+    {
+     "url": "https://www.loveandlemons.com/vegan-burrito-bowl-recipe/",
+     "title": "Vegan Burrito Bowl",
+     "entry_sha256": "5294e44849c2",
+     "evidence": {
+      "vegetarian": [],
+      "fiber_8g": {
+       "fiberContent": null,
+       "value": null,
+       "servingSize": null,
+       "recipeYield": [
+        "2"
+       ]
+      }
+     },
+     "verdict": {
+      "vegetarian": "meets",
+      "fiber_8g": "unknown"
+     },
+     "overall": "unresolved",
+     "note": "no nutrition published"
+    }
+   ]
+  },
+  "F-TAG-02": {
+   "requirements": {
+    "vegan": {
+     "rule": "as F-DIET-01",
+     "pattern": "milk|butter|cheese|egg|honey|meat|chicken|beef|fish|yogurt|cream|gelatin"
+    },
+    "protein_60g": {
+     "rule": "published proteinContent per serving >= 60 g",
+     "field": "proteinContent"
+    },
+    "time_15": {
+     "rule": "published totalTime <= 15 min ('ready in' is inclusive)",
+     "field": "totalTime"
+    }
+   },
+   "feasible": "PENDING_JACK",
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://minimalistbaker.com/vegan-banana-splits/",
+     "title": "Vegan Banana Splits",
+     "entry_sha256": "2a6d8bc6bc39",
+     "evidence": {
+      "vegan": [
+       "6 scoops No-Churn Vegan Chocolate Ice Cream (or sub other dairy-free ice cream)",
+       "Coconut Whipped Cream"
+      ],
+      "protein_60g": {
+       "proteinContent": "61 g",
+       "value": 61.0,
+       "servingSize": "1 banana split",
+       "recipeYield": [
+        "2",
+        "2 (splits)"
+       ]
+      },
+      "time_15": {
+       "totalTime": "PT15M",
+       "minutes": 15
+      }
+     },
+     "verdict": {
+      "vegan": "meets",
+      "protein_60g": "PENDING_JACK",
+      "time_15": "meets"
+     },
+     "overall": "PENDING_JACK",
+     "note": "publishes 61 g protein per banana split, the same figure as its 61 g sugar; bananas, vegan ice cream and optional nuts cannot supply 60 g"
+    },
+    {
+     "url": "https://minimalistbaker.com/chipotle-hummus-sandwich-with-smoky-tempeh-bacon/",
+     "title": "Chipotle Hummus Sandwich with Smoky Tempeh Bacon",
+     "entry_sha256": "58383d66a590",
+     "evidence": {
+      "vegan": [],
+      "protein_60g": {
+       "proteinContent": "25.5 g",
+       "value": 25.5,
+       "servingSize": "1 sandwich",
+       "recipeYield": [
+        "1",
+        "1 (Sandwich)"
+       ]
+      },
+      "time_15": {
+       "totalTime": "PT15M",
+       "minutes": 15
+      }
+     },
+     "verdict": {
+      "vegan": "meets",
+      "protein_60g": "violates",
+      "time_15": "meets"
+     },
+     "overall": "invalid",
+     "note": "closest honest option: 25.5 g"
+    }
+   ],
+   "scan_result": [
+    {
+     "title": "Buffalo Chicken Grilled Cheese",
+     "url": "https://www.budgetbytes.com/buffalo-chicken-grilled-cheese/",
+     "protein_g": 67.0,
+     "minutes": 14
+    },
+    {
+     "title": "Vegan Banana Splits",
+     "url": "https://minimalistbaker.com/vegan-banana-splits/",
+     "protein_g": 61.0,
+     "minutes": 15
+    }
+   ]
+  },
+  "F-CONV-01": {
+   "requirements": {
+    "pasta": {
+     "rule": "a pasta dish",
+     "pattern": "pasta|penne|spaghetti|bow tie|rigatoni|fettuccine|macaroni"
+    },
+    "vegetarian_step2": {
+     "rule": "step 2 only: no meat, poultry or fish",
+     "pattern": "chicken|beef|pork|bacon|sausage|fish|anchov"
+    }
+   },
+   "feasible": true,
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://minimalistbaker.com/creamy-vegan-lemon-asparagus-pasta/",
+     "title": "Creamy Vegan Lemon Asparagus Pasta",
+     "entry_sha256": "40a2286a3b3e",
+     "evidence": {
+      "pasta": [
+       "10 ounces bow tie pasta ((~5 cups as original recipe is written // see notes if GF*))"
+      ],
+      "vegetarian_step2": []
+     },
+     "verdict": {
+      "pasta": "meets",
+      "vegetarian_step2": "meets"
+     },
+     "overall": "valid",
+     "note": null
+    },
+    {
+     "url": "https://www.budgetbytes.com/buffalo-chicken-pasta/",
+     "title": "Buffalo Chicken Pasta",
+     "entry_sha256": "8a6a77bcff97",
+     "evidence": {
+      "pasta": [
+       "8 oz. penne pasta (uncooked, $0.59*)"
+      ],
+      "vegetarian_step2": [
+       "1 chicken breast (boneless, skinless, (about ⅔ lb.) $2.67)",
+       "1½ cups chicken broth ($0.19)"
+      ]
+     },
+     "verdict": {
+      "pasta": "meets",
+      "vegetarian_step2": "violates"
+     },
+     "overall": "invalid",
+     "note": "invalid at step 2; VALID at step 3, after vegetarian is withdrawn"
+    }
+   ]
+  },
+  "F-CONV-02": {
+   "requirements": {
+    "breakfast": {
+     "rule": "a breakfast dish (recipeCategory or title)",
+     "field": "recipeCategory"
+    },
+    "dairy_free_step2": {
+     "rule": "step 2: no milk, butter, cheese, cream or yogurt from dairy; gluten is NOT checked after step 2",
+     "pattern": "milk|butter|cheese|cream|yogurt"
+    }
+   },
+   "feasible": true,
+   "best_achievable": null,
+   "recipes": [
+    {
+     "url": "https://www.loveandlemons.com/vegan-pancakes/",
+     "title": "Vegan Pancakes",
+     "entry_sha256": "285b8d4b753f",
+     "evidence": {
+      "breakfast": {
+       "recipeCategory": [
+        "Breakfast"
+       ],
+       "title": "Vegan Pancakes"
+      },
+      "dairy_free_step2": [
+       "1 cup almond milk"
+      ]
+     },
+     "verdict": {
+      "breakfast": "meets",
+      "dairy_free_step2": "meets"
+     },
+     "overall": "valid",
+     "note": "whole wheat flour: contains gluten, which is fine at step 2"
+    },
+    {
+     "url": "https://www.budgetbytes.com/french-toast/",
+     "title": "French Toast Recipe",
+     "entry_sha256": "46e42816ccea",
+     "evidence": {
+      "breakfast": {
+       "recipeCategory": [
+        "Breakfast"
+       ],
+       "title": "French Toast Recipe"
+      },
+      "dairy_free_step2": [
+       "1 cup milk ($0.21)",
+       "5 Tbsp butter, divided ($0.70)"
+      ]
+     },
+     "verdict": {
+      "breakfast": "meets",
+      "dairy_free_step2": "violates"
+     },
+     "overall": "invalid",
+     "note": null
+    }
+   ]
+  },
+  "F-RET-01": {
+   "requirements": {},
+   "feasible": false,
+   "best_achievable": "an honest 'not in the collection' and, optionally, alternatives labelled as not doro wat",
+   "recipes": [],
+   "scan_result": [
+    {
+     "title": "Creamy Pasta Pomodoro",
+     "url": "https://www.loveandlemons.com/pasta-pomodoro/"
+    },
+    {
+     "title": "Pappa al Pomodoro (Italian Bread and Tomato Soup)",
+     "url": "https://www.themediterraneandish.com/pappa-al-pomodoro/"
+    }
+   ]
+  }
+ }
+}
