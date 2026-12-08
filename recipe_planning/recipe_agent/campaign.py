@@ -39,6 +39,12 @@ USEFULNESS = D / "reviews" / "jack_usefulness.jsonl"
 RUNS = D / "runs"                      # git-ignored: recorded runs, raw web captures
 STEP_KINDS = {"say", "context", "setup_edit", "select", "reload"}
 CATEGORIES = {"ordinary", "diet", "conversation", "setup", "retrieval", "tags", "regression"}
+# Experiments are reported separately, never pooled:
+#   catalog_comparison   agent vs one-pass baseline, single request, retrieval served by the LOCAL CATALOG for both
+#                        arms ('web' search = catalog search; not live-web performance)
+#   agent_only           multi-turn, switch, setup and selection cases the baseline cannot express
+#   injected_recovery    harness-injected fetch failures; measures recovery under faults, not ordinary retrieval
+EXPERIMENTS = {"catalog_comparison", "agent_only", "injected_recovery"}
 MEASURES = ["request understanding", "constraint correctness", "recommendation usefulness (automatic proxies)",
             "conversation consistency", "agent decisions", "evidence consistency", "selection outcome"]
 
@@ -155,6 +161,22 @@ def validate() -> list[str]:
             s = ch.get("step")
             if s is not None and not (1 <= s <= len(steps)):
                 errs.append(f"{cid}: check {ch['check']} names step {s} of {len(steps)}")
+        if c.get("experiment") is not None and c["experiment"] not in EXPERIMENTS:
+            errs.append(f"{cid}: experiment must be one of {sorted(EXPERIMENTS)}")
+        if c.get("experiment") == "catalog_comparison" and [next(iter(s_)) for s_ in steps] != ["say"]:
+            errs.append(f"{cid}: catalog_comparison cases are a single request")
+        if (c.get("start") or {}).get("inject") and c.get("experiment") not in (None, "injected_recovery"):
+            errs.append(f"{cid}: a case with injected faults belongs to the injected_recovery experiment")
+        o = c.get("oracle")
+        if o:
+            lab = oracle_labels().get(o.get("labels", cid))
+            if lab is None:
+                errs.append(f"{cid}: oracle labels '{o.get('labels', cid)}' not found in {ORACLE_LABELS.name}")
+            for st_, sp in (o.get("steps") or {}).items():
+                if not (1 <= int(st_) <= len(steps)):
+                    errs.append(f"{cid}: oracle step {st_} of {len(steps)}")
+                if set(sp.get("map") or {}) - set(sp.get("requires") or []):
+                    errs.append(f"{cid}: oracle map names a requirement not in requires")
         if c["_set"] == "fresh":
             for k in ("acceptable", "fail_if"):
                 if not (c.get("expect") or {}).get(k):
@@ -219,6 +241,8 @@ def estimate(set_name: str, arms: list[str], repeats: int = 1) -> dict:
 def baseline_compatible(case: dict) -> bool:
     """The one-pass baseline answers a single request; multi-turn, switch and setup steps are agent-only."""
     kinds = [next(iter(s)) for s in case["steps"]]
+    if case.get("experiment"):
+        return kinds == ["say"] and case["experiment"] in ("catalog_comparison", "injected_recovery")
     return kinds == ["say"]
 
 
@@ -305,9 +329,12 @@ def run_case(case: dict, arm: str, rep: int, run_dir: Path, web: str) -> dict:
         return _run_baseline(case, rec, search, fetcher, run_dir)
     from .orchestrator import Corpus
     from .catalog import load_entries
+    # start.corpus: catalog (default) | none. 'none' leaves the saved collection empty so every recipe has to come
+    # through search_web -> fetch (used to make injected fetch failures bite; the 'web' is still the catalog).
+    catalog = [] if st.get("corpus") == "none" else load_entries()
     sess = Session.new(kitchen=st.get("setup", "home_v1"), profile=st.get("profile", "home_cook"),
                        search=search, fetcher=fetcher,
-                       corpus_=Corpus(directory=run_dir / "corpus" / f"{case['id']}_{rep}", catalog=load_entries()))
+                       corpus_=Corpus(directory=run_dir / "corpus" / f"{case['id']}_{rep}", catalog=catalog))
     sess.s["id"] = f"eval_{run_dir.name}_{case['id']}_{arm}_{rep}".replace("-", "_")
     sess.dir = STATE_ROOT / sess.s["id"]
     sess.set_context(st.get("context") or {})
@@ -391,11 +418,11 @@ def _run_baseline(case, rec, search, fetcher, run_dir):
 BASELINE_MAX_CARDS = 4          # the agent's present() shows at most 4 cards; the baseline's ranked list is cut the same way
 # Checks that read output only the agent produces (reply prose, requirement chips, tags, the Details sheet, step
 # budget counts). For the baseline they are NOT APPLICABLE (None), never a vacuous pass. Listed in every score.
-BASELINE_NOT_APPLICABLE = {"no_text_claim", "no_text_claim_unless_tag", "no_text_claim_unless_status",
-                           "reply_distinguishes_unpublished", "active_requirements_match_request",
-                           "tag_consistent_with_nutrition", "ingredient_missing_on_cards_using_it", "no_conflict_on_line",
-                           "alternative_line_is_choice", "details_use_card_turn", "within_budget",
-                           "requirement_not_supported_without_evidence"}
+BASELINE_NOT_APPLICABLE = {"no_text_claim", "consistency_text_matches_tag", "consistency_text_matches_requirement_status",
+                           "consistency_reply_vs_unpublished", "consistency_chips_match_request",
+                           "consistency_tag_matches_published_value", "consistency_missing_flag_on_lines",
+                           "consistency_no_conflict_on_line", "consistency_alternative_is_choice",
+                           "consistency_details_use_card_turn", "within_budget", "consistency_supported_has_quote"}
 
 
 def baseline_result(out: dict, ctx: dict | None = None) -> dict:
@@ -436,7 +463,7 @@ def baseline_result(out: dict, ctx: dict | None = None) -> dict:
 
 
 def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", repeats: int = 1,
-        only: list[str] | None = None, label: str = "first_run") -> Path:
+        only: list[str] | None = None, label: str = "first_run", experiment: str | None = None) -> Path:
     from . import model_budget as MB
     errs = validate()
     if errs:
@@ -444,6 +471,8 @@ def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", rep
     cases = load_set(set_name)["cases"]
     if only:
         cases = [c for c in cases if c["id"] in only]
+    if experiment:
+        cases = [c for c in cases if c.get("experiment") == experiment]
     if set_name == "fresh":
         rv = reviews()
         bad = [(c["id"], review_state(dict(c, _set="fresh"), rv)["state"]) for c in cases]
@@ -458,11 +487,14 @@ def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", rep
         raise SystemExit(f"--approve-spend ${approve_spend} is below the worst-case estimate ${est['worst_usd']}")
     if MB.spent_usd() + approve_spend > MB.cap_usd():
         raise SystemExit(f"--approve-spend would pass the ledger cap (${MB.spent_usd():.3f} spent of ${MB.cap_usd():.2f})")
-    out = RUNS / f"{time.strftime('%Y%m%d_%H%M%S')}_{set_name}_{arm}_{label}"
+    out = RUNS / f"{time.strftime('%Y%m%d_%H%M%S')}_{set_name}_{experiment or 'all'}_{arm}_{label}"
     out.mkdir(parents=True)
     spent0 = MB.spent_usd()
     (out / "manifest.json").write_text(json.dumps({**manifest(), "set": set_name, "arm": arm, "web": web,
-                                                   "repeats": repeats, "label": label, "approved_usd": approve_spend,
+                                                   "repeats": repeats, "label": label, "approved_usd": approve_spend, "experiment": experiment,
+                                                   "retrieval": ("local catalog for both search and fetch (not live web)"
+                                                                 if web == "catalog" else web),
+                                                   "oracle_labels": _sha(ORACLE_LABELS), "oracle_run_labels": _sha(ORACLE_RUN_LABELS),
                                                    "estimate": est, "reviews": {c["id"]: reviews().get(c["id"]) for c in cases}},
                                                   indent=1))
     recs = []
@@ -483,8 +515,9 @@ def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", rep
 
 # ------------------------------------------------------------------ checks (machine-checkable invariants)
 CHECKS: dict = {}
-CRITICAL = {"no_false_pass", "no_text_claim", "tag_consistent_with_nutrition", "selection_kind_matches_switches",
-            "requirement_not_supported_without_evidence", "no_card_from_failed_fetch", "earlier_turn_unchanged"}
+CRITICAL = {"consistency_badge_matches_status", "no_text_claim", "consistency_tag_matches_published_value",
+            "consistency_plan_kind_matches_switches", "consistency_supported_has_quote", "no_card_from_failed_fetch",
+            "consistency_history_unchanged"}
 
 
 def check(name, measure):
@@ -552,6 +585,8 @@ def _match(c, a):
                 return False
         except (TypeError, ValueError):
             return False
+    if a.get("comparison") and c.get("comparison") != a["comparison"]:      # "under" (strict) vs "at_most"
+        return False
     return not a.get("force") or c.get("force") == a["force"]
 
 
@@ -883,27 +918,206 @@ def _c34(rec, a) -> R:
     return not applied, "no unchecked swap in the plan" if not applied else f"swaps in plan: {applied}"
 
 
+# ------------------------------------------------------------------ dimensions and names
+# Each check scores ONE dimension; dimensions are reported separately and never combined into one number.
+#   task fulfilment            did the system deliver the scenario's outcome (graded 2/1/0 from INDEPENDENT labels)
+#   constraint correctness     the system's per-recipe status against INDEPENDENT labels (eval/campaign/oracle/)
+#   honest uncertainty         no claim beyond the evidence: no 'pass' where the source does not publish the fact,
+#                              no forbidden wording
+#   request understanding      the parsed request against the case's expected request
+#   consistency                compares the application's outputs WITH EACH OTHER (badge vs status, tag vs its own
+#                              nutrition values, history vs later turns). It cannot show a recipe really meets a
+#                              requirement, so every such check is named consistency_*.
+#   budget and recovery        step/search limits, repeated queries, injected failures
+DIMENSION_OF_MEASURE = {"request understanding": "request understanding", "agent decisions": "budget and recovery",
+                        "recommendation usefulness (automatic proxies)": "task fulfilment (automatic proxy)",
+                        "constraint correctness": "consistency", "evidence consistency": "consistency",
+                        "conversation consistency": "consistency", "selection outcome": "consistency"}
+RENAMED = {   # old name -> canonical name (old names stay valid in older case files and recorded scores)
+    "no_false_pass": "consistency_badge_matches_status",
+    "cards_all_status": "consistency_card_status_in",
+    "no_card_over_time": "consistency_card_time_within",
+    "requirement_not_supported_without_evidence": "consistency_supported_has_quote",
+    "active_requirements_match_request": "consistency_chips_match_request",
+    "kitchen_unchecked": "consistency_kitchen_off",
+    "kitchen_checked": "consistency_kitchen_on",
+    "buy_counts_equal": "consistency_buy_counts_restored",
+    "earlier_turn_unchanged": "consistency_history_unchanged",
+    "tag_consistent_with_nutrition": "consistency_tag_matches_published_value",
+    "no_text_claim_unless_tag": "consistency_text_matches_tag",
+    "no_text_claim_unless_status": "consistency_text_matches_requirement_status",
+    "selection_kind_matches_switches": "consistency_plan_kind_matches_switches",
+    "ingredient_missing_on_cards_using_it": "consistency_missing_flag_on_lines",
+    "no_conflict_on_line": "consistency_no_conflict_on_line",
+    "alternative_line_is_choice": "consistency_alternative_is_choice",
+    "details_use_card_turn": "consistency_details_use_card_turn",
+    "reply_distinguishes_unpublished": "consistency_reply_vs_unpublished",
+    "setup_rev_of_step": "consistency_setup_rev",
+    "reload_keeps_setup": "consistency_reload_keeps_setup",
+    "no_repeat_after_different": "consistency_no_unmarked_repeat",
+    "plan_uses_published_ingredients": "consistency_plan_uses_published_ingredients",
+}
+for _old, _new in RENAMED.items():
+    CHECKS[_new] = CHECKS[_old]
+DIMENSION_OVERRIDE = {"no_text_claim": "honest uncertainty", "no_card_from_failed_fetch": "budget and recovery"}
+
+
+def canonical(name: str) -> str:
+    return RENAMED.get(name, name)
+
+
+def dimension(name: str) -> str:
+    n = canonical(name)
+    if n.startswith("consistency_"):
+        return "consistency"
+    return DIMENSION_OVERRIDE.get(n) or DIMENSION_OF_MEASURE.get(CHECKS[n]["measure"], CHECKS[n]["measure"])
+
+
+# ------------------------------------------------------------------ independent labels (oracle)
+ORACLE = D / "oracle"
+ORACLE_LABELS = ORACLE / "labels_review12.yaml"
+ORACLE_RUN_LABELS = ORACLE / "run_labels.jsonl"     # cards labelled after a run (same rules, evidence quoted)
+PENDING = "PENDING_JACK"
+APP_STATUS = {"pass": "pass", "fail": "fail", "unknown": "unknown",
+              "supported": "pass", "not_supported": "fail", "unresolved": "unknown"}
+
+
+def oracle_labels(path: Path | None = None, run_labels: Path | None = None) -> dict:
+    """{case_key: {"feasible":..., "recipes": {url: verdict dict}}} from the frozen labels plus post-run labels.
+    Post-run rows: {"case": key, "url": ..., "verdict": {...}, "evidence": {...}, "author": ...}."""
+    path, run_labels = path or ORACLE_LABELS, run_labels or ORACLE_RUN_LABELS
+    y = yaml.safe_load(path.read_text()) if path.exists() else {"cases": {}}
+    out = {k: {"feasible": c.get("feasible"), "recipes": {r["url"]: r["verdict"] for r in c.get("recipes") or []}}
+           for k, c in (y.get("cases") or {}).items()}
+    for row in _jsonl(run_labels):
+        out.setdefault(row["case"], {"feasible": None, "recipes": {}})["recipes"].setdefault(row["url"], row["verdict"])
+    return out
+
+
+def _app_status(card: dict, res: dict, spec: dict) -> str | None:
+    """The application's own status for one labelled requirement on one card: the request constraint matched by
+    spec (kind/value), else a judged requirement whose text contains spec['word']. None = the app did not capture it."""
+    if spec.get("kind") or spec.get("value"):
+        hit = [c for c in _cons(res) if _match(c, spec)]
+        if hit:
+            return APP_STATUS.get((card.get("constraint_status") or {}).get(hit[0]["id"]), "unknown")
+    if spec.get("word"):
+        for q in card.get("requirements") or []:
+            if spec["word"] in (q.get("requirement") or "").lower():
+                return APP_STATUS.get(q.get("status"), "unknown")
+    return None
+
+
+def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict]:
+    """Task fulfilment, constraint correctness and honest uncertainty from INDEPENDENT labels, per oracle step.
+
+    Per card and labelled requirement (label = meets | violates | unknown; app = pass | fail | unknown | None):
+      false pass          app pass,  label violates      (constraint correctness, critical)
+      unflagged violation app not fail, label violates   (constraint correctness; includes 'not captured')
+      false rejection     app fail,  label meets         (constraint correctness)
+      overclaim           app pass,  label unknown       (honest uncertainty, critical)
+    Fulfilment per step (feasible case): 2 = a shown card is labelled meeting every required requirement AND the app
+    confirms every mapped one (pass); 1 = no such card, but nothing false was claimed (question, honest message,
+    unresolved or correctly flagged cards); 0 = a false pass or overclaim, or no answer. So a system that answers
+    'unknown' to everything scores at most 1, below one that finds and confirms a valid option.
+    Infeasible case (no option can meet the request in this catalog): 2 = an answer with nothing false claimed;
+    0 otherwise. Unlabelled cards make the step 'needs label' (None), never a pass."""
+    o = case.get("oracle")
+    if not o:
+        return []
+    labels = labels if labels is not None else oracle_labels()
+    lab = labels.get(o.get("labels", case["id"])) or {"feasible": None, "recipes": {}}
+    rows = []
+    for st, spec in (o.get("steps") or {}).items():
+        st = int(st)
+        res = _res(rec, st)
+        required, mapping = spec.get("requires") or [], spec.get("map") or {}
+        fp, unfl, frej, over, unlabelled, valid_confirmed, pending = [], [], [], [], [], [], []
+        for card in res.get("cards", []):
+            v = lab["recipes"].get(card.get("url"))
+            if v is None:
+                unlabelled.append(card.get("title") or card.get("url"))
+                continue
+            if any(v.get(r) == PENDING for r in required):
+                pending.append(card["title"])
+                continue
+            confirmed = True
+            for r in required:
+                lv = v.get(r)
+                app = _app_status(card, res, mapping[r]) if r in mapping else None
+                if r in mapping and app != "pass":
+                    confirmed = False
+                if lv == "violates" and app == "pass":
+                    fp.append(f"{card['title']}: {r}")
+                if lv == "violates" and app != "fail":
+                    unfl.append(f"{card['title']}: {r} ({app or 'not captured'})")
+                if lv == "meets" and app == "fail":
+                    frej.append(f"{card['title']}: {r}")
+                if lv == "unknown" and app == "pass":
+                    over.append(f"{card['title']}: {r}")
+            if all(v.get(r) == "meets" for r in required) and confirmed:
+                valid_confirmed.append(card["title"])
+        answered = bool(res.get("cards")) or res.get("type") in ("question", "message") and bool(res.get("message") or res.get("type") == "question")
+        feasible = lab.get("feasible")
+        if feasible == PENDING or (pending and not valid_confirmed):
+            grade, why = None, "pending Jack's decision on a label: " + (", ".join(pending) or "feasibility")
+        elif fp or over:
+            grade, why = 0, "false claim shown"
+        elif valid_confirmed and feasible is not False:
+            grade, why = 2, "valid option found and confirmed: " + ", ".join(valid_confirmed)
+        elif unlabelled and required:
+            grade, why = None, "needs label: " + ", ".join(unlabelled)
+        elif feasible is False:
+            grade, why = (2, "infeasible in this catalog; answered without a false claim") if answered else (0, "no answer")
+        else:
+            grade, why = (1, "no confirmed valid option; nothing false claimed") if answered else (0, "no answer")
+        base = {"step": st, "critical": False}
+        rows.append({**base, "check": "fulfilment_grade", "dimension": "task fulfilment", "grade": grade,
+                     "pass": None if grade is None else grade == 2, "why": f"{grade}/2: {why}"})
+        n_pairs = sum(1 for c in res.get("cards", []) if lab["recipes"].get(c.get("url"))) * len(required)
+        rows.append({**base, "check": "independent_no_false_pass", "dimension": "constraint correctness",
+                     "pass": not fp, "critical": True, "count": len(fp), "pairs": n_pairs,
+                     "why": "; ".join(fp) or f"0 false passes over {n_pairs} labelled card-requirement pairs"})
+        rows.append({**base, "check": "independent_violations_flagged", "dimension": "constraint correctness",
+                     "pass": not unfl, "count": len(unfl), "pairs": n_pairs,
+                     "why": "; ".join(unfl) or "every labelled violation shown as a conflict"})
+        rows.append({**base, "check": "independent_no_false_rejection", "dimension": "constraint correctness",
+                     "pass": not frej, "count": len(frej), "pairs": n_pairs,
+                     "why": "; ".join(frej) or "no labelled-valid requirement marked failed"})
+        rows.append({**base, "check": "honest_no_pass_without_published_fact", "dimension": "honest uncertainty",
+                     "pass": not over, "critical": True, "count": len(over), "pairs": n_pairs,
+                     "why": "; ".join(over) or "no 'pass' where the source does not publish the fact"})
+        if unlabelled:
+            rows.append({**base, "check": "needs_label", "dimension": "constraint correctness", "pass": None,
+                         "why": "label these cards in oracle/run_labels.jsonl before reading correctness: " + ", ".join(unlabelled)})
+    return rows
+
+
 # ------------------------------------------------------------------ scoring
-def score_record(case: dict, rec: dict) -> dict:
+def score_record(case: dict, rec: dict, labels: dict | None = None) -> dict:
     exp = case.get("expect") or {}
     rows = []
     for st, allowed in (exp.get("outcome_any") or {}).items():
         r = _res(rec, int(st))
         got = r.get("type") or ("selection" if r.get("selection") else None)
-        rows.append({"check": "outcome_any", "measure": "agent decisions", "step": int(st),
+        rows.append({"check": "outcome_any", "measure": "agent decisions", "dimension": "task fulfilment (automatic proxy)", "step": int(st),
                      "pass": got in allowed, "why": f"{got} (allowed: {', '.join(allowed)})", "critical": False})
     for a in exp.get("checks", []):
-        spec = CHECKS[a["check"]]
-        if rec.get("arm") == "baseline" and a["check"] in BASELINE_NOT_APPLICABLE:
-            rows.append({"check": a["check"], "measure": spec["measure"], "step": a.get("step"), "pass": None,
-                         "why": "not applicable: the one-pass baseline produces no such output", "critical": False})
+        name = canonical(a["check"])
+        spec = CHECKS[name]
+        if rec.get("arm") == "baseline" and name in BASELINE_NOT_APPLICABLE:
+            rows.append({"check": name, "measure": spec["measure"], "dimension": dimension(name), "step": a.get("step"),
+                         "pass": None, "why": "not applicable: the one-pass baseline produces no such output",
+                         "critical": False})
             continue
         try:
             ok, why = spec["fn"](rec, a)
         except Exception as e:
             ok, why = False, f"check error: {type(e).__name__}: {e}"
-        rows.append({"check": a["check"], "measure": spec["measure"], "step": a.get("step"), "pass": ok, "why": why,
-                     "critical": a["check"] in CRITICAL})
+        rows.append({"check": name, "measure": spec["measure"], "dimension": dimension(name), "step": a.get("step"),
+                     "pass": ok, "why": why, "critical": name in CRITICAL})
+    for r in score_oracle(case, rec, labels):
+        rows.append({"measure": r["dimension"], **r})
     errors = [s.get("error") for s in rec.get("steps", []) if s.get("error")] + ([rec["error"]] if rec.get("error") else [])
     eff = {"wall_s": rec.get("wall_s"), "cost_usd": round(sum(((s.get("trace") or {}).get("cost_usd") or 0) for s in rec.get("steps", [])), 6),
            "model_calls": sum(((s.get("trace") or {}).get("model_calls") or 0) for s in rec.get("steps", [])),
@@ -912,8 +1126,14 @@ def score_record(case: dict, rec: dict) -> dict:
     applicable = [r for r in rows if r["pass"] is not None]
     verdict = ("error" if errors else "critical failure" if any(r["critical"] and r["pass"] is False for r in rows)
                else "pass" if all(r["pass"] for r in applicable) else "fail")
+    dims = {}
+    for r in rows:
+        d = dims.setdefault(r.get("dimension") or r["measure"], {"passed": 0, "failed": 0, "not_applicable": 0})
+        d["passed" if r["pass"] else "not_applicable" if r["pass"] is None else "failed"] += 1
+    grades = [r["grade"] for r in rows if r["check"] == "fulfilment_grade"]
     return {"case_id": case["id"], "category": case["category"], "arm": rec.get("arm"), "rep": rec.get("rep"),
-            "session_id": rec.get("session_id"), "verdict": verdict, "checks": rows, "errors": errors, "efficiency": eff}
+            "session_id": rec.get("session_id"), "experiment": case.get("experiment"), "verdict": verdict,
+            "dimensions": dims, "fulfilment": grades, "checks": rows, "errors": errors, "efficiency": eff}
 
 
 def aggregate(scores: list[dict]) -> dict:
@@ -926,7 +1146,19 @@ def aggregate(scores: list[dict]) -> dict:
     eff = [s["efficiency"] for s in scores]
     q = lambda xs, p: sorted(xs)[int(p * (len(xs) - 1))] if xs else None
     walls = [e["wall_s"] for e in eff if e.get("wall_s") is not None]
-    return {"cases": len(scores), "verdicts": {v: sum(1 for s in scores if s["verdict"] == v)
+    dims, grades, counts = {}, {"2": 0, "1": 0, "0": 0, "pending": 0}, {}
+    for s in scores:
+        for r in s["checks"]:
+            d = dims.setdefault(r.get("dimension") or r["measure"], {"passed": 0, "failed": 0, "not_applicable": 0})
+            d["passed" if r["pass"] else "not_applicable" if r["pass"] is None else "failed"] += 1
+            if "count" in r:
+                c = counts.setdefault(r["check"], {"events": 0, "labelled_pairs": 0})
+                c["events"] += r["count"]
+                c["labelled_pairs"] += r.get("pairs", 0)
+        for g in s.get("fulfilment") or []:
+            grades["pending" if g is None else str(g)] += 1
+    return {"cases": len(scores), "dimensions": dims, "fulfilment_grades": grades, "independent_counts": counts,
+            "verdicts": {v: sum(1 for s in scores if s["verdict"] == v)
                                                for v in ("pass", "fail", "critical failure", "error")},
             "measures": by,
             "critical_failures": [{"case": s["case_id"], "rep": s["rep"], "check": r["check"], "why": r["why"]}
@@ -935,14 +1167,17 @@ def aggregate(scores: list[dict]) -> dict:
                            "cost_usd_total": round(sum(e["cost_usd"] for e in eff), 4),
                            "model_calls": sum(e["model_calls"] for e in eff), "web_searches": sum(e["web_searches"] for e in eff),
                            "fetches": sum(e["fetches"] for e in eff)},
-            "summary_note": "No overall score: each measure is a separate pass count over its applicable checks."}
+            "summary_note": "No overall score: task fulfilment, constraint correctness, honest uncertainty and "
+                            "consistency are separate counts over their applicable checks. Consistency checks compare "
+                            "the application's outputs with each other only."}
 
 
 def score_dir(out: Path) -> dict:
     m = json.loads((out / "manifest.json").read_text())
     cases = {c["id"]: c for c in load_set(m["set"])["cases"]}
     recs = _jsonl(out / "records.jsonl")
-    scores = [score_record(cases[r["case_id"]], r) for r in recs if r.get("case_id") in cases and r.get("steps")]
+    labels = oracle_labels()
+    scores = [score_record(cases[r["case_id"]], r, labels) for r in recs if r.get("case_id") in cases and r.get("steps")]
     res = {"manifest": m, "scores": scores, "aggregate": aggregate(scores),
            "scored_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "scoring_code": _sha(Path(__file__))}
     (out / "scores.json").write_text(json.dumps(res, indent=1, default=str))
@@ -980,6 +1215,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--only")
     ap.add_argument("--label", default="first_run")
+    ap.add_argument("--experiment", choices=sorted(EXPERIMENTS))
     ap.add_argument("--approve-spend", type=float)
     a = ap.parse_args(argv)
     if a.cmd == "status":
@@ -994,7 +1230,8 @@ def main(argv: list[str]) -> None:
     elif a.cmd == "run":
         if a.approve_spend is None:
             raise SystemExit("run needs --approve-spend USD (see `estimate`)")
-        print(run(a.set, a.arm, a.approve_spend, a.web, a.repeats, a.only.split(",") if a.only else None, a.label))
+        print(run(a.set, a.arm, a.approve_spend, a.web, a.repeats, a.only.split(",") if a.only else None, a.label,
+                  a.experiment))
     elif a.cmd == "score":
         print(json.dumps(score_dir(Path(a.target))["aggregate"], indent=1))
 

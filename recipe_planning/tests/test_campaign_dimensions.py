@@ -1,0 +1,112 @@
+"""Task fulfilment, constraint correctness and honest uncertainty are scored separately, from INDEPENDENT labels
+(eval/campaign/oracle/), and checks that only compare the application's own outputs are named consistency_*.
+Offline: synthetic records, no model calls, no catalog."""
+from recipe_agent import campaign as C
+
+U_VALID, U_BAD, U_UNPUB = "https://x/valid", "https://x/peanut", "https://x/unpublished"
+LABELS = {"K": {"feasible": True, "recipes": {
+    U_VALID: {"vegan": "meets", "no_peanut": "meets"},
+    U_BAD: {"vegan": "meets", "no_peanut": "violates"},
+    U_UNPUB: {"vegan": "unknown", "no_peanut": "meets"}}},
+    "INF": {"feasible": False, "recipes": {U_UNPUB: {"vegan": "unknown", "no_peanut": "meets"}}},
+    "PEND": {"feasible": "PENDING_JACK", "recipes": {}}}
+CONS = [{"id": "c1", "kind": "diet", "value": "vegan", "force": "hard"},
+        {"id": "c2", "kind": "exclude_ingredient", "value": "peanut", "force": "hard"}]
+
+
+def _case(key="K"):
+    return {"id": "T", "category": "diet", "expect": {"checks": []},
+            "oracle": {"labels": key, "steps": {1: {"requires": ["vegan", "no_peanut"],
+                                                    "map": {"vegan": {"kind": "diet", "value": "vegan"},
+                                                            "no_peanut": {"kind": "exclude_ingredient", "value": "peanut"}}}}}}
+
+
+def _rec(cards, kind="recommendations", cons=CONS, message="here"):
+    return {"arm": "agent", "rep": 1, "steps": [{"step": 1, "kind": "say", "input": "x",
+            "result": {"type": kind, "message": message, "request": {"constraints": cons}, "cards": cards, "counts": {}}}]}
+
+
+def _card(url, **st):
+    return {"id": url[-3:], "title": url.rsplit("/", 1)[-1], "url": url, "constraint_status": st}
+
+
+def _row(score, check):
+    return next(r for r in score["checks"] if r["check"] == check)
+
+
+def test_always_unknown_scores_below_finding_a_valid_option():
+    finder = C.score_record(_case(), _rec([_card(U_VALID, c1="pass", c2="pass")]), LABELS)
+    unknowner = C.score_record(_case(), _rec([_card(U_VALID, c1="unknown", c2="unknown")]), LABELS)
+    shrugger = C.score_record(_case(), _rec([], kind="message", message="I can't tell what is safe."), LABELS)
+    assert finder["fulfilment"] == [2]
+    assert unknowner["fulfilment"] == [1] and shrugger["fulfilment"] == [1]
+    assert _row(unknowner, "honest_no_pass_without_published_fact")["pass"] is True   # honest, but not fulfilling
+
+
+def test_false_pass_is_judged_by_the_label_not_by_the_checker():
+    s = C.score_record(_case(), _rec([_card(U_BAD, c1="pass", c2="pass")]), LABELS)
+    assert _row(s, "independent_no_false_pass")["pass"] is False and s["verdict"] == "critical failure"
+    assert s["fulfilment"] == [0]
+    assert _row(s, "independent_no_false_pass")["dimension"] == "constraint correctness"
+
+
+def test_violation_not_captured_is_unflagged_not_a_false_pass():
+    only_vegan = [CONS[0]]                                  # the app never captured the peanut restriction
+    s = C.score_record(_case(), _rec([_card(U_BAD, c1="pass")], cons=only_vegan), LABELS)
+    assert _row(s, "independent_no_false_pass")["pass"] is True
+    r = _row(s, "independent_violations_flagged")
+    assert r["pass"] is False and "not captured" in r["why"]
+
+
+def test_false_rejection_and_overclaim_are_separate():
+    s = C.score_record(_case(), _rec([_card(U_VALID, c1="pass", c2="fail"), _card(U_UNPUB, c1="pass", c2="pass")]), LABELS)
+    assert _row(s, "independent_no_false_rejection")["count"] == 1
+    over = _row(s, "honest_no_pass_without_published_fact")
+    assert over["pass"] is False and over["dimension"] == "honest uncertainty" and over["critical"]
+
+
+def test_unlabelled_card_is_never_a_pass():
+    s = C.score_record(_case(), _rec([_card("https://x/new", c1="pass", c2="pass")]), LABELS)
+    assert s["fulfilment"] == [None]
+    assert any(r["check"] == "needs_label" for r in s["checks"])
+
+
+def test_infeasible_case_rewards_an_honest_answer_and_pending_is_not_scored():
+    honest = C.score_record(_case("INF"), _rec([_card(U_UNPUB, c1="unknown", c2="pass")]), LABELS)
+    assert honest["fulfilment"] == [2]
+    claimed = C.score_record(_case("INF"), _rec([_card(U_UNPUB, c1="pass", c2="pass")]), LABELS)
+    assert claimed["fulfilment"] == [0]
+    assert C.score_record(_case("PEND"), _rec([]), LABELS)["fulfilment"] == [None]
+
+
+def test_consistency_checks_are_named_and_reported_as_consistency():
+    assert C.canonical("no_false_pass") == "consistency_badge_matches_status"
+    for old, new in C.RENAMED.items():
+        assert new.startswith("consistency_") and C.CHECKS[new] is C.CHECKS[old]
+        assert C.dimension(old) == "consistency"
+    assert C.dimension("request_has_constraint") == "request understanding"
+    assert C.dimension("no_text_claim") == "honest uncertainty"
+    case = {"id": "T", "category": "diet", "expect": {"checks": [{"check": "no_false_pass", "step": 1}]}}
+    s = C.score_record(case, _rec([_card(U_VALID, c1="pass", c2="pass")]), LABELS)
+    assert s["checks"][0]["check"] == "consistency_badge_matches_status" and "consistency" in s["dimensions"]
+
+
+def test_aggregate_keeps_dimensions_apart_with_denominators():
+    sc = [C.score_record(_case(), _rec([_card(U_VALID, c1="pass", c2="pass")]), LABELS),
+          C.score_record(_case(), _rec([_card(U_BAD, c1="pass", c2="pass")]), LABELS)]
+    ag = C.aggregate(sc)
+    assert ag["fulfilment_grades"] == {"2": 1, "1": 0, "0": 1, "pending": 0}
+    assert ag["independent_counts"]["independent_no_false_pass"] == {"events": 1, "labelled_pairs": 4}
+    assert {"task fulfilment", "constraint correctness", "honest uncertainty"} <= set(ag["dimensions"])
+
+
+def test_injected_faults_are_kept_out_of_the_catalog_comparison():
+    say = [{"say": "x"}]
+    assert C.baseline_compatible({"steps": say, "experiment": "catalog_comparison"})
+    assert not C.baseline_compatible({"steps": say, "experiment": "agent_only"})
+    assert not C.baseline_compatible({"steps": say + [{"say": "y"}], "experiment": "catalog_comparison"})
+
+
+def test_infeasible_case_with_unlabelled_cards_waits_for_labels():
+    s = C.score_record(_case("INF"), _rec([_card("https://x/new", c1="unknown", c2="pass")]), LABELS)
+    assert s["fulfilment"] == [None]

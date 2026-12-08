@@ -43,7 +43,7 @@ def test_baseline_checks_are_real_not_vacuous(tmp_path):
     by = {r["check"]: r for r in s["checks"]}
     assert by["outcome_any"]["pass"] is True
     assert by["request_has_constraint"]["pass"] is True and "gluten_free" in by["request_has_constraint"]["why"]
-    assert by["no_false_pass"]["pass"] is True and "cards" in by["no_false_pass"]["why"]
+    assert by["consistency_badge_matches_status"]["pass"] is True and "cards" in by["consistency_badge_matches_status"]["why"]
     assert by["cards_between"]["pass"] is True
     assert by["no_text_claim"]["pass"] is None and "not applicable" in by["no_text_claim"]["why"]
     # the same check must FAIL when a baseline card is a false pass: it really reads the baseline's cards
