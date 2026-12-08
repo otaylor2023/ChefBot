@@ -83,8 +83,9 @@ SCRIPTS: dict[str, list[tuple]] = {
         ("wait_for", r"cheese: cook state = cooked", 300), ("burner", "off"), ("pour", "pan", "plate", ("egg", "cheese")),
     ],
     # Abstract cooking mode (chefbot_abstract library, environments/abstract_ops.py): the cut and the measured adds
-    # are state only. Job ui_abs_caramelized_onions: converted from a hand-written handoff of Budget Bytes'
-    # Caramelized Onions (recipe_planning/tests/test_to_robocasa_abstract.py ONIONS), scaled to one onion.
+    # are state only. The ui_abs_* jobs are the chat's conversions (recipe_ir/to_robocasa.py, abstract profile) of
+    # the Recipe IR of Budget Bytes' Caramelized Onions, Love and Lemons' Tomato Salad and Budget Bytes' Scrambled
+    # Eggs with Spinach and Feta (sim_integration/abstract_detail.py, 8 Dec 2026), saved under base names.
     "ui_abs_caramelized_onions": [
         ("cut", "onion", "slice"), ("move", "pan", "burner"), ("add", "olive oil", 4.93, "ml", "pan"),
         ("add", "butter", 4.93, "ml", "pan"), ("move", "onion", "pan"), ("burner", "on"),
@@ -98,6 +99,22 @@ SCRIPTS: dict[str, list[tuple]] = {
         ("wait_for", r"onion: cook state = cooked", 360), ("burner", "off"), ("pour", "pan", "plate", ("onion",)),
         ("add", "olive oil", 4.93, "ml", "plate"), ("add", "butter", 4.93, "ml", "plate"),
         ("add", "salt", 0.82, "ml", "plate"),
+    ],
+    # The salad is combined on the plate, not in the bowl and then arranged: a bowl with food in it spills when
+    # carried (web_frittata). On a plate the pantry items count as mixed in (abstract_ops).
+    "ui_abs_tomato_salad": [
+        ("cut", "tomato", "wedge"), ("cut", "onion", "slice"), ("move", "tomato", "plate"), ("move", "onion", "plate"),
+        ("add", "red wine vinegar", 5.54, "ml", "plate"), ("add", "olive oil", 3.7, "ml", "plate"),
+        ("add", "salt", 0.31, "ml", "plate"), ("add", "gremolata", 14.79, "ml", "plate"),
+        ("add", "basil", 0.35, "g", "plate"), ("add", "black pepper", 0.3, "ml", "plate"),
+    ],
+    # The egg is cracked into the pan and whisked there cold, not in the bowl (as web_frittata, same reason).
+    "ui_abs_scrambled_eggs_spinach_feta": [
+        ("move", "pan", "burner"), ("add", "butter", 3.7, "ml", "pan"), ("add", "spinach", 28.35, "g", "pan"),
+        ("crack", "egg", "pan"), ("add", "salt", 0.3, "ml", "pan"), ("pick", "whisk"), ("stir", "pan", 35),
+        ("put_down", "counter"), ("burner", "on"), ("wait_for", r"egg: cook state = set", 240), ("burner", "off"),
+        ("pour", "pan", "plate", ("egg",)), ("add", "feta", 7.09, "g", "plate"),
+        ("add", "crushed red pepper", 0.3, "ml", "plate"), ("add", "black pepper", 0.3, "ml", "plate"),
     ],
     "fruit_plate": [("move", "banana", "plate"), ("move", "kiwi", "plate"), ("move", "strawberry", "plate")],
 }
