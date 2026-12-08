@@ -263,6 +263,12 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                 status = "abstract" if status == "kept" else status
             ing_line = any(text.strip().lower() == (i.get("source_line") or "").strip().lower()
                            for i in reqs.get("ingredients") or [])
+            if ing_line:   # an ingredient line repeated as a step: not an instruction (its prep, e.g. "cut into
+                #            wedges", is already the food's required cut state, from the ingredient line)
+                status, note = "note", "an ingredient line repeated in the instructions"
+                steps.append({"id": st.get("id"), "text": text, "operations": ops, "status": status, "note": note,
+                              "depends_on": st.get("depends_on") or []})
+                continue
             named_kept = [k for k in kept if re.search(rf"\b{re.escape(k)}(?:e?s)?\b", text.lower())]
             pantry_named = [a["item"] for a in adds if _mentions(text, a["words"])]
             for op, sty, n in list(bad):
