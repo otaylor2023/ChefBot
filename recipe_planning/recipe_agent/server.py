@@ -843,6 +843,15 @@ class Handler(BaseHTTPRequestHandler):
                                         "selected_by": "RECIPE_SEARCH_PROVIDER" if os.environ.get("RECIPE_SEARCH_PROVIDER")
                                         else "default (brave)",
                                         "quota": serpapi_account() if prov == "serpapi" else None})
+            if self.path == "/api/robocasa/status":
+                from . import robocasa_bridge as RB
+                return self._send(200, RB.status())
+            if self.path.startswith("/api/robocasa/run/"):
+                from . import robocasa_bridge as RB
+                _, _, _, _, sid, cid = self.path.split("?")[0].split("/")[:6]
+                if not _safe(sid) or not _safe(cid):
+                    return self._send(400, {"error": "bad id"})
+                return self._send(200, RB.run_status(sid, cid))
             if self.path == "/api/presets":
                 return self._send(200, presets())
             if self.path == "/api/runs":
@@ -886,6 +895,14 @@ class Handler(BaseHTTPRequestHandler):
                       "/api/agent/context": agent_context, "/api/agent/swap": agent_swap,
                       "/api/agent/recheck": agent_recheck, "/api/agent/setup": agent_setup,
                       "/api/agent/client_error": agent_client_error}
+            if self.path in ("/api/robocasa/map", "/api/robocasa/run"):
+                from . import robocasa_bridge as RB
+                sid, cid = str(body.get("session_id") or ""), str(body.get("candidate_id") or "")
+                if not _safe(sid) or not _safe(cid):
+                    return self._send(400, {"error": "bad id"})
+                if self.path == "/api/robocasa/map":
+                    return self._send(200, RB.map_selection(sid, cid))
+                return self._send(200, RB.run(sid, cid, body.get("accept_adaptations") is True, body.get("max_cost")))
             if self.path in routes:
                 return self._send(200, routes[self.path](body))
             self._send(404, {"error": "not found"})

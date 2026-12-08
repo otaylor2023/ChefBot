@@ -1,11 +1,17 @@
 # GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)
-name: chefbot_robocasa_profile
+name: chefbot_robocasa
+version: 971e374
+environment: simulation
+agent: ChefBot LLM planner + executor in RoboCasa (PandaOmron)
+default_status: unsupported
+evidence:
+- generated from ChefBot recipe-robocasa-integration@971e374 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot/skills_robocasa.yaml
 generated_by: sim_integration/dump_robocasa_profile.py
 scope: RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot
 source:
   repo: ChefBot
   branch: recipe-robocasa-integration
-  commit: 7f84ec3
+  commit: 971e374
   library: chefbot
   files:
   - chefbot/libraries/chefbot/{library,kitchen_robocasa,skills_robocasa,timing}.yaml
@@ -112,6 +118,36 @@ equipment_with_a_3d_model:
 - saucepan_lid
 - whisk
 - wooden_spoon
+models:
+  egg: aigen_objs/egg/egg_0
+  tomato: tomato/tomato_0
+  sausage: aigen_objs/sausage/sausage_0
+  steak: aigen_objs/steak/steak_0
+  mushroom: mushroom/mushroom_0
+  corn: corn/corn_0
+  pan: pan/pan_24
+  bowl: bowl/bowl_2
+  plate: plate/plate_0
+  wooden_spoon: lightwheel/wooden_spoon/WoodenSpoon001
+  potato: aigen_objs/potato/potato_1
+  onion: aigen_objs/onion/onion_0
+  zucchini: aigen_objs/zucchini/zucchini_0
+  bell_pepper: aigen_objs/bell_pepper/bell_pepper_0
+  asparagus: aigen_objs/asparagus/asparagus_0
+  chicken_breast: aigen_objs/chicken_breast/chicken_breast_0
+  pork_chop: aigen_objs/pork_chop/pork_chop_0
+  hotdog_bun: lightwheel/hotdog_bun/HotdogBun001
+  apple: aigen_objs/apple/apple_0
+  banana: objaverse/banana/banana_1
+  orange: aigen_objs/orange/orange_0
+  kiwi: aigen_objs/kiwi/kiwi_0
+  strawberry: aigen_objs/strawberry/strawberry_0
+  grapes: aigen_objs/grapes/grapes_0
+  bread: aigen_objs/bread/bread_0
+  saucepan: lightwheel/saucepan/Saucepan002
+  saucepan_lid: lightwheel/saucepan/Saucepan002/Saucepan002_Lid
+  cheese: aigen_objs/cheese/cheese_0
+  whisk: lightwheel/whisk/Whisk001
 preparation_states_represented:
   cooked:
     shows: '<food>: cook state = <stage>'

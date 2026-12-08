@@ -79,6 +79,7 @@ button{font:inherit;cursor:pointer}
 .concerns a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
 .c-problem{color:var(--bad)}.c-check{color:var(--unkic)}.c-tradeoff{color:var(--swapic)}
 .actions{display:flex;gap:8px;margin-top:auto}.actions .primary{flex:1}
+.plan.rc{margin-top:8px;border:1px solid var(--line2)}.plan.rc ul,.plan.rc ol{margin:4px 0;padding-left:20px}
 .plan{padding:12px;border-radius:12px;background:var(--bg);font-size:13.5px;display:flex;flex-direction:column;gap:6px}
 .plan b{font-size:14px}
 .turnctx{font-size:12.5px;color:var(--mute);margin:0 0 10px;display:flex;gap:6px;align-items:center}
@@ -629,7 +630,48 @@ function drawPlan(box,s){
   ${s.unresolved_requirements.length?`<span>Not confirmed: ${s.unresolved_requirements.map(esc).join(", ")}</span>`:""}
   ${s.blockers.length?`<details><summary>${ex?"Open issues":"What blocks it"} (${s.blockers.length})</summary><ul>${s.blockers.slice(0,12).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></details>`:""}
   <details><summary>Steps</summary><ol>${s.steps.map(x=>`<li>${esc(x.text)}</li>`).join("")}</ol></details>
-  <a class="small" href="/flow#${esc(SID)}/select/${esc(s.id)}">How this plan was prepared</a></div>`}
+  <a class="small" href="/flow#${esc(SID)}/select/${esc(s.id)}">How this plan was prepared</a></div>
+  ${!ex&&(SETUP||{}).profile=="chefbot_robocasa"?`<div class="plan rc" data-rc="${esc(s.id)}"><b>RoboCasa simulation</b>
+   <span class="small">Turn this validated plan into a job for ChefBot's RoboCasa robot. Nothing runs until you press Run.</span>
+   <div class="actions"><button type="button" class="btn" onclick="rcMap('${esc(s.id)}',this)">Map to a RoboCasa job</button></div></div>`:""}`}
+// ---------- RoboCasa: map the validated plan to a job, review its adaptations, run it explicitly, read the verified outcome
+const rcView=p=>`${location.protocol}//${location.hostname}:${p}`;
+function rcList(xs,f){return xs.length?`<ul>${xs.map(f).join("")}</ul>`:""}
+async function rcMap(id,btn){
+ const box=btn.closest(".rc");btn.disabled=true;
+ try{const c=await api("/api/robocasa/map",{session_id:SID,candidate_id:id});const a=c.adapted;
+  const steps=c.steps.map(x=>`<li><b>${esc({kept:"runs",adapted:"adapted",omitted:"left out",blocked:"blocked"}[x.status]||x.status)}</b> · ${esc(x.text)}${x.note?` <span class="small">(${esc(x.note)})</span>`:""}</li>`).join("");
+  box.innerHTML=`<b>RoboCasa simulation</b>
+   <span><b>As published:</b> ${c.original.compatible?"runs as written.":`does not run as written (${esc(c.original.why_not.join("; "))}).`}</span>
+   <span><b>Adapted variant:</b> ${a.compatible?`can run, with ${a.adaptations.length} labelled change${a.adaptations.length==1?"":"s"}.`:`cannot run: ${a.blockers.length} hard requirement${a.blockers.length==1?"":"s"} RoboCasa can't meet.`}</span>
+   ${a.blockers.length?`<div><b>What blocks it</b>${rcList(a.blockers,b=>`<li>${esc(b.subject)}: ${esc(b.why)}. <span class="small">Needs: ${esc(b.change_needed)}</span></li>`)}</div>`:""}
+   ${a.adaptations.length?`<div><b>Changes in the adapted variant</b>${rcList(a.adaptations,x=>`<li><b>${esc(x.kind.replace("_"," "))}</b> · ${esc(x.subject)}: ${esc(x.change)} <span class="small">(${esc(x.why)})</span></li>`)}</div>`:""}
+   <details><summary>Ingredients and steps in RoboCasa</summary>${rcList(c.mapping,m=>`<li>${esc(m.line)} → ${m.kind?esc(m.kind):"—"} <span class="small">(${esc(m.how.replace("_"," "))})</span></li>`)}<ol>${steps}</ol></details>
+   <span class="small">Recipe ${esc(c.recipe.title)} · ${esc(c.recipe.url||"")} · cook profile ${esc(c.setup.profile)}@${esc(c.setup.profile_version)}${c.job_name?` · job ${esc(c.job_name)}`:""}</span>
+   ${a.compatible?`${a.adaptations.length?`<label class="small"><input type="checkbox" class="rc-ok"> I reviewed these ${a.adaptations.length} changes; run the adapted variant</label>`:""}
+    <div class="actions"><button type="button" class="btn primary rc-run" ${a.adaptations.length?"disabled":""} onclick="rcRun('${esc(id)}',this)">Run in RoboCasa</button></div>
+    <span class="small">Uses ChefBot's planner and executor: up to $2 of model calls, counted in the shared budget. A run takes several minutes.</span>`:""}
+   <div class="rc-out"></div>`;
+  const ok=box.querySelector(".rc-ok");if(ok)ok.onchange=()=>{box.querySelector(".rc-run").disabled=!ok.checked};
+  rcPoll(id,box)}
+ catch(e){logError("robocasa map",e,id);box.insertAdjacentHTML("beforeend",`<span class="c-problem">${esc(e.message||e)}</span>`);btn.disabled=false}}
+async function rcRun(id,btn){
+ const box=btn.closest(".rc"),ok=box.querySelector(".rc-ok");btn.disabled=true;
+ try{const r=await api("/api/robocasa/run",{session_id:SID,candidate_id:id,accept_adaptations:!!(ok&&ok.checked)});
+  box.querySelector(".rc-out").innerHTML=`<span>Started in RoboCasa. <a href="${rcView(r.viewer_port)}/" target="_blank" rel="noopener">Watch it in ChefBot's viewer</a> · <a href="${rcView(r.viewer_port)}/back" target="_blank" rel="noopener">operator view</a></span>`;
+  rcPoll(id,box)}
+ catch(e){logError("robocasa run",e,id);box.querySelector(".rc-out").innerHTML=`<span class="c-problem">${esc(e.message||e)}</span>`;btn.disabled=false}}
+async function rcPoll(id,box){
+ let s;try{s=await api("/api/robocasa/run/"+SID+"/"+id)}catch(e){return}
+ const out=box.querySelector(".rc-out");if(!out||s.status=="none")return;
+ const v=rcView(s.viewer_port);
+ if(s.status=="running"){out.innerHTML=`<span>Running in RoboCasa: ${esc(s.stage||"starting")}. <a href="${v}/" target="_blank" rel="noopener">Watch it</a></span>`;setTimeout(()=>rcPoll(id,box,false),5000);return}
+ out.innerHTML=s.outcome?`<span><b>${s.verified_success?"Verified: the final state meets the recipe's checks.":"Not verified: the final state misses the recipe's checks."}</b></span>
+  ${s.verified_success?"":`<span class="small">Missing: ${esc((s.missing||[]).join("; ")||"—")}${(s.forbidden_present||[]).length?` · present but forbidden: ${esc(s.forbidden_present.join("; "))}`:""}</span>`}
+  <span class="small">${esc(s.outcome)} · ${s.turns} turns · ${Math.round(s.sim_s)} s simulated · ${Math.round(s.wall_s)} s wall · $${(s.cost_usd||0).toFixed(2)}</span>
+  <span><a href="${v}${esc(s.replay_path)}" target="_blank" rel="noopener">Replay the run</a> · run ${esc(s.run)}</span>
+  <details><summary>Final kitchen state</summary><ul>${(s.world||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul></details>`
+  :`<span class="c-problem">The run stopped before it finished${s.error?`: ${esc(s.error)}`:""}.</span>`}
 async function selectRecipe(id,btn){
  const box=btn.closest(".card").querySelector(".seldiv");btn.disabled=true;
  box.innerHTML=`<div class="plan"><span class="small">Preparing the cooking plan: recheck and detailed step check (reused if already done, otherwise up to 2 minutes)…</span></div>`;

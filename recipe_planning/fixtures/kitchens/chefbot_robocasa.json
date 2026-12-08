@@ -1,0 +1,137 @@
+{
+ "id": "kitchen-chefbot-robocasa",
+ "version": 1,
+ "captured_at": null,
+ "capability_profile": "chefbot_robocasa",
+ "notes": [
+  "GENERATED from ChefBot recipe-robocasa-integration@971e374 (sim_integration/dump_robocasa_profile.py): the RoboCasa kitchen, layout 2. Only foods with a 3D model the robot can spawn and hold; ONE of each, whatever a recipe asks for. No liquids, salt, pepper or oil; no knife or cutting board.",
+  "SIMULATION: nothing here is a real pantry."
+ ],
+ "staples": [],
+ "ingredients": [
+  {
+   "name": "apple",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "asparagus",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "banana",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "bell pepper",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "bread",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "cheese",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "chicken breast",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "corn",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "egg",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "grapes",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "hotdog bun",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "kiwi",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "mushroom",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "onion",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "orange",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "pork chop",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "potato",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "sausage",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "steak",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "strawberry",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "tomato",
+   "quantity": 1,
+   "state": "whole"
+  },
+  {
+   "name": "zucchini",
+   "quantity": 1,
+   "state": "whole"
+  }
+ ],
+ "equipment": [
+  "stovetop",
+  "oven",
+  "microwave",
+  "toaster",
+  "fridge",
+  "bowl",
+  "nonstick pan",
+  "plate",
+  "saucepan",
+  "saucepan lid",
+  "whisk",
+  "wooden spoon"
+ ]
+}

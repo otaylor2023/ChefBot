@@ -1,4 +1,5 @@
-"""Write skills/chefbot_robocasa_profile.yaml: what the RoboCasa kitchen offers a recipe, FROM ChefBot's code and its
+"""Write skills/chefbot_robocasa.yaml (the RoboCasa capability profile our UI loads as a cook) and
+fixtures/kitchens/chefbot_robocasa.json (the RoboCasa kitchen as a UI setup): what the RoboCasa kitchen offers a recipe, FROM ChefBot's code and its
 chefbot library (chefbot/libraries/chefbot: kitchen_robocasa.yaml, skills_robocasa.yaml, timing.yaml) plus the
 skill and tool manifests whose envs include robocasa. Kept separate from the symbolic-kitchen constraints
 (chefbot_sim_constraints.yaml) and from the real robot's profile (chefbot_real).
@@ -16,7 +17,12 @@ import yaml
 import chefbot
 
 REPO = Path(chefbot.__file__).resolve().parents[1]
-OUT = Path(__file__).resolve().parents[1] / "skills" / "chefbot_robocasa_profile.yaml"
+OUT = Path(__file__).resolve().parents[1] / "skills" / "chefbot_robocasa.yaml"
+KITCHEN_OUT = Path(__file__).resolve().parents[1] / "fixtures" / "kitchens" / "chefbot_robocasa.json"
+# RoboCasa fixtures in layout 2 (the layout the jobs use) and the 3D-model equipment, in the UI's equipment words
+FIXTURES = ["stovetop", "oven", "microwave", "toaster", "fridge"]
+EQUIPMENT_WORDS = {"pan": "nonstick pan", "saucepan": "saucepan", "saucepan_lid": "saucepan lid", "bowl": "bowl",
+                   "plate": "plate", "whisk": "whisk", "wooden_spoon": "wooden spoon"}
 
 # How each RoboCasa action is carried out (chefbot/robot/robot.py, environments/robocasa/fixture_actuator.py):
 # "physical" = the arm or base moves in MuJoCo and physics decides the outcome; "scripted" = the simulator's state is
@@ -87,7 +93,13 @@ def main():
     for name in ("squeeze", "release"):
         actions.setdefault(name, {"how": HOW[name]})
     out = {
-        "name": "chefbot_robocasa_profile",
+        "name": "chefbot_robocasa",
+        "version": f"{commit}",
+        "environment": "simulation",
+        "agent": "ChefBot LLM planner + executor in RoboCasa (PandaOmron)",
+        "default_status": "unsupported",
+        "evidence": [f"generated from ChefBot {branch}@{commit} by sim_integration/dump_robocasa_profile.py; "
+                     "verbs = chefbot/libraries/chefbot/skills_robocasa.yaml"],
         "generated_by": "sim_integration/dump_robocasa_profile.py",
         "scope": "RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot",
         "source": {"repo": "ChefBot", "branch": branch, "commit": commit, "library": "chefbot",
@@ -97,6 +109,7 @@ def main():
         "kinds": kitchen["kinds"],
         "food_with_a_3d_model": sorted(x for x in kitchen.get("models", {}) if x.replace("_", " ") in kitchen["kinds"]["food"]),
         "equipment_with_a_3d_model": sorted(x for x in kitchen.get("models", {}) if x.replace("_", " ") not in kitchen["kinds"]["food"]),
+        "models": kitchen.get("models"),   # kind -> RoboCasa model path, what a job's robocasa.objects spawn
         "preparation_states_represented": kitchen.get("represents"),
         "spoiled": kitchen.get("spoiled"),
         "verbs": skills["verbs"],
@@ -106,6 +119,19 @@ def main():
         "cook_stages_s": timing.get("cooking"), "whisk_s": timing.get("whisk"),
         "layouts_note": "layout 2 has an oven; fridges open in layouts 2, 5, 6, 10, 25, 39 (not 7)",
     }
+    foods = out["food_with_a_3d_model"]
+    kitchen_fixture = {
+        "id": "kitchen-chefbot-robocasa", "version": 1, "captured_at": None, "capability_profile": "chefbot_robocasa",
+        "notes": [f"GENERATED from ChefBot {branch}@{commit} (sim_integration/dump_robocasa_profile.py): the RoboCasa "
+                  "kitchen, layout 2. Only foods with a 3D model the robot can spawn and hold; ONE of each, whatever a "
+                  "recipe asks for. No liquids, salt, pepper or oil; no knife or cutting board.",
+                  "SIMULATION: nothing here is a real pantry."],
+        "staples": [],
+        "ingredients": [{"name": f.replace("_", " "), "quantity": 1, "state": "whole"} for f in foods],
+        "equipment": FIXTURES + [EQUIPMENT_WORDS[e] for e in out["equipment_with_a_3d_model"] if e in EQUIPMENT_WORDS],
+    }
+    import json
+    KITCHEN_OUT.write_text(json.dumps(kitchen_fixture, indent=1) + "\n")
     OUT.write_text("# GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)\n"
                    + yaml.safe_dump(out, sort_keys=False, width=120, allow_unicode=True))
     print(f"wrote {OUT} from ChefBot {branch}@{commit}: {len(actions)} actions")
