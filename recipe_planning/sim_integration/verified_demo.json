@@ -1,0 +1,116 @@
+{
+ "recipe": {
+  "title": "Za'atar Olive Oil Fried Eggs",
+  "url": "https://www.themediterraneandish.com/zaatar-olive-oil-fried-eggs/",
+  "content_hash": "673389be5f233d2bb781a3d1b0679b7eebe9fe8cf03853099aa1240feef72b70",
+  "candidate_id": "r_982c87fa"
+ },
+ "variant": "adapted",
+ "fingerprint": "de0d063dfcdef303f483ddd5a946537010879e8bcc6fb549913cd63c6ddd56a5",
+ "job": "ui_za_atar_olive_oil_fried_eggs",
+ "adaptations": [
+  {
+   "kind": "omitted",
+   "subject": "1 to 2 tbsp extra virgin olive oil, (more if you like)",
+   "change": "left out (cooking fat)",
+   "why": "RoboCasa has no oil or butter; its pans need none"
+  },
+  {
+   "kind": "omitted",
+   "subject": "1/4 tsp Kosher salt",
+   "change": "left out (seasoning)",
+   "why": "RoboCasa has no salt, spices or herbs to add"
+  },
+  {
+   "kind": "omitted",
+   "subject": "2 tsp za'atar",
+   "change": "left out (seasoning)",
+   "why": "RoboCasa has no salt, spices or herbs to add"
+  },
+  {
+   "kind": "tool",
+   "subject": "s1: Crack your egg in a ramekin or small dish.",
+   "change": "crack straight into the cooking vessel, no ramekin",
+   "why": "RoboCasa cracks the held egg into a pan, pot or bowl; a bowl with food in it spills when carried"
+  },
+  {
+   "kind": "step_omitted",
+   "subject": "s3: Add the olive oil",
+   "change": "step left out",
+   "why": "only about an ingredient the adapted variant leaves out"
+  },
+  {
+   "kind": "step_omitted",
+   "subject": "s4: Tilt the pan around to spread the oil",
+   "change": "step left out",
+   "why": "only about an ingredient the adapted variant leaves out"
+  },
+  {
+   "kind": "step_omitted",
+   "subject": "s6: Season with Kosher salt and the za'atar",
+   "change": "step left out",
+   "why": "only about an ingredient the adapted variant leaves out"
+  },
+  {
+   "kind": "tool",
+   "subject": "lid",
+   "change": "no lid",
+   "why": "RoboCasa lids fit a saucepan or pot only; the pan cooks uncovered"
+  }
+ ],
+ "as_published": {
+  "compatible": false,
+  "why_not": [
+   "8 change(s) needed"
+  ]
+ },
+ "success_rule": {
+  "require": [
+   "(cracked_)?egg(_\\d+)?: on plate",
+   "(cracked_)?egg(_\\d+)?: cook state = set"
+  ],
+  "forbid": [
+   "burner_\\w+: on",
+   "burnt",
+   "overcooked",
+   "fridge: open"
+  ]
+ },
+ "run": "2026-12-07_200351_ui_za_atar_olive_oil_fried_eggs_robocasa_s0",
+ "verified_at": "2026-12-07",
+ "verdict": {
+  "success": true,
+  "outcome": "finished",
+  "checks": [
+   {
+    "rule": "egg: on plate",
+    "ok": true
+   },
+   {
+    "rule": "egg: cook state = set",
+    "ok": true
+   },
+   {
+    "rule": "none of: burner_\\w+: on, burnt, overcooked, fridge: open",
+    "ok": true
+   }
+  ],
+  "turns": 44,
+  "sim_s": 266.05,
+  "wall_s": 163.25,
+  "cost_usd": 0.3220648
+ },
+ "tested_with": {
+  "setup": "example setup 'chefbot_robocasa' loaded as revision 2 of the conversation",
+  "cook_profile": "chefbot_robocasa@971e374",
+  "simulator": "RoboCasa 1.0.1, robosuite 1.5.2, MuJoCo 3.3.1; kitchen layout 2, style 2",
+  "seed": 0,
+  "library": "chefbot",
+  "agent_model": "anthropic/claude-sonnet-5.5",
+  "judge_model": "anthropic/claude-haiku-5.5",
+  "llm_cap_usd": 2.0,
+  "code": "395029c-dirty",
+  "machine": "Batcomputer (headless EGL rendering)"
+ },
+ "source_session": "20261207_195755_52b8"
+}
