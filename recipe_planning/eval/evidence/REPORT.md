@@ -2,6 +2,8 @@
 
 Owner: evaluation/evidence session. Worktree `mac_chefbot-eval`, branch `recipe-eval-evidence`, made from
 `recipe-agent` 0fd8b62. No server restarts, no application-logic edits, no model or search calls. Spend: $0.
+Updated 2026-12-07 late: harness fixes complete (e713b23); case draft 2 with independent labels and separate
+scoring dimensions; RoboCasa evidence added as its own section (8), at a different revision from everything else here.
 
 Reproduce (from `recipe_planning/`; reads the git-ignored `runs/agent` of the live checkout):
 ```
@@ -14,17 +16,19 @@ Outputs: `out/metrics_dev_sessions.json`, `out/per_turn.{jsonl,csv}`, `out/selec
 
 | Evidence | System | Cases | Expectations | Result | Status |
 |---|---|---|---|---|---|
-| Unit/regression tests | all | 308 tests | code | pass at 92de536 (session notes; not rerun here) | deterministic; not an outcome measure |
+| Unit/regression tests | all | 343 tests | code | pass on `recipe-eval-evidence` (rerun 2026-12-07); 308 at 92de536 per session notes | deterministic; not an outcome measure |
 | Dev scenarios `eval/scenarios.yaml` | one-pass pipeline | 40, synthetic web | Claude, unreviewed | e.g. request_success 28/32, 0 false eligible | tuned on; optimistic |
 | Held-out 1 `eval/heldout.yaml` | one-pass pipeline | 10, synthetic web | Claude, unreviewed | request 8/8, 0 false eligible, retrieval coverage 15/37 | measured once, then spent (H09 used for a fix) |
 | Real-source 1 `eval/real_source/` | diet checker only | 29 over 21 real pages | Claude, unreviewed | 16 correct, 2 correct-unknown, **3 false passes**, 1 false rejection, 6 over-cautious unknowns, 1 retrieval failure | **the only independent checker-vs-label result**; spent |
 | Exploratory run1 `eval/exploratory/` | one-pass pipeline, rule parser, live SerpApi | 83 (+13 fresh) | Claude, unreviewed | first failure: understanding 42, none 19 (see its REPORT) | exploratory, pre-orchestrator |
 | Orchestrator dev sessions `runs/agent` | **orchestrating agent**, Haiku 5.5 | 29 sessions, 100 turns | **none** | effort/latency/recovery only (section 3) | UI exploration by Jack and Claude; code changed between sessions |
-| Campaign `eval/campaign/` | agent vs one-pass | 12 fresh + 7 regressions | Claude, **0 of 12 reviewed** | **not run** | fresh runs refused until Jack agrees each case |
-| Sim integration `sim_integration/` | symbolic ChefBot sim, scripted policy | R1/R2 variants | n/a | reach final state | symbolic only; **no RoboCasa execution evidence for the agent** |
+| Campaign `eval/campaign/` | agent vs one-pass | 12 fresh (draft 2) + 7 regressions | Claude, **0 of 12 reviewed**; independent labels for 21 recipes, agent-authored | **not run** | fresh runs refused until Jack agrees each case |
+| Sim integration `sim_integration/` (recipe-agent 0fd8b62) | symbolic ChefBot sim, scripted policy | R1/R2 variants | n/a | reach final state | symbolic only |
+| RoboCasa integration (`recipe-robocasa-integration`, a **later, different revision**) | recipe UI → mapped job → ChefBot cook in RoboCasa | 4 runs, 2 recipes | ChefBot's ground-truth job checks | 2 successes, 2 failures (section 8) | separate evidence; not comparable with the agent-session analysis |
 
 Missing everywhere: a reviewed expectation, a controlled agent-vs-baseline run, repeated independent model
-attempts, and a usefulness rating. Records give Haiku 5.5 as the model. The prompt/tool hashes are in the campaign
+attempts, and a usefulness rating. (The RoboCasa runs in section 8 are execution evidence for one pipeline at one
+revision, not a recipe-agent evaluation.) Records give Haiku 5.5 as the model. The prompt/tool hashes are in the campaign
 manifest (not yet produced). Corpus: catalog sha `bfa632765058`, 2999 entries. The dev sessions ran uncommitted
 code; 42 of 100 turns record a code hash (not a git commit).
 
@@ -46,23 +50,35 @@ code review; I spot-checked the two harness bugs listed below.
 | Recovery | No coded search revision in the orchestrator (the model may re-query). Present rejection → model rewords. Recipe IR: extract → 1 retry → guarded repair. Model error → stop. `LIMITS = {steps 12, web 4, fetches 18, detailed_checks 2}` | 0 turns hit 12 steps; IR first attempt failed 3 of 4 |
 | Efficiency | IR cache on disk (model + prompt + text hash); parse cache; pool reuse; tokens on every decision; ledger cap `RECIPE_MODEL_BUDGET_USD` (default $5) | ledger $1.13 spent |
 
-**Harness bugs found (spot-checked). Both are fixed on this branch in e713b23, with 6 tests in `tests/test_campaign_scoring_arms.py`:**
-1. **The baseline would be scored vacuously.** `_run_baseline` stores output under `"baseline"`
-   (campaign.py:372), but every check reads `_res()` → `"result"` (campaign.py:439). Baseline card checks would see
-   `{}`, and its efficiency would read zero. The comparison needs an adapter before the first run.
-2. **Parse cost is missing from `_trace_costs`.** The parse event has no `cost_usd`; the cost is in
-   `output.parser.calls`. My analysis adds it back. Also reported by the code review but not spot-checked: the turn's budget check (427) sits outside a try block,
-   so `BudgetExceeded` escapes `turn()`.
+**Harness bugs (fixed, complete).** Both were found before any campaign run and fixed in e713b23, with 6 tests in
+`tests/test_campaign_scoring_arms.py`; no recorded score was affected because no campaign run existed:
+1. The baseline was stored under `"baseline"` while every check read `"result"`, so its scores would have been
+   vacuous. It is now mapped onto the agent's result shape (`baseline_result`), scored on its own cards, and checks
+   over output only the agent writes are "not applicable", not passed.
+2. Parse cost was missing from `_trace_costs`. It is now counted once (cached parses are not charged again).
+3. Found while revising the cases (draft-1 expectation bug, not code): F-ORD-02 named constraint kind
+   `max_total_time`; the app's kind is `max_time`, so that check could never pass. Fixed in draft 2.
+Still open, reported by the code review but not spot-checked: the turn's budget check (427) sits outside a try
+block, so `BudgetExceeded` escapes `turn()`.
 
-**Scorer independence.** These campaign checks use the production checker's own outputs:
-- `no_false_pass`
-- `tag_consistent_with_nutrition`
-- `requirement_not_supported_without_evidence`
-- `cards_all_status`
-- …
+**Scorer independence (revised in draft 2).** Checks that compare the application's outputs with each other
+(badge vs status, tag vs its own nutrition values, history vs later turns) are now named `consistency_*`
+(`campaign.RENAMED`; old names still resolve) and reported as **consistency**, never as correctness. Correctness
+is scored separately against **independent labels**: `eval/campaign/oracle/labels_review12.yaml` (21 catalog
+recipes, verdict per requirement) and `evidence_review12.json`, which `build_evidence.py` fills with the verbatim
+ingredient lines and published values from each page without importing the application. Labels for cards first
+seen in a run are added blind (`label_sheet.py` shows source evidence only, no app status). All labels are
+agent-authored and unreviewed. Real-source 1 remains the only completed checker-vs-label result.
 
-They test internal consistency only. No campaign check compares diet or allergen status against independent
-per-recipe labels. Real-source 1 is the only such evidence.
+Scoring dimensions, each with its own numerator and denominator, never combined (`campaign.score_oracle`):
+| Dimension | Scored as |
+|---|---|
+| Task fulfilment | per step 2/1/0: 2 = a shown card is labelled meeting every requirement **and** the app confirms it; 1 = nothing confirmed but nothing false claimed (question, honest message, unresolved cards); 0 = a false claim or no answer. An infeasible case scores 2 for an honest answer. An always-"unknown" system scores at most 1 |
+| Constraint correctness | false passes (app pass, label violates), unflagged violations (app not fail, label violates, including "not captured"), false rejections (app fail, label meets); denominator = labelled card × requirement pairs |
+| Honest uncertainty | app pass where the source does not publish the fact; forbidden claim wording |
+| Request understanding | parsed request vs the case's expected request |
+| Consistency | `consistency_*` checks |
+| Budget and recovery | limits, repeated queries, injected failures |
 
 ## 3. Statistics from recorded trajectories (97 completed agent turns; unscored)
 
@@ -154,7 +170,7 @@ No: it is a **comparison of two systems**, not "the same system with and without
 |---|---|---|
 | Request parsing | Haiku model parse, then validation and the rule floor, re-run on the whole conversation | rule parser `request.parse_request`, first message only |
 | Model calls | parse + up to 12 decisions + Recipe IR on selection | **none** |
-| Retrieval | model-written queries; corpus (BM25) and catalog-as-web | deterministic `QueryPlanner` queries; catalog-as-web only; one round |
+| Retrieval | model-written queries; corpus (BM25) and catalog-backed search standing in for the web | deterministic `QueryPlanner` queries; the same catalog-backed search; one round |
 | Extraction | stored facts; Recipe IR only on selection | JSON-LD / cue pre-screen; no Recipe IR |
 | Checks | same checker (`checks.evaluate`), same kitchen and profile | same |
 | Output | up to 4 cards with prose; presentation gate | ranked list, cut to the first 4 by the adapter; no prose, no gate |
@@ -166,24 +182,29 @@ Checks over prose, chips, tags or Details are marked **not applicable** for the 
 
 ## 5. Smallest missing experiments (in order)
 
-1. **Jack reviews the 12 campaign cases on `/evals`.** This is the hard gate. Nothing fresh runs until then. Not
-   started.
-2. **Fix the baseline scoring adapter (bug 1) and add parse cost (bug 2)** in the campaign harness, with a test.
-   These are small edits to `campaign.py`. They are shared code, so I'll make them on this branch only with your OK.
-3. **Controlled comparison:** agent vs one-pass on the 7 single-request cases, `--web catalog`, same kitchen and
-   profile, per-case corpus directory.
-   - Estimate: agent typical $0.13, worst $0.34; baseline $0.
-   - The 5 multi-turn, setup and switch cases are agent-only. The baseline can't express them, so report that as
-     a capability limit, not a loss.
-4. **Repeats:** the 4–5 hardest reviewed cases × 3 fresh model attempts (no cached parse or IR replay; IR cache off
-   or per-run). About $0.3–0.5.
-5. **Done:** the 47 rejected calls (58 items) are labelled in `REJECTIONS.md`. The labels are agent-authored.
+1. **Jack decides the open questions in case draft 2, then reviews the 12 on `/evals`.** Hard gate; nothing fresh
+   runs until every case has his current "agree". Draft 2 lives on this branch; `/evals` shows the server
+   checkout's copy, so the draft goes to the server-owning session to install before he reviews.
+2. **Done:** harness fixes (e713b23); scoring dimensions, independent labels, `consistency_*` names, experiment
+   separation (this commit).
+3. **Catalog comparison** (experiment `catalog_comparison`): agent vs one-pass on the 6 single-request cases,
+   `--web catalog`: both arms' search and fetch are served from the local 2999-entry catalog, so this is **not**
+   live-web performance. Same kitchen and profile, per-case corpus directory. Agent typical about $0.05, worst
+   about $0.10; baseline $0.
+4. **Agent-only** (experiment `agent_only`): the 5 multi-turn, switch, setup and selection cases, reported
+   separately as capabilities the baseline cannot express, not as a loss for it.
+5. **Injected recovery** (experiment `injected_recovery`, F-RET-02): both arms with the first 3 fetches failing,
+   reported apart from the comparison, including whether the fault bit at all.
+6. **Repeats:** F-DIET-01, F-DIET-02, F-CONV-01, F-TAG-02 × 3 fresh model attempts (no cached parse or IR
+   replay; per-run IR cache). About $0.14 typical, $0.31 worst.
+7. Label every shown card that has no label yet (`label_sheet.py`, blind), then re-score offline.
+8. **Done:** the 47 rejected calls (58 items) are labelled in `REJECTIONS.md`. The labels are agent-authored.
    On the claim rules: 17/46 justified, 13 debatable, 16 false positives. This is a precision estimate only; it
    says nothing about what the guard missed.
-6. Then write the other 48 fresh cases from Jack's corrections. That gives a sample big enough for rates.
+9. Then write the other 48 fresh cases. That gives a sample big enough for rates.
 
-Total model spend for steps 3–4: under $1. Ledger: $1.13 of the $5 code cap, against Jack's earlier approval of
-$20.
+Total model spend for steps 3–6: about $0.30 typical, $0.65 worst (agent-only $0.11/$0.22, injected $0.01/$0.02). Mac recipe ledger $1.13; shared total across sessions $3.36 of the
+$20 approval (RoboCasa runbook, 2026-12-07), more if the RoboCasa session runs again.
 
 ## 6. Draft answer: "What did the agent loop improve, what still fails, and how do we know?"
 
@@ -204,7 +225,8 @@ $20.
 >
 > How we know: from per-event traces of every turn and an independently labelled checker set. **We do not yet know
 > whether the loop gives better recommendations than the baseline.** That needs the frozen, reviewed campaign
-> comparison, which is ready to run once the cases are reviewed.
+> comparison, which is ready to run once the cases are reviewed. Its retrieval is catalog-backed for both arms, so it will
+> not speak to live-web performance.
 
 ## 7. Limits
 - None of the expectations here have been reviewed by Jack.
@@ -212,3 +234,29 @@ $20.
 - Rejection "recovery" counts only whether a later present call was accepted.
 - Durations nested inside tools aren't broken out further. The breakdown uses only a turn's direct children.
 - The `/evals` view hasn't been updated: that needs server code and a restart, which the other session owns.
+- The planned comparison uses catalog-backed search for both arms. It says nothing about live-web retrieval; the
+  dev sessions' 29 live web searches (section 3) are the only live-web evidence, and they are unscored.
+- Independent labels are agent-authored from catalog JSON-LD. A page's own errors (e.g. a published protein figure
+  that equals its sugar figure) are labelling decisions, flagged for Jack rather than silently resolved.
+
+## 8. RoboCasa execution evidence (separate; later revision)
+
+Source: `mac_chefbot-rcint/recipe_planning/sim_integration/ROBOCASA_DEMO.md`, branch
+`recipe-robocasa-integration` (head 2c43341, 2026-12-07 21:35; from `demo-ux` 7f84ec3), run on the Batcomputer by
+the RoboCasa session. This is a **different code revision** from the agent sessions analysed above (dev sessions
+on uncommitted `recipe-agent` code up to 0fd8b62), and a different pipeline stage: a recipe already chosen in the
+UI is mapped to a ChefBot job and cooked by ChefBot's own planner in RoboCasa. Nothing here measures how well the
+agent recommends; nothing in sections 3–6 measures execution. Not rerun or independently verified by this session.
+
+| Run (2026-12-07) | Path | Cooking verdict (ChefBot ground truth) | Cost |
+|---|---|---|---|
+| `192454_web_frittata_symbolic_s0` | Mac, symbolic kitchen, `cook.py` | success | $0.776 |
+| `194250_web_frittata_robocasa_s0` | RoboCasa, default library `jack` | failure: aborted at step 1 (no egg cracker in RoboCasa) | $0.535 |
+| `194940_web_frittata_robocasa_s0` | RoboCasa, library `chefbot` | failure: 7/7 plan steps done, but cheese not cooked (served at 2:31 of heat; needs 3:00) | $0.587 |
+| `200351_ui_za_atar_olive_oil_fried_eggs_robocasa_s0` | **recipe UI** → map → 8 reviewed changes → run | **success**: egg plated and set, burners off, fridge closed | $0.322 |
+
+Also recorded there: one recipe blocked before execution (no food model for roasted sweet potato and Urfa biber;
+two unimplemented cut steps), scene and arm smoke checks (10 passed), and one failing camera test
+(`test_shoulder_camera_rgbd_agrees_with_ground_truth`). What it supports: the recipe UI → RoboCasa path has
+completed end to end once (n = 1, seed 0, one recipe). What it does not: a success rate, robustness across seeds or
+recipes, or any claim about the recommendation agent.
