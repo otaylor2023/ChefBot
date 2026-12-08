@@ -1243,7 +1243,7 @@ function rvSide(P,started){const r=P.run||{};if(!started&&!(P.conversion&&P.conv
   <div class="nums"><div class="rv-num">Kitchen time<b>${mmss(b?b.t:r.sim_s)}</b></div><div class="rv-num">Robot actions<b>${(r.beats||[]).length}</b></div></div></div>`}
 function rvVerify(P){const c=P.conversion,r=P.run||{};if(!c||!c.job)return "";
  const sr=(c.job.robocasa||{}).success||{};const res=r.result;
- const rows=res&&res.checks?res.checks.map(x=>({t:rcRule(x.rule),ok:x.ok})):[...(sr.require||[]).map(x=>({t:rcRule(x),ok:null})),{t:"Nothing left on, burnt or overcooked; fridge closed",ok:null}];
+ const rows=res&&res.checks?res.checks.map((x,i)=>({t:rcRule(/^dish needs/.test(x.rule)&&/^dish needs/.test((sr.require||[])[i]||"")?sr.require[i]:x.rule),ok:x.ok})):[...(sr.require||[]).map(x=>({t:rcRule(x),ok:null})),{t:"Nothing left on, burnt or overcooked; fridge closed",ok:null}];
  const verdict=r.outcome==null?(r.status=="failed"?"Not checked: the run stopped first":"Checked on the true kitchen state when the run ends"):r.verified_success?"Every required outcome passed":"Not every required outcome passed";
  return `<h3>6 · Final-state verification <span>${esc(verdict)}</span></h3><div class="rv-card"><ul class="vchk">${rows.map(x=>`<li><span class="mk ${x.ok==null?"wait":x.ok?"":"no"}">${x.ok==null?"":x.ok?"✓":"✕"}</span><span>${esc(x.t)}${x.ok==null?' <span class="small">· pending</span>':""}</span></li>`).join("")}</ul>
   ${r.outcome!=null?`<p class="small" style="margin:10px 0 0">${esc(r.outcome)} · ${r.turns} actions · ${mmss(r.sim_s)} kitchen time · ${Math.round(r.wall_s||0)} s wall · ${usd(r.cost_usd)} · ${r.executed_matches_reviewed?"executed exactly the reviewed variant":"executed variant not confirmed"}</p>
