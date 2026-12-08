@@ -194,3 +194,37 @@ def test_prepare_left_running_by_a_restart_reads_as_interrupted(env, monkeypatch
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"status": "running", "started": 1.0, "attempts": []}))
     assert RB.prepare_status(env["d"], env["cid"])["status"] == "interrupted"
+
+
+BUTTERY = None
+
+
+def _buttery(sid, cid, profile):
+    from test_to_robocasa import handoff
+    h = handoff("Buttered onions", [("1 onion", "onion", 1, "count", False), ("1 Tbsp butter", "butter", 14.787, "ml", False)],
+                ["Melt the butter in a skillet over medium heat.", "Add the onion and cook until soft.", "Transfer to a plate."],
+                equipment=["stovetop", "skillet"])
+    return {**h, "run_id": sid, "candidate_id": cid, "profile": f"{profile} v1",
+            "remaining_blockers": [{"dimension": "dietary", "verdict": "fail", "constraint_id": "c1", "subject": "1 Tbsp butter",
+                                    "explanation": "'butter' conflicts with vegan", "change_needed": "x"}]}
+
+
+@pytest.mark.parametrize("profile", ["chefbot_robocasa", "chefbot_robocasa_abstract"])
+def test_a_vegan_conflict_is_never_mapped_away_in_either_mode(env, profile):
+    """Physical mode would OMIT the butter (no RoboCasa model), which would make the variant look vegan: a different
+    meal than the person asked about. Abstract mode keeps the butter as a pantry add. Both must block on the request."""
+    from recipe_ir.to_robocasa import convert
+    from recipe_agent.capability import cue_operations
+    h = _buttery(env["sid"], env["cid"], profile)
+    (env["d"] / f"handoff_{env['cid']}.json").write_text(json.dumps(h))
+    st = json.loads((env["d"] / "state.json").read_text())
+    st["profile"], st["setups"][0]["profile"] = profile, profile
+    (env["d"] / "state.json").write_text(json.dumps(st))
+    plain = convert(h, RB.rc_profile(profile), ops_of=cue_operations)       # the converter alone: no request in it
+    butter = next(m for m in plain["mapping"] if "butter" in m["line"])
+    assert butter["how"] == ("omitted" if profile == "chefbot_robocasa" else "abstract")
+    assert plain["adapted"]["compatible"]                                     # ...so the variant WOULD map without the fix
+    c = RB.map_selection(env["sid"], env["cid"])
+    assert c["adapted"]["compatible"] is False and c["job"] is None and c["job_name"] is None
+    assert any(b["kind"] == "request" and "vegan" in b["why"] and "butter" in b["subject"] for b in c["adapted"]["blockers"])
+    assert not list((env["tmp"] / "repo" / "chefbot" / "jobs").glob("*.yaml"))   # no job file was written
