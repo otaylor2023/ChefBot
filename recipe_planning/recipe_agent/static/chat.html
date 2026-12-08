@@ -380,6 +380,9 @@ body.rv-on .wrap,body.rv-on .bar{display:none}
 .acts2 summary code{font-size:12.5px;background:var(--chip);color:var(--chipink);padding:2px 7px;border-radius:6px;flex:none}
 .acts2 summary .t{color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px;flex:none;width:52px}
 .acts2 summary .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.absb,.phyb{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:2px 6px;border-radius:5px}
+.absb{background:#6b3fa0;color:#fff}.phyb{border:1px solid var(--line2);color:var(--mute);font-weight:600}
+.rcd.abs{border-left:4px solid #6b3fa0}
 .acts2 .in{padding:0 12px 12px;display:grid;gap:8px;font-size:13px}
 .cell small{display:block;font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
 .cell pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);border-radius:8px;padding:8px 10px;max-height:320px;overflow:auto}
@@ -395,7 +398,7 @@ body.rv-on .wrap,body.rv-on .bar{display:none}
 .tb{width:100%;border-collapse:collapse;font-size:13px}.tb td,.tb th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}.tb th{font-size:11.5px;color:var(--mute);font-weight:650;letter-spacing:.04em;text-transform:uppercase}
 .how{font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .how.exact,.how.kept{background:var(--chip);color:var(--chipink)}.how.adapted,.how.stand_in,.how.quantity,.how.merged,.how.form{background:var(--swapbg);color:var(--swapic)}
-.how.omitted{background:var(--greybg);color:var(--grey)}.how.blocked{background:var(--badbg);color:var(--bad)}
+.how.omitted{background:var(--greybg);color:var(--grey)}.how.abstract,.how.prep_assumption{background:#efe6f8;color:#5a2f8c}.how.portion,.how.note{background:var(--chip);color:var(--chipink)}.how.blocked{background:var(--badbg);color:var(--bad)}
 .review{border:2px solid var(--primary);border-radius:var(--r-card);padding:16px 18px;background:var(--panel);display:grid;gap:10px}
 .review h4{margin:0;font-family:var(--disp);font-size:20px;font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--ink)}
 .review ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
@@ -745,7 +748,7 @@ function choose(btn){
  const off=offList(CTX).map(k=>CTXL[k]);
  box.innerHTML=`<div class="plan"><b>Chosen.</b><span>${off.length?`The cooking plan would be <b>exploratory</b>: ${esc(off.join(", "))} not checked. Turn the switches back on to validate it for this kitchen and cook.`:
   `The cooking plan will be validated for ${esc(SETUP&&SETUP.rev?`your saved setup (revision ${SETUP.rev})`:`the example setup ${(SETUP||{}).base||""}`)} and ${esc(cookName((SETUP||{}).profile))}.`}</span>
-  ${(SETUP||{}).profile=="chefbot_robocasa"&&!off.length?`<div class="actions"><button type="button" class="btn primary" onclick="rcPrepare('${esc(el.dataset.id)}',this)">Prepare and open the RoboCasa pipeline</button></div>
+  ${isRC((SETUP||{}).profile)&&!off.length?`<div class="actions"><button type="button" class="btn primary" onclick="rcPrepare('${esc(el.dataset.id)}',this)">Prepare and open the RoboCasa pipeline</button></div>
   <span class="small">Opens the pipeline view at once: a quick compatibility check first, then the detailed step check only if nothing already blocks it.</span>`:
   `<div class="actions"><button type="button" class="btn primary" onclick="selectRecipe('${esc(el.dataset.id)}',this)">Prepare ${off.length?"exploratory ":""}cooking plan</button></div>
   <span class="small">Runs the detailed step check (reused if already done, otherwise up to 2 minutes).</span>`}
@@ -758,7 +761,7 @@ function drawPlan(box,s){
   ${s.blockers.length?`<details><summary>${ex?"Open issues":"What blocks it"} (${s.blockers.length})</summary><ul>${s.blockers.slice(0,12).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></details>`:""}
   <details><summary>Steps</summary><ol>${s.steps.map(x=>`<li>${esc(x.text)}</li>`).join("")}</ol></details>
   <a class="small" href="/flow#${esc(SID)}/select/${esc(s.id)}">How this plan was prepared</a></div>
-  ${!ex&&(SETUP||{}).profile=="chefbot_robocasa"?`<div class="plan rc"><b>RoboCasa simulation</b>
+  ${!ex&&isRC((SETUP||{}).profile)?`<div class="plan rc"><b>RoboCasa simulation${SETUP.profile=="chefbot_robocasa_abstract"?" · abstract cooking mode":""}</b>
    <span class="small">Map this validated plan to a RoboCasa job, review its adaptations and start the simulation in the run view. Nothing runs until you press Start simulation.</span>
    <div class="actions"><button type="button" class="btn primary" onclick="openRun(SID,'${esc(s.id)}',true)">Open the RoboCasa run view</button></div></div>`:""}`}
 async function selectRecipe(id,btn){
@@ -1065,6 +1068,8 @@ function openTurn(n,scroll=true){
  VIEW=t;T.forEach(x=>x.hidden=x!=t);$("#histpanel").hidden=true;drawHist();if(scroll)$("#active").hidden?$("#histbar").scrollIntoView({block:"start"}):$("#active").scrollIntoView({block:"start"})}
 // ---------- RoboCasa: the verified demo shortcut, and the run view (#<sid>/robocasa/<cid>): one place for the whole
 // pipeline. It reads our files and the teammate's viewer (/api/live: plan, actions, frames); the viewer runs the cook.
+const isRC=p=>p=="chefbot_robocasa"||p=="chefbot_robocasa_abstract";
+const ABS_TOOLS=new Set(["cut","add_ingredient"]);
 const rcHost=p=>`${location.protocol}//${location.hostname}:${p}`;
 const media=(port,path,bust)=>`${rcHost(port)}/media?path=${encodeURIComponent(path)}${bust?`&t=${bust}`:""}`;
 let DEMO=null,RV=null;
@@ -1082,7 +1087,8 @@ async function drawDemo(){const el=$("#rcdemo");if(!el)return;
  if(!DEMO){try{DEMO=await api("/api/robocasa/demo")}catch(e){DEMO={error:String(e)}}}
  if(DEMO.error||!SETUP){el.hidden=true;return}
  const busy=!!document.querySelector("#chat .bubble"),rc=SETUP.profile=="chefbot_robocasa",D=DEMO,T=D.tested_with||{};
- if(!rc){el.hidden=busy;el.innerHTML=`<div class="rcd slim"><span><b>RoboCasa demo.</b> One recipe variant has run in the simulator and passed its check. Switch to the RoboCasa setup to try it.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Use the RoboCasa setup</button></div>`;return}
+ if(SETUP.profile=="chefbot_robocasa_abstract"){el.hidden=false;el.innerHTML=`<div class="rcd slim abs"><span><b>Abstract cooking mode.</b> Cutting and measured pantry additions are abstract: the robot positions itself, then the kitchen state changes without simulated physics. Every abstract step is labelled ABSTRACT.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Back to the verified RoboCasa setup</button></div>`;return}
+ if(!rc){el.hidden=busy;el.innerHTML=`<div class="rcd slim"><span><b>RoboCasa demo.</b> One recipe variant has run in the simulator and passed its check. Switch to the RoboCasa setup to try it.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Use the RoboCasa setup</button><button class="btn sm quiet" type="button" onclick="useAbstract(this)">Use RoboCasa with abstract cooking</button></div>`;return}
  el.hidden=false;
  const watch=`<a class="btn quiet" href="${rcHost(8791)}/?replay=${encodeURIComponent(D.run)}&jump=end" target="_blank" rel="noopener">Watch previous verified run</a>`;
  if(busy){el.innerHTML=`<div class="rcd slim"><span><b>Verified demo recipe:</b> ${esc(D.recipe.title)}, adapted variant (${D.adaptations.length} changes)</span><button class="btn sm primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button></div>`;return}
@@ -1092,9 +1098,10 @@ async function drawDemo(){const el=$("#rcdemo");if(!el)return;
    <div class="yes"><b>Adapted variant</b>${D.adaptations.length} labelled changes; ran once and passed (${D.verdict.turns} actions, ${mmss(D.verdict.sim_s)} kitchen time, ${usd(D.verdict.cost_usd)}).</div></div>
   <details><summary>The ${D.adaptations.length} changes in this variant</summary><ul>${D.adaptations.map(a=>`<li><b>${esc(a.kind.replace("_"," "))}</b> · ${esc(a.subject)}: ${esc(a.change)}</li>`).join("")}</ul></details>
   <details><summary>Tested with</summary><dl>${[["Setup",T.setup],["Cook profile",T.cook_profile],["Simulator",T.simulator],["Seed",T.seed],["Skill library",T.library],["Planner model",T.agent_model],["Judge model",T.judge_model],["LLM cap",usd(T.llm_cap_usd)],["Code",T.code],["Machine",T.machine]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??"–")}</dd>`).join("")}</dl></details>
-  <div class="acts"><button class="btn primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button>${watch}</div>
+  <div class="acts"><button class="btn primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button>${watch}<button class="btn quiet" type="button" onclick="useAbstract(this)">Use RoboCasa with abstract cooking</button></div>
   <span class="small">Trying it rechecks the recipe against your current setup and maps it to a RoboCasa job again. Nothing runs until you review the changes and press Start simulation. An earlier success is evidence, not a guarantee.</span></div>`}
 async function useRoboCasa(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa"});btn.disabled=false;drawDemo()}
+async function useAbstract(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa_abstract"});btn.disabled=false;drawDemo()}
 async function tryDemo(btn){btn.disabled=true;const t=btn.textContent;btn.textContent="Opening…";
  try{const r=await api("/api/robocasa/demo",{session_id:SID});
   if(r.session_id!==SID){SID=r.session_id;try{SETUP=await api("/api/agent/setup/"+SID)}catch(_){};setFlow();drawCtx()}
@@ -1248,7 +1255,7 @@ function rvActions(P){const r=P.run||{},beats=r.beats||[],steps=r.steps||[];
  return `<h3>5 · Robot actions <span>${beats.length} tool call${beats.length==1?"":"s"}, newest first · open one for the technical details</span></h3>
   ${beats.length?"":`<div class="rv-card small">${r.status=="running"?"No action yet: the planner is still working.":"No robot action was taken."}</div>`}
   <ul class="acts2">${stopped.map(s=>`<li><details data-k="stop" open><summary><span class="mk no">✕</span><b>${esc(s.title)}</b><span class="d">${esc(s.summary)}</span></summary><div class="in">${cellsHtml(s.cells)}</div></details></li>`).join("")}
-  ${beats.slice().reverse().map(b=>{const k="b"+b.turn;return `<li><details data-k="${k}" ${RV.open.has(k)?"open":""}><summary><span class="mk ${b.ok?"":"no"}">${b.ok?"✓":"✕"}</span><span class="t">${mmss(b.t)}</span><code>${esc(b.tool)}</code><span class="d">${esc(b.did)}</span></summary>
+  ${beats.slice().reverse().map(b=>{const k="b"+b.turn;return `<li><details data-k="${k}" ${RV.open.has(k)?"open":""}><summary><span class="mk ${b.ok?"":"no"}">${b.ok?"✓":"✕"}</span><span class="t">${mmss(b.t)}</span><code>${esc(b.tool)}</code>${ABS_TOOLS.has(b.tool)||(b.data||{}).abstract?`<span class="absb" title="State change only, no simulated physics">ABSTRACT</span>`:`<span class="phyb" title="Simulated in RoboCasa physics">physical</span>`}<span class="d">${esc(b.did)}</span></summary>
    <div class="in">${b.say?`<div class="cell"><small>why (the agent's words)</small><pre>${esc(b.say)}</pre></div>`:""}${(byTurn[b.turn]||[]).map(s=>`<div class="small">${esc(s.title)}${s.meta?` · ${esc(s.meta)}`:""}</div>${cellsHtml(s.cells)}`).join("")}</div></details></li>`}).join("")}</ul>`}
 function stDet(P,key,n,inner,openDefault){const s=P.stages.find(x=>x.key==key)||{};const k="st-"+key;const open=RV.open.has(k)||(openDefault&&!RV.open.has("closed-"+key));
  return `<details class="rv-st s-${s.status}" id="rv-s-${key}" data-k="${k}" ${open?"open":""}><summary><span class="nd">${STI[s.status]||n}</span><b>${n} · ${esc(s.label)}</b><span>${esc(STW[s.status]||"")}${s.summary?` · ${esc(s.summary)}`:""}</span></summary><div class="in">${inner}</div></details>`}

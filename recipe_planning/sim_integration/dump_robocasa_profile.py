@@ -8,7 +8,11 @@ skill and tool manifests whose envs include robocasa. Kept separate from the sym
 test or run), copied here with its source. It is NOT re-verified on this Mac (RoboCasa is not installed here).
 
     PYTHONPATH=<ChefBot checkout> <ChefBot venv>/bin/python sim_integration/dump_robocasa_profile.py
+    ... dump_robocasa_profile.py --library chefbot_abstract    -> skills/chefbot_robocasa_abstract.yaml and
+        fixtures/kitchens/chefbot_robocasa_abstract.json (ABSTRACT cooking mode: + cut, add_ingredient and the
+        finite pantry, chefbot/libraries/chefbot_abstract/pantry.yaml). The chefbot_robocasa files are not touched.
 """
+import argparse
 import subprocess
 from pathlib import Path
 
@@ -44,6 +48,10 @@ HOW = {
     "uncover": "SCRIPTED: the lid set beside the pot",
     "crack": "SCRIPTED: the HELD egg body moved onto the vessel floor, tinted yellow, marked cracked (crack.py); "
              "no shell, no spreading, one egg stays one body",
+    "cut": "ABSTRACT: after a physical align (base at rest, food within reach, gripper empty) the food's preparation "
+           "state is set to cut (style kept); no knife, no pieces, mesh unchanged (environments/abstract_ops.py)",
+    "add_ingredient": "ABSTRACT: after a physical align to the container (gripper empty) a measured amount of a pantry "
+                      "item moves from the finite pantry into the container's contents; nothing rendered",
     "squeeze": "manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED); no trigger gadgets",
     "release": "manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED)",
 }
@@ -77,14 +85,52 @@ NOT_POSSIBLE = {
 }
 
 
+# The abstract actions, as a spec the UI and the converter show (environments/abstract_ops.py is the code).
+ABSTRACT_ACTIONS = {
+    "cut": {
+        "params": {"id": "a visible modelled food", "style": "chop | dice | slice | mince | cube | halve | quarter | julienne | grate | shred | cut"},
+        "requires": ["the food is a modelled food in the kitchen", "raw (cook state raw)", "not in the gripper",
+                     "not in cookware on the heat", "not already cut", "the base at rest, the food within arm reach, the gripper empty"],
+        "transition": "food.preparation = cut(style)",
+        "fails": ["not_food", "held", "heating", "cooked", "already_cut", "invalid_arguments (style)", "unreachable",
+                  "already_holding"],
+        "verified_by": "fact '<food>: cut (<style>, abstract)' and the job's 'dish needs <food> cut (<style>): met'",
+        "rendered": "the robot's approach and alignment only; the food's mesh does not change",
+        "state_only": "the cut state",
+    },
+    "add_ingredient": {
+        "params": {"item": "a pantry item", "amount": "number > 0", "unit": "ml l tsp tbsp cup g kg oz clove count piece pinch",
+                   "into": "a visible pan, pot, saucepan, bowl or plate"},
+        "requires": ["the item is in the pantry", "amount <= what is left (in the item's unit)", "the unit fits the item",
+                     "the destination is a pan, pot, saucepan, bowl or plate, not held, not covered",
+                     "the base at rest, the destination within arm reach, the gripper empty"],
+        "transition": "pantry[item] -= amount; destination.contents[item] += amount; contents mix into the food in that "
+                      "container when it is heated there (cooked in), stirred there, or on a plate",
+        "fails": ["missing_ingredient", "insufficient_quantity", "invalid_destination", "invalid_arguments (unit, amount)",
+                  "unreachable", "already_holding"],
+        "verified_by": "facts '<food>: with <item> (<amount>, cooked in | mixed in raw, abstract)', 'pantry: <item> <left> "
+                       "left' and the job's 'dish needs <item> <amount>[ cooked in]: met' over the foods on the plate",
+        "rendered": "the robot's approach and alignment only; no bottle, no pour, no liquid",
+        "state_only": "the pantry stock, the container's contents, what each food is mixed with",
+    },
+}
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--library", default="chefbot", choices=["chefbot", "chefbot_abstract"])
+    lib = ap.parse_args().library
+    abstract = lib == "chefbot_abstract"
+    pname = "chefbot_robocasa_abstract" if abstract else "chefbot_robocasa"
+    out_path = OUT.with_name(f"{pname}.yaml")
+    kitchen_out = KITCHEN_OUT.with_name(f"{pname}.json")
     commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     # the source commit's date: the kitchen as that code defines it
     committed = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%cI", "HEAD"], capture_output=True, text=True).stdout.strip()
     branch = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True).stdout.strip()
-    skills = yaml.safe_load((REPO / "chefbot/libraries/chefbot/skills_robocasa.yaml").read_text())
-    kitchen = yaml.safe_load((REPO / "chefbot/libraries/chefbot/kitchen_robocasa.yaml").read_text())
-    timing = yaml.safe_load((REPO / "chefbot/libraries/chefbot/timing.yaml").read_text())
+    skills = yaml.safe_load((REPO / ("chefbot/libraries/" + lib + "/skills_robocasa.yaml")).read_text())
+    kitchen = yaml.safe_load((REPO / ("chefbot/libraries/" + lib + "/kitchen_robocasa.yaml")).read_text())
+    timing = yaml.safe_load((REPO / ("chefbot/libraries/" + lib + "/timing.yaml")).read_text())
     actions = {}
     for f in sorted((REPO / "chefbot" / "skills").glob("*/*/skill.yaml")):
         s = yaml.safe_load(f.read_text())
@@ -95,17 +141,17 @@ def main():
     for name in ("squeeze", "release"):
         actions.setdefault(name, {"how": HOW[name]})
     out = {
-        "name": "chefbot_robocasa",
+        "name": pname,
         "version": f"{commit}",
         "environment": "simulation",
         "agent": "ChefBot LLM planner + executor in RoboCasa (PandaOmron)",
         "default_status": "unsupported",
         "evidence": [f"generated from ChefBot {branch}@{commit} by sim_integration/dump_robocasa_profile.py; "
-                     "verbs = chefbot/libraries/chefbot/skills_robocasa.yaml"],
+                     f"verbs = chefbot/libraries/{lib}/skills_robocasa.yaml"],
         "generated_by": "sim_integration/dump_robocasa_profile.py",
         "scope": "RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot",
-        "source": {"repo": "ChefBot", "branch": branch, "commit": commit, "library": "chefbot",
-                   "files": ["chefbot/libraries/chefbot/{library,kitchen_robocasa,skills_robocasa,timing}.yaml",
+        "source": {"repo": "ChefBot", "branch": branch, "commit": commit, "library": lib,
+                   "files": [f"chefbot/libraries/{lib}/{{library,kitchen_robocasa,skills_robocasa,timing}}.yaml",
                              "chefbot/skills/*/*/skill.yaml (envs: robocasa)", "chefbot/robot/robot.py",
                              "chefbot/environments/robocasa/{fixture_actuator,crack,lids,kitchen_state}.py"]},
         "kinds": kitchen["kinds"],
@@ -121,9 +167,24 @@ def main():
         "cook_stages_s": timing.get("cooking"), "whisk_s": timing.get("whisk"),
         "layouts_note": "layout 2 has an oven; fridges open in layouts 2, 5, 6, 10, 25, 39 (not 7)",
     }
+    if abstract:
+        pantry = yaml.safe_load((REPO / "chefbot/libraries/chefbot_abstract/pantry.yaml").read_text())["items"]
+        out["mode"] = "abstract"
+        out["library"] = lib
+        out["abstract"] = {
+            "note": "ABSTRACT cooking mode: cut and add_ingredient change state only (nothing rendered); every other "
+                    "action is as in chefbot_robocasa. Labelled abstract in the job, the UI and the trace.",
+            "actions": ABSTRACT_ACTIONS,
+            "pantry": pantry,
+        }
+        out["not_possible"] = {k: v for k, v in NOT_POSSIBLE.items() if k not in ("cut", "season / garnish")}
+        out["not_possible"]["cut (physical)"] = "no knife skill and no pieces: cut is ABSTRACT here (state only)"
+        out["not_possible"]["oil / liquids (physical)"] = ("no liquid physics: pantry liquids are ABSTRACT additions (measured, "
+                                                          "finite); no boiling, draining or reducing")
+        out["not_possible"].pop("oil / liquids", None)
     foods = out["food_with_a_3d_model"]
     kitchen_fixture = {
-        "id": "kitchen-chefbot-robocasa", "version": 1, "captured_at": committed, "capability_profile": "chefbot_robocasa",
+        "id": f"kitchen-{pname.replace('_', '-')}", "version": 1, "captured_at": committed, "capability_profile": pname,
         "notes": [f"GENERATED from ChefBot {branch}@{commit} (sim_integration/dump_robocasa_profile.py): the RoboCasa "
                   "kitchen, layout 2. Only foods with a 3D model the robot can spawn and hold; ONE of each, whatever a "
                   "recipe asks for. No liquids, salt, pepper or oil; no knife or cutting board.",
@@ -132,11 +193,21 @@ def main():
         "ingredients": [{"name": f.replace("_", " "), "quantity": 1, "state": "whole"} for f in foods],
         "equipment": FIXTURES + [EQUIPMENT_WORDS[e] for e in out["equipment_with_a_3d_model"] if e in EQUIPMENT_WORDS],
     }
+    if abstract:
+        kitchen_fixture["notes"] = [
+            f"GENERATED from ChefBot {branch}@{commit} (sim_integration/dump_robocasa_profile.py --library chefbot_abstract): "
+            "the RoboCasa kitchen, layout 2, in ABSTRACT cooking mode. Foods with a 3D model (ONE of each), plus a finite "
+            "ABSTRACT pantry (chefbot/libraries/chefbot_abstract/pantry.yaml): items represented only as state.",
+            "SIMULATION: nothing here is a real pantry."]
+        kitchen_fixture["ingredients"] += [
+            {"name": n, "quantity": f"{it['amount']:g} {it['unit']}" if it["unit"] != "count" else it["amount"],
+             **({"state": it["form"]} if it.get("form") else {})}
+            for n, it in pantry.items()]
     import json
-    KITCHEN_OUT.write_text(json.dumps(kitchen_fixture, indent=1) + "\n")
-    OUT.write_text("# GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)\n"
+    kitchen_out.write_text(json.dumps(kitchen_fixture, indent=1) + "\n")
+    out_path.write_text("# GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)\n"
                    + yaml.safe_dump(out, sort_keys=False, width=120, allow_unicode=True))
-    print(f"wrote {OUT} from ChefBot {branch}@{commit}: {len(actions)} actions")
+    print(f"wrote {out_path} and {kitchen_out} from ChefBot {branch}@{commit}: {len(actions)} actions")
 
 
 if __name__ == "__main__":

@@ -66,6 +66,12 @@ def _h(obj) -> str:
 
 
 # ------------------------------------------------------------------ corpus: catalog + saved web discoveries
+def _is_rc(name: str | None) -> bool:
+    """A RoboCasa cook (chefbot_robocasa or chefbot_robocasa_abstract)."""
+    from .robocasa_bridge import is_rc
+    return is_rc(name)
+
+
 class Corpus:
     """The local catalog (900 JSON-LD recipes) plus recipes the agent discovered on the web. A discovery is saved
     with its page, provenance and parse status; being in the corpus certifies nothing about anyone's request."""
@@ -649,7 +655,7 @@ class Session:
                 "check": r.label, "kitchen": inventory_summary(r)["text"],
                 **({"requirement_checks": f} if (f := self._tag_findings(cand.id, req)) else {}),
                 **({"timing": timing_note(cand)} if timing_note(cand) else {}),
-                **({"robocasa": self._robocasa(cand, req)} if self.prof.name == "chefbot_robocasa" else {})}
+                **({"robocasa": self._robocasa(cand, req)} if _is_rc(self.prof.name) else {})}
 
     def _robocasa(self, cand: RecipeCandidate, req: MealRequest | None = None, label: bool = True):
         """The RoboCasa quick check (code only, no model call): can this recipe run in the simulator?"""
@@ -1089,7 +1095,7 @@ class Session:
             cards[-1]["tags"] = recipe_tags(self.corpus, c, req, cstat, self.snap, self.ctx(), cards[-1]["nutrition"],
                                             eq_check=eq_check_of(r, self.ctx()))
             cards[-1]["tags_rules"] = tag_defs()["version"]
-            if self.prof.name == "chefbot_robocasa":
+            if _is_rc(self.prof.name):
                 cards[-1]["robocasa"] = self._robocasa(c, req, label=False)
         mclaim = _diet_claim(message or "", req, [cd["constraint_status"] for cd in cards], card=False)
         if cards and mclaim:

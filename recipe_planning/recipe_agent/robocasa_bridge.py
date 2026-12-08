@@ -38,7 +38,19 @@ from .orchestrator import STATE_ROOT
 CHEFBOT = Path(os.environ.get("CHEFBOT_REPO") or Path(__file__).resolve().parents[2])
 VIEWER = os.environ.get("CHEFBOT_VIEWER", "http://127.0.0.1:8791")
 VIEWER_PORT = int(VIEWER.rsplit(":", 1)[-1].split("/")[0]) if VIEWER.count(":") >= 2 else 8791
-PROFILE_NAME = "chefbot_robocasa"
+PROFILE_NAME = "chefbot_robocasa"                    # the verified demo's profile: physical actions only
+ABSTRACT_PROFILE = "chefbot_robocasa_abstract"       # + abstract cut / measured add (chefbot_abstract library)
+RC_PROFILES = (PROFILE_NAME, ABSTRACT_PROFILE)
+
+
+def is_rc(name: str | None) -> bool:
+    return name in RC_PROFILES
+
+
+def rc_profile(name: str) -> dict:
+    """The RoboCasa capability profile (skills/<name>.yaml) the converter reads."""
+    from recipe_ir.to_robocasa import SKILLS, load_profile
+    return load_profile(SKILLS / f"{name}.yaml")
 DEFAULT_MAX_COST = 2.0
 DEMO_FILE = Path(__file__).resolve().parents[1] / "sim_integration" / "verified_demo.json"
 _RUN_LOCK = threading.Lock()
@@ -105,12 +117,12 @@ def map_selection(sid: str, cid: str) -> dict:
         raise ValueError("choose this recipe first: there is no validated plan for it")
     h = json.loads(hf.read_text())
     prof = str(h.get("profile") or "").split()[0]
-    if prof != PROFILE_NAME:
+    if not is_rc(prof):
         raise ValueError(f"this plan was validated for the cook '{prof}', not RoboCasa: switch the setup to the "
                          "RoboCasa kitchen and choose the recipe again")
     st = _state(d)
     sel = json.loads((d / f"selection_{cid}.json").read_text()) if (d / f"selection_{cid}.json").exists() else {}
-    conv = convert(h, ops_of=cue_operations)
+    conv = convert(h, rc_profile(prof), ops_of=cue_operations)
     # a hard requirement from the user's request that the selection could not confirm is never mapped away
     for r in sel.get("unresolved_requirements") or []:
         conv["adapted"]["blockers"].append({"kind": "request", "subject": r, "why": "a hard requirement from your "
@@ -205,8 +217,8 @@ def quick_check(s, cand, req=None, full: bool = False) -> dict:
         basis = "detailed extraction (Recipe IR)" if detailed else "the page's ingredient list and step sentences (no extraction yet)"
         try:
             h = json.loads(build_handoff(s.s["id"], cand, None, req or s.request(), s.snap, s.prof).model_dump_json())
-            a = convert(h, ops_of=cue_operations)["adapted"]
-            bl = [{"subject": b["subject"][:80], "why": b["why"][:140]} for b in a["blockers"]]
+            a = convert(h, rc_profile(s.prof.name), ops_of=cue_operations)["adapted"]
+            bl = [{"kind": b["kind"], "subject": b["subject"][:80], "why": b["why"][:140]} for b in a["blockers"]]
             st = "incompatible" if bl else "compatible" if detailed else "needs_check"
             _QC[key] = {"status": st, "basis": basis, "blockers": bl[:8], "n_blockers": len(bl),
                         "adaptations": len(a["adaptations"]), "_all": bl}
@@ -273,7 +285,7 @@ def prepare(s, cid: str, force: bool = False) -> dict:
     c = s.cand(cid)
     if c is None:
         raise ValueError("unknown recipe for this conversation")
-    if s.prof.name != PROFILE_NAME:
+    if not is_rc(s.prof.name):
         raise ValueError("the RoboCasa pipeline needs the RoboCasa cook: switch Who's cooking to chefbot_robocasa")
     q = quick_check(s, c)
     if c.ir_status == "valid" and c.ir is not None:
@@ -392,7 +404,8 @@ def run(sid: str, cid: str, accept: bool, max_cost: float | None = None, fingerp
             raise ValueError(f"the simulator is busy with another run ({act.get('name')}): wait for it or stop it")
         cost = min(float(max_cost or DEFAULT_MAX_COST), 10.0)
         model_budget.check(cost, f"RoboCasa run of '{conv['recipe']['title'][:40]}' (its LLM cap)")
-        r = _viewer("/api/start", {"job": conv["job_name"], "max_cost": cost, "video": True, "seed": 0})
+        r = _viewer("/api/start", {"job": conv["job_name"], "max_cost": cost, "video": True, "seed": 0,
+                                   "library": (conv.get("job") or {}).get("library") or "chefbot"})
         if "id" not in r:
             raise RuntimeError(f"the run viewer refused: {r.get('error')}")
         entry = {"candidate_id": cid, "viewer_id": r["id"], "job": conv["job_name"], "fingerprint": conv["fingerprint"],

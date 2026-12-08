@@ -85,7 +85,9 @@ def load_profile(name_or_path: str) -> CapabilityProfile:
         p = SKILLS_DIR / f"{name_or_path}.yaml"
     raw = yaml.safe_load(p.read_text())
     env = raw.get("environment") or ("simulation" if "sim" in raw.get("name", "") else "real_robot")
-    ops = {k: Operation(status=v.get("status", "unknown"), primitives=v.get("primitives", []), note=v.get("note"),
+    ops = {k: Operation(status="partial" if v.get("status") == "abstract" else v.get("status", "unknown"),
+                        mode="abstract" if v.get("status") == "abstract" else "physical",
+                        primitives=v.get("primitives", []), note=v.get("note"),
                         preconditions=v.get("preconditions", []), evidence=v.get("evidence"))
            for k, v in (raw.get("verbs") or {}).items()}
     return CapabilityProfile(name=raw["name"], version=str(raw.get("version", "?")), environment=env,

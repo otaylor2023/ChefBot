@@ -178,6 +178,9 @@ class KitchenSnapshot(_M):
 class Operation(_M):
     status: Literal["supported", "partial", "unsupported", "unknown"]
     primitives: list[str] = Field(default_factory=list)
+    # "abstract": the change is represented as state only (chefbot_robocasa_abstract: cut, add_ingredient); loaded as
+    # status partial, so it never counts as fully supported, and labelled abstract wherever it is shown
+    mode: Literal["physical", "abstract"] = "physical"
     note: str | None = None
     preconditions: list[str] = Field(default_factory=list)
     evidence: str | None = None

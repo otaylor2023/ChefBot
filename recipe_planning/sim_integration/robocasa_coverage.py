@@ -55,14 +55,18 @@ def main(argv=None):
     from recipe_agent import robocasa_bridge as RB
     O.STATE_ROOT = Path(tempfile.mkdtemp(prefix="coverage_"))
     s = O.Session.new(kitchen=a.kitchen or a.profile, profile=a.profile)
+    from recipe_agent.contracts import MealRequest
+    global REQ
+    REQ = MealRequest(id="coverage", text="", assumptions=["coverage census: no request, capability only"])
     entries = s.corpus.entries[: a.limit or None]
     rows, buckets, by_status = [], collections.Counter(), collections.Counter()
     single = collections.Counter()       # recipes blocked by exactly one bucket
+    errors = collections.Counter()
     for e in entries:
         c = s.corpus.candidate(e["url"])
         if c is None:
             continue
-        q = RB.quick_check(s, c, full=True)
+        q = RB.quick_check(s, c, req=REQ, full=True)
         bl = q.get("all_blockers") or q["blockers"]
         bks = sorted({_bucket(b) for b in bl})
         for k in bks:
@@ -70,14 +74,17 @@ def main(argv=None):
         if len(bks) == 1:
             single[bks[0]] += 1
         by_status[q["status"]] += 1
+        if q.get("error"):
+            errors[q["error"][:80]] += 1
         rows.append({"url": e["url"], "title": c.title, "status": q["status"], "n_blockers": q["n_blockers"],
                      "buckets": bks, "adaptations": q.get("adaptations"), "n_steps": len(c.steps)})
     out = {"profile": a.profile, "recipes": len(rows), "status": dict(by_status),
-           "blocked_by_exactly_one": single.most_common(40), "bucket_counts": buckets.most_common(60), "rows": rows}
+           "errors": errors.most_common(10), "blocked_by_exactly_one": single.most_common(40), "bucket_counts": buckets.most_common(60), "rows": rows}
     path = Path(a.out or HERE.parent / "runs" / f"coverage_{a.profile}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=1))
     print(f"{a.profile}: {len(rows)} recipes; {dict(by_status)}")
+    print("errors:", errors.most_common(5))
     print("blocked by exactly one capability:", single.most_common(15))
     print("most common blockers:", buckets.most_common(25))
     print("->", path)
