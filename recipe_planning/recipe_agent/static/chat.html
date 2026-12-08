@@ -403,6 +403,10 @@ body.rv-on .wrap,body.rv-on .bar{display:none}
 .review label input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--primary)}
 .rv-err{border-radius:var(--r-ctl);background:var(--badbg);color:var(--bad);padding:10px 14px;font-size:14px;margin:8px 0}
 .rv-warn{border-radius:var(--r-ctl);background:var(--unkbg);color:var(--unkic);padding:10px 14px;font-size:14px;margin:8px 0}
+.rcs{font-size:12.5px;border-radius:8px;padding:5px 9px;display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.rcs b{font-weight:650}.rcs span{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.rcs.ok{background:var(--chip);color:var(--chipink)}.rcs.ok2{background:var(--swapbg);color:var(--swapic)}.rcs.mid{background:var(--unkbg);color:var(--unkic)}.rcs.no{background:var(--badbg);color:var(--bad)}
+.rcno{margin-top:14px}.rcno>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center;color:var(--ink2)}.rcno .cards{margin-top:8px}
 .rv-prev{border:1px dashed var(--line2);border-radius:var(--r-card);padding:14px 16px;background:var(--paper)}
 .rv-prev .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
 @media (prefers-color-scheme:dark){html.v2{--paper:#1A1A17}}
@@ -687,6 +691,7 @@ function card(c,turn){
   <div class="photo">${img||PHOTO_NONE("No photo on the recipe page")}<span class="bslot">${badgeHtml(rd)}</span>${dietHtml(rd)}${c.alternative?`<span class="pill bl k-check">${esc(c.alternative)}</span>`:""}</div>
   <div class="body">
    <div class="title"><h3>${esc(c.title)}${c.shown_before?`<span class="seen">· shown earlier</span>`:""}</h3><a class="src" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.site)}</a><span class="tslot">${tagsHtml(c.tags,key)}</span></div>
+   ${c.robocasa?rcChip(c.robocasa):""}
    <div class="stats">${stats}</div>
    <span class="nslot">${nutHtml(c.nutrition,key)}</span>
    <span class="kslot">${kbarHtml(rd,c,turn)}</span>
@@ -722,7 +727,7 @@ function show(r){
   const tctx=(diff.length?`<div class="turnctx">${SV(P.alert)}These were checked with ${Object.keys(PLAIN).map(k=>`${PLAIN[k]} ${tc[k]===false?"off":"on"}`).join(", ")}. Your switches have changed since.</div>`:"")+
    (setupMoved?`<div class="turnctx">${SV(P.alert)}These were checked against ${r.setup_rev?`your setup as saved then (version ${r.setup_rev})`:"the example kitchen"}. You've changed your setup since; open Details to recheck.</div>`:"");
   const sh=(r.shared_concerns||[]).length?`<div class="shared"><div class="h">Applies to every option</div>${concernsHtml(r.shared_concerns.map(x=>({...x,dimension:x.dimension=="inventory"?"inventory_shared":x.dimension})))}</div>`:"";
-  h+=needsHtml(r.looking_for,r.cards)+tctx+sh+(r.type!="question"?qHtml(r.question,""):"")+`<div class="cards">${r.cards.map(c=>card(c,r.turn)).join("")}</div>
+  h+=needsHtml(r.looking_for,r.cards)+tctx+sh+(r.type!="question"?qHtml(r.question,""):"")+`${rcCards(r)}
   <div class="below"><div class="l"><button class="btn quiet" type="button" onclick="send('Different options')">${SV(P.shuffle)}Show ${r.cards.length} different</button>
    <button class="btn quiet" type="button" disabled title="Not available yet">${SV(P.cols)}Compare side by side <span class="small">(not available yet)</span></button>
    <button class="tagkey" type="button" onclick="tagKey()">Tag key</button></div>
@@ -739,8 +744,10 @@ function choose(btn){
  const off=offList(CTX).map(k=>CTXL[k]);
  box.innerHTML=`<div class="plan"><b>Chosen.</b><span>${off.length?`The cooking plan would be <b>exploratory</b>: ${esc(off.join(", "))} not checked. Turn the switches back on to validate it for this kitchen and cook.`:
   `The cooking plan will be validated for ${esc(SETUP&&SETUP.rev?`your saved setup (revision ${SETUP.rev})`:`the example setup ${(SETUP||{}).base||""}`)} and ${esc(cookName((SETUP||{}).profile))}.`}</span>
-  <div class="actions"><button type="button" class="btn primary" onclick="selectRecipe('${esc(el.dataset.id)}',this)">Prepare ${off.length?"exploratory ":""}cooking plan</button></div>
-  <span class="small">Runs the detailed step check (reused if already done, otherwise up to 2 minutes).</span>
+  ${(SETUP||{}).profile=="chefbot_robocasa"&&!off.length?`<div class="actions"><button type="button" class="btn primary" onclick="rcPrepare('${esc(el.dataset.id)}',this)">Prepare and open the RoboCasa pipeline</button></div>
+  <span class="small">Opens the pipeline view at once: a quick compatibility check first, then the detailed step check only if nothing already blocks it.</span>`:
+  `<div class="actions"><button type="button" class="btn primary" onclick="selectRecipe('${esc(el.dataset.id)}',this)">Prepare ${off.length?"exploratory ":""}cooking plan</button></div>
+  <span class="small">Runs the detailed step check (reused if already done, otherwise up to 2 minutes).</span>`}
   ${(CARDS[el.dataset.key]||{}).swap?`<span class="small">The plan is prepared for the recipe as published; the swap you checked is not applied to its steps or amounts.</span>`:""}</div>`}
 function drawPlan(box,s){
  const ir=s.recipe_ir||{};const ex=s.plan_kind=="exploratory";
@@ -756,8 +763,7 @@ function drawPlan(box,s){
 async function selectRecipe(id,btn){
  const box=btn.closest(".card").querySelector(".seldiv");btn.disabled=true;
  box.innerHTML=`<div class="plan"><span class="small">Preparing the cooking plan: recheck and detailed step check (reused if already done, otherwise up to 2 minutes)…</span></div>`;
- try{const r=await api("/api/agent/select",{session_id:SID,candidate_id:id});const s=await poll(r.job,null);drawPlan(box,s);
-  if(s.plan_kind=="validated"&&(SETUP||{}).profile=="chefbot_robocasa")openRun(SID,id,true)}
+ try{const r=await api("/api/agent/select",{session_id:SID,candidate_id:id});const s=await poll(r.job,null);drawPlan(box,s)}
  catch(e){logError("select",e,id);box.innerHTML=`<div class="plan"><span>Couldn't prepare the cooking plan.</span><button class="btn" type="button" onclick="selectRecipe('${esc(id)}',this)">Retry</button></div>`}}
 // ---------- swaps & details sheet
 let SHEET=null;
@@ -1088,10 +1094,10 @@ async function drawDemo(){const el=$("#rcdemo");if(!el)return;
   <div class="acts"><button class="btn primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button>${watch}</div>
   <span class="small">Trying it rechecks the recipe against your current setup and maps it to a RoboCasa job again. Nothing runs until you review the changes and press Start simulation. An earlier success is evidence, not a guarantee.</span></div>`}
 async function useRoboCasa(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa"});btn.disabled=false;drawDemo()}
-async function tryDemo(btn){btn.disabled=true;const t=btn.textContent;btn.textContent="Rechecking against your setup…";
+async function tryDemo(btn){btn.disabled=true;const t=btn.textContent;btn.textContent="Opening…";
  try{const r=await api("/api/robocasa/demo",{session_id:SID});
   if(r.session_id!==SID){SID=r.session_id;try{SETUP=await api("/api/agent/setup/"+SID)}catch(_){};setFlow();drawCtx()}
-  openRun(SID,r.candidate_id,true)}
+  btn.disabled=false;btn.textContent=t;openRun(SID,r.candidate_id,true)}
  catch(e){logError("robocasa demo",e);btn.disabled=false;btn.textContent=t;btn.insertAdjacentHTML("afterend",`<span class="c-problem small">${esc(e.message||e)}</span>`)}}
 // ---------- the run view
 function rvPut(id,html){const el=document.getElementById(id);if(el&&el._h!==html){el._h=html;el.innerHTML=html}}
@@ -1119,12 +1125,13 @@ async function rvLoad(){const me=RV;if(!me)return;clearTimeout(me.timer);
  catch(e){if(RV!==me)return;logError("run view",e,me.cid);rvPut("rv-msg",`<div class="rv-err">Couldn't load this run (${esc(e.message||e)}). Retrying…</div>`);me.timer=setTimeout(rvLoad,5000);return}
  if(RV!==me)return;
  // a validated selection that isn't mapped yet: map it now (code only, no search, no model call)
- if(!P.conversion&&P.selection&&P.selection.plan_kind=="validated"&&!me.mapped){me.mapped=true;
+ if(!P.conversion&&P.selection&&P.selection.plan_kind=="validated"&&!me.mapped&&!(P.prepare&&P.prepare.status=="running")){me.mapped=true;
   try{await api("/api/robocasa/map",{session_id:me.sid,candidate_id:me.cid})}catch(e){me.mapErr=String(e.message||e)}return rvLoad()}
  me.P=P;me.at=Date.now();rvDraw();
- const st=(P.run||{}).status;me.timer=setTimeout(rvLoad,st=="running"?2000:12000)}
+ const st=(P.run||{}).status;me.timer=setTimeout(rvLoad,st=="running"?2000:P.prepare&&P.prepare.status=="running"?1200:12000)}
 function rvTick(){if(!RV||!RV.P)return;const r=RV.P.run||{};const el=document.getElementById("rv-el");
- if(el&&r.status=="running")el.textContent=mmss(r.elapsed_s+(Date.now()-RV.at)/1000)}
+ if(el&&r.status=="running")el.textContent=mmss(r.elapsed_s+(Date.now()-RV.at)/1000);
+ const pe=document.getElementById("rv-pel"),pp=RV.P.prepare;if(pe&&pp&&pp.status=="running")pe.textContent=mmss(pp.elapsed_s+(Date.now()-RV.at)/1000)}
 setInterval(rvTick,1000);
 const STW={waiting:"Waiting",running:"Running",completed:"Completed",blocked:"Blocked",failed:"Failed"};
 const STI={completed:SV(P.check),failed:SV(P.x),blocked:SV(P.ban)};
@@ -1153,7 +1160,8 @@ function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P
  if(ended&&r.executed_matches_reviewed===false)msg+=`<div class="rv-err">The job this run executed is not the variant you reviewed (fingerprint mismatch).</div>`;
  rvPut("rv-msg",msg);
  // main column: review + start before a run; the camera once there is one
- rvPut("rv-review",(!started||((ended||failed)&&RV.again))&&c&&a.compatible?rvReviewHtml(P):!c||a.compatible?"":`<div class="rv-card"><h4>Can't run in RoboCasa</h4><ul>${a.blockers.map(b=>`<li><b>${esc(b.subject)}</b>: ${esc(b.why)}. <span class="small">Needs: ${esc(b.change_needed||"")}</span></li>`).join("")}</ul><p class="small">No job was written and nothing can start. Choose another recipe in the conversation.</p></div>`);
+ const pr=P.prepare,prepHtml=pr&&(pr.status!="done"||!c)?rvPrepHtml(P):"";
+ if(prepHtml)rvPut("rv-review",prepHtml);else rvPut("rv-review",(!started||((ended||failed)&&RV.again))&&c&&a.compatible?rvReviewHtml(P):!c||a.compatible?"":`<div class="rv-card"><h4>Can't run in RoboCasa</h4><ul>${a.blockers.map(b=>`<li><b>${esc(b.subject)}</b>: ${esc(b.why)}. <span class="small">Needs: ${esc(b.change_needed||"")}</span></li>`).join("")}</ul><p class="small">No job was written and nothing can start. Choose another recipe in the conversation.</p></div>`);
  const ok=document.getElementById("rv-ok"),go=document.getElementById("rv-go");if(ok&&go&&!ok._w){ok._w=1;ok.onchange=()=>{go.disabled=!ok.checked||P.setup.stale}}
  rvCam(P,started,running);
  rvPut("rv-side",rvSide(P,started));
@@ -1162,6 +1170,36 @@ function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P
  rvPut("rv-stages",rvStages(P));
  rvPut("rv-prev",rvPrev(P));
  rvTick()}
+function rvPrepHtml(P){const p=P.prepare,q=p.quick||{},x=p.extraction||{};
+ const qline=q.status=="incompatible"?`<b>Quick check: ${q.n_blockers} blocker${q.n_blockers==1?"":"s"}.</b>`:q.status=="verified"?`<b>Quick check: the verified demo recipe.</b>`:`<b>Quick check: no blocker found</b> <span class="small">(from ${esc(q.basis)})</span>.`;
+ const bl=(q.blockers||[]).length?`<ul>${q.blockers.map(b=>`<li><b>${esc(b.subject)}</b>: ${esc(b.why)}</li>`).join("")}</ul>`:"";
+ const att=(p.attempts||[]).map(a=>`<li>${esc({extract:"Model call",retry:"Retry",repair:"Repair call"}[a.kind]||a.kind)} ${a.n}: ${a.ended?`${a.error?`<span class="c-problem">failed (${esc(a.error)})</span>`:"done"} after ${Math.round(a.latency_s||0)} s · ${usd(a.cost_usd)}`:"running…"}</li>`).join("");
+ if(p.status=="blocked_quick")return `<div class="rv-card"><h4>Can't run in RoboCasa (quick check)</h4>${qline}${bl}
+  <p class="small">Found from ${esc(q.basis)}, without spending anything on a detailed extraction. Nothing was written and nothing can start.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" onclick="rvPrepare(true,this)">Run the detailed check anyway</button><a class="btn quiet" href="#${esc(RV.sid)}" onclick="event.preventDefault();closeRun(true)">Choose another recipe</a></div></div>`;
+ const run=p.status=="running";
+ return `<div class="rv-card"><h4>${run?"Preparing the plan":p.status=="done"?"Prepared":p.status=="cancelled"?"Cancelled":"Preparation stopped"} · <span id="rv-pel">${mmss(p.elapsed_s)}</span></h4>
+  <p style="margin:0 0 8px">${qline}${q.status=="incompatible"&&p.force?" You asked for the detailed check anyway.":""}</p>${bl}
+  <p style="margin:0 0 4px"><b>Detailed step check:</b> ${esc(x.state=="needed"?`new extraction with ${x.model}`:x.how)}${x.state=="needed"?` <span class="small">(${esc(x.how)})</span>`:""}</p>
+  ${att?`<ul>${att}</ul>`:""}<p class="small" style="margin:6px 0 0">Now: ${esc(p.phase)}</p>
+  ${p.error&&!run?`<div class="rv-err">${esc(p.error)}</div>`:""}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${run&&x.state=="needed"?`<button class="btn stop" type="button" onclick="rvCancel(this)">Cancel extraction</button>`:""}${!run&&p.status!="done"?`<button class="btn" type="button" onclick="rvPrepare(false,this)">Prepare again</button>`:""}</div></div>`}
+async function rvPrepare(force,btn){if(btn)btn.disabled=true;try{await api("/api/robocasa/prepare",{session_id:RV.sid,candidate_id:RV.cid,force});RV.mapped=false;rvLoad()}catch(e){logError("robocasa prepare",e,RV.cid);rvPut("rv-msg",`<div class="rv-err">${esc(e.message||e)}</div>`);if(btn)btn.disabled=false}}
+async function rvCancel(btn){btn.disabled=true;btn.textContent="Cancelling…";try{await api("/api/robocasa/cancel",{session_id:RV.sid,candidate_id:RV.cid});rvLoad()}catch(e){btn.disabled=false;btn.textContent="Cancel extraction";rvPut("rv-msg",`<div class="rv-err">${esc(e.message||e)}</div>`)}}
+async function rcPrepare(id,btn){btn.disabled=true;
+ try{await api("/api/robocasa/prepare",{session_id:SID,candidate_id:id});openRun(SID,id,true)}
+ catch(e){logError("robocasa prepare",e,id);btn.disabled=false;btn.insertAdjacentHTML("afterend",`<span class="c-problem small">${esc(e.message||e)}</span>`)}}
+// RoboCasa on the cards: what the quick check found, and a shortlist that leads with what can run
+const RCS={verified:["Ran successfully in RoboCasa","ok"],compatible:["Compatible with RoboCasa, not run yet","ok2"],needs_check:["RoboCasa: needs the detailed check","mid"],incompatible:["Can't run in RoboCasa","no"]};
+function rcChip(q){const [t,k]=RCS[q.status]||["RoboCasa: unknown","mid"];const why=q.status=="incompatible"?(q.blockers||[]).slice(0,3).map(b=>b.subject).join("; "):q.status=="verified"?"the adapted variant ran and passed; rechecked when you prepare it":q.basis;
+ return `<div class="rcs ${k}" title="${esc(why)}"><b>${esc(t)}</b>${why?` <span>${esc(why)}</span>`:""}</div>`}
+function rcCards(r){const cs=r.cards,rc=cs.some(c=>c.robocasa);if(!rc)return `<div class="cards">${cs.map(c=>card(c,r.turn)).join("")}</div>`;
+ const ord={verified:0,compatible:1,needs_check:2};const ok=cs.filter(c=>c.robocasa.status!="incompatible").sort((a,b)=>ord[a.robocasa.status]-ord[b.robocasa.status]),no=cs.filter(c=>c.robocasa.status=="incompatible");
+ const D=DEMO&&!DEMO.error?DEMO:null,demoIn=D&&cs.some(c=>c.url==D.recipe.url);
+ const lead=D&&!demoIn?`<div class="rcd slim"><span><b>Ran successfully in RoboCasa:</b> ${esc(D.recipe.title)}, adapted variant (${D.adaptations.length} changes). Rechecked against your setup when you open it.</span><button class="btn sm primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button></div>`:"";
+ const none=!ok.length?`<div class="turnctx">${SV(P.alert)}None of these ${cs.length} recipes can run in RoboCasa (the quick check found a blocker in each). The verified demo variant can.</div>`:"";
+ return none+lead+(ok.length?`<div class="cards">${ok.map(c=>card(c,r.turn)).join("")}</div>`:"")+
+  (no.length?`<details class="rcno"><summary>Show ${no.length} incompatible recipe${no.length==1?"":"s"}</summary><div class="cards">${no.map(c=>card(c,r.turn)).join("")}</div></details>`:"")}
 function rvJump(k){const el=document.getElementById("rv-s-"+k)||document.getElementById("rv-"+({actions:"actions",verify:"verify"}[k]||""));if(!el)return;if(el.tagName=="DETAILS")el.open=true;el.scrollIntoView({behavior:"smooth",block:"start"})}
 function rvReviewHtml(P){const c=P.conversion,a=c.adapted,n=a.adaptations.length;
  return `<div class="review"><h4>${RV.again?"Run it again":"Review the adapted variant, then start"}</h4>

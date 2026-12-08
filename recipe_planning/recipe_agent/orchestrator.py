@@ -648,7 +648,14 @@ class Session:
                 "servings": cand.servings, "shown_before": self._shown_before(cand.id),
                 "check": r.label, "kitchen": inventory_summary(r)["text"],
                 **({"requirement_checks": f} if (f := self._tag_findings(cand.id, req)) else {}),
-                **({"timing": timing_note(cand)} if timing_note(cand) else {})}
+                **({"timing": timing_note(cand)} if timing_note(cand) else {}),
+                **({"robocasa": self._robocasa(cand, req)} if self.prof.name == "chefbot_robocasa" else {})}
+
+    def _robocasa(self, cand: RecipeCandidate, req: MealRequest | None = None, label: bool = True):
+        """The RoboCasa quick check (code only, no model call): can this recipe run in the simulator?"""
+        from . import robocasa_bridge as RB
+        q = RB.quick_check(self, cand, req or self.request())
+        return RB.quick_label(q) if label else q
 
     def _tag_findings(self, cid: str, req: MealRequest | None = None) -> list[dict]:
         """For requirements decided by a tag check (HP/HF/LC/LS/Q): the published value, serving basis, threshold and
@@ -1082,6 +1089,8 @@ class Session:
             cards[-1]["tags"] = recipe_tags(self.corpus, c, req, cstat, self.snap, self.ctx(), cards[-1]["nutrition"],
                                             eq_check=eq_check_of(r, self.ctx()))
             cards[-1]["tags_rules"] = tag_defs()["version"]
+            if self.prof.name == "chefbot_robocasa":
+                cards[-1]["robocasa"] = self._robocasa(c, req, label=False)
         mclaim = _diet_claim(message or "", req, [cd["constraint_status"] for cd in cards], card=False)
         if cards and mclaim:
             errors.append(f"the message says '{mclaim}', but that restriction is not confirmed on every card; state the "
@@ -1124,7 +1133,7 @@ class Session:
         return out
 
     # ------------------------------------------------------------------ selection (from the UI)
-    def select(self, cid: str) -> dict:
+    def select(self, cid: str, hooks: dict | None = None) -> dict:
         """Recheck against the current inputs AND switches, run or reuse Recipe IR, and build the plan. With every
         switch on it is a handoff validated for this kitchen and cook; with any switch off it is an EXPLORATORY plan
         that lists what was not assessed (the switches are kept, never silently re-enabled)."""
@@ -1148,6 +1157,8 @@ class Session:
         ir = {"status": c.ir_status, "cached": None, "seconds": 0, "cost_usd": 0}
         if c.ir is None or c.ir_status != "valid":
             interp = Interpreter(IR_MODEL, record_dir=self.dir / "cache" / "llm")
+            if hooks:                                  # progress + cancellation (the RoboCasa pipeline view)
+                interp.meter.hook, interp.meter.cancel = hooks.get("on_call"), hooks.get("cancel")
             body = self.corpus.page(c.url)
             t0 = time.perf_counter()
             if not interp.has_cached(to_document(body, "text/html").text):

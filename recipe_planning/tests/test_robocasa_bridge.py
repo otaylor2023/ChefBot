@@ -102,3 +102,79 @@ def test_unconfirmed_hard_requirement_blocks_the_mapping(env):
     c = RB.map_selection(env["sid"], env["cid"])
     assert c["adapted"]["compatible"] is False and c["job"] is None
     assert any(b["subject"] == "vegan" for b in c["adapted"]["blockers"])
+
+
+# ---------------------------------------------------------------- prepare: cheap check first, progress, cancel
+class _Cand:
+    id, title, url, ir_status, ir, content_hash = "r_x", "Noodles", "https://example.org/noodles", "none", None, "h"
+
+
+class _Sess:
+    """Just what prepare() touches; select() stands in for the IR extraction (hooks are driven like the meter's)."""
+    def __init__(self, d, select):
+        self.dir, self.s, self._select = d, {"id": d.name}, select
+        self.prof = type("P", (), {"name": RB.PROFILE_NAME})()
+        self.corpus = type("C", (), {"page": staticmethod(lambda url: None)})()
+
+    def cand(self, cid):
+        return _Cand()
+
+    def select(self, cid, hooks=None):
+        return self._select(hooks)
+
+
+def _wait(d, cid):
+    import time
+    for _ in range(200):
+        st = RB.prepare_status(d, cid)
+        if st["status"] != "running":
+            return st
+        time.sleep(0.02)
+    raise AssertionError("prepare did not finish")
+
+
+def test_quick_blocker_shows_at_once_without_an_extraction(env, monkeypatch):
+    RB.PREP.clear()
+    called = []
+    monkeypatch.setattr(RB, "quick_check", lambda s, c, req=None: {"status": "incompatible", "basis": "page",
+                        "blockers": [{"subject": "rice", "why": "no rice object"}], "n_blockers": 1, "adaptations": 0})
+    s = _Sess(env["d"], lambda h: called.append(1) or {"plan_kind": "blocked"})
+    st = RB.prepare(s, env["cid"])
+    assert st["status"] == "blocked_quick" and not called          # no model call, nothing spent
+    assert RB.pipeline(env["sid"], env["cid"])["prepare"]["status"] == "blocked_quick"
+    RB.prepare(s, env["cid"], force=True)
+    st = _wait(env["d"], env["cid"])
+    assert called and st["status"] == "done"                        # "Run the detailed check anyway"
+
+
+def test_prepare_reports_attempts_and_cancel_stops_the_next_call(env, monkeypatch):
+    import threading
+    RB.PREP.clear()
+    monkeypatch.setattr(RB, "quick_check", lambda s, c, req=None: {"status": "needs_check", "basis": "page",
+                        "blockers": [], "n_blockers": 0, "adaptations": 1})
+    go = threading.Event()
+
+    def select(h):
+        from recipe_agent.llm import Cancelled
+        h["on_call"]("start", {"kind": "extract", "n": 1})
+        go.wait(2)
+        h["on_call"]("end", {"kind": "extract", "error": "truncated", "latency_s": 1.0, "cost_usd": 0.01})
+        if h["cancel"].is_set():
+            raise Cancelled("cancelled")
+        return {"plan_kind": "validated"}
+    s = _Sess(env["d"], select)
+    assert RB.prepare(s, env["cid"])["status"] == "running"
+    assert RB.prepare(s, env["cid"])["status"] == "running"        # a second click joins, it does not start another
+    RB.cancel_prepare(env["sid"], env["cid"])
+    go.set()
+    st = _wait(env["d"], env["cid"])
+    assert st["status"] == "cancelled" and st["attempts"][0]["error"] == "truncated"
+    assert sum(json.loads(l)["cost_usd"] for l in model_budget.LEDGER.read_text().splitlines()) == pytest.approx(0.01)
+
+
+def test_prepare_left_running_by_a_restart_reads_as_interrupted(env, monkeypatch):
+    RB.PREP.clear()
+    f = RB._prep_file(env["d"], env["cid"])
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"status": "running", "started": 1.0, "attempts": []}))
+    assert RB.prepare_status(env["d"], env["cid"])["status"] == "interrupted"

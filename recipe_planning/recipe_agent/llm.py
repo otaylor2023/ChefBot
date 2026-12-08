@@ -14,8 +14,16 @@ from recipe_ir.llm_extractor import BaseExtractor, ReplayExtractor, make_extract
 from recipe_ir.runio import cost_usd
 
 
+class Cancelled(RuntimeError):
+    """The user cancelled an extraction: raised before the next model call (a call already in flight finishes)."""
+
+
 class UsageMeter(BaseExtractor):
-    """Wraps an extractor and sums usage over its calls (extract, retry, repair)."""
+    """Wraps an extractor and sums usage over its calls (extract, retry, repair).
+    hook(event, info): optional progress callback ("start" before a call, "end" after it, with its log row);
+    cancel: optional threading.Event checked before each call."""
+    hook = None
+    cancel = None
 
     def __init__(self, inner: BaseExtractor):
         self.inner, self.model = inner, getattr(inner, "model", "?")
@@ -51,13 +59,25 @@ class UsageMeter(BaseExtractor):
                          "latency_s": round(u.latency_s, 2), "cost_usd": round(c or 0.0, 6)})
         return call
 
+    def _before(self, kind: str) -> None:
+        self._kind = kind
+        if self.cancel is not None and self.cancel.is_set():
+            raise Cancelled("extraction cancelled before the next model call")
+        if self.hook:
+            self.hook("start", {"kind": kind, "n": self.calls + 1})
+
+    def _after(self, call):
+        if self.hook:
+            self.hook("end", dict(self.log[-1]))
+        return call
+
     def extract(self, source, retry=False, prev_error=None):
-        self._kind = "retry" if retry else "extract"
-        return self._note(self.inner.extract(source, retry=retry, prev_error=prev_error))
+        self._before("retry" if retry else "extract")
+        return self._after(self._note(self.inner.extract(source, retry=retry, prev_error=prev_error)))
 
     def repair(self, source, previous, findings):
-        self._kind = "repair"
-        return self._note(self.inner.repair(source, previous, findings))
+        self._before("repair")
+        return self._after(self._note(self.inner.repair(source, previous, findings)))
 
     def totals(self) -> dict:
         return {"model_requested": self.model, "served": self.served, "calls": self.calls,

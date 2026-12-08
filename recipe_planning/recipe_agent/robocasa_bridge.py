@@ -154,9 +154,9 @@ def verified_demo() -> dict | None:
 
 def demo_select(s) -> dict:
     """The shortcut: put the verified recipe into this conversation from the local catalog (no search), reuse its
-    stored Recipe IR, then select it (revalidated against THIS conversation's current setup) and map it. The
-    earlier success is evidence about the variant it ran, not a promise: the result says whether today's mapping is
-    that same variant."""
+    stored Recipe IR, then prepare it (revalidated against THIS conversation's current setup, then mapped) in the
+    background, so the run view opens at once. The earlier success is evidence about the variant it ran, not a
+    promise: the run view says whether today's mapping is that same variant."""
     demo = verified_demo()
     if not demo:
         raise ValueError("no verified demo recipe is recorded on this machine (sim_integration/verified_demo.json)")
@@ -184,9 +184,166 @@ def demo_select(s) -> dict:
         s.s["parses"] = {_h(s.s["turns"]): {"req": json.loads(req.model_dump_json()),
                                             "info": {"parser": "none (no message: verified demo shortcut)"}}}
     s.save()
-    out = s.select(cid)
-    conv = map_selection(s.s["id"], cid) if out.get("plan_kind") == "validated" else None
-    return {"session_id": s.s["id"], "candidate_id": cid, "selection": out, "mapped": bool(conv)}
+    prepare(s, cid)
+    return {"session_id": s.s["id"], "candidate_id": cid}
+
+
+# ---------------------------------------------------------------- quick check: RoboCasa compatibility, no extraction
+_QC: dict = {}
+
+
+def quick_check(s, cand, req=None) -> dict:
+    """RoboCasa compatibility from what is already known about the recipe (its page's ingredient list and step text,
+    or a valid Recipe IR if this conversation has one): the same converter the job uses, run on a handoff built in
+    memory. No model call. status: verified (the recorded demo recipe) | compatible (no blocker, from a detailed
+    extraction) | needs_check (no blocker yet, but only from the page's sentences) | incompatible (a blocker)."""
+    from recipe_ir.to_robocasa import convert
+    from .handoff import build_handoff
+    key = (s.s["id"], cand.id, cand.content_hash, cand.ir_status, s.snap.fingerprint(), s.prof.fingerprint())
+    if key not in _QC:
+        detailed = cand.ir_status == "valid"
+        basis = "detailed extraction (Recipe IR)" if detailed else "the page's ingredient list and step sentences (no extraction yet)"
+        try:
+            h = json.loads(build_handoff(s.s["id"], cand, None, req or s.request(), s.snap, s.prof).model_dump_json())
+            a = convert(h, ops_of=cue_operations)["adapted"]
+            bl = [{"subject": b["subject"][:80], "why": b["why"][:140]} for b in a["blockers"]]
+            st = "incompatible" if bl else "compatible" if detailed else "needs_check"
+            _QC[key] = {"status": st, "basis": basis, "blockers": bl[:8], "n_blockers": len(bl),
+                        "adaptations": len(a["adaptations"])}
+        except Exception as e:                       # the quick check is a filter: when it can't run, check in detail
+            _QC[key] = {"status": "needs_check", "basis": basis, "blockers": [], "n_blockers": 0, "adaptations": None,
+                        "error": f"{type(e).__name__}: {e}"[:200]}
+    out = dict(_QC[key])
+    demo = verified_demo()
+    if demo and cand.url == demo["recipe"]["url"]:
+        out.update(status="verified", verified_run=demo["run"], demo_adaptations=len(demo["adaptations"]))
+    return out
+
+
+def quick_label(q: dict) -> str:
+    """One line for the agent's search results."""
+    return {"verified": "RoboCasa: ran successfully before (the verified demo variant)",
+            "compatible": f"RoboCasa: compatible as an adapted variant ({q.get('adaptations')} changes), not run yet",
+            "needs_check": "RoboCasa: no blocker in a quick check; needs the detailed check",
+            "incompatible": "RoboCasa: cannot run (" + "; ".join(b["subject"] for b in q["blockers"][:3]) + ")"}[q["status"]]
+
+
+# ---------------------------------------------------------------- prepare: the pipeline view opens at once
+PREP: dict = {}
+
+
+def _prep_file(d: Path, cid: str) -> Path:
+    return d / f"robocasa_{cid}" / "prepare.json"
+
+
+def _save_prep(d: Path, cid: str, rec: dict) -> None:
+    f = _prep_file(d, cid)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({k: v for k, v in rec.items() if k != "cancel"}, indent=1, default=str))
+
+
+def prepare_status(d: Path, cid: str) -> dict | None:
+    rec = PREP.get((d.name, cid))
+    if rec is None and _prep_file(d, cid).exists():
+        rec = json.loads(_prep_file(d, cid).read_text())
+        if rec.get("status") == "running":            # the server restarted while it ran
+            rec.update(status="interrupted", error="the server restarted while this was being prepared: prepare it again")
+    if rec is None:
+        return None
+    out = {k: v for k, v in rec.items() if k != "cancel"}
+    out["elapsed_s"] = round((rec.get("ended") or time.time()) - rec["started"], 1)
+    return out
+
+
+def prepare(s, cid: str, force: bool = False) -> dict:
+    """Prepare = select (recheck + Recipe IR, reused when cached) + map, in the background. Cheap first: the quick
+    check runs before any extraction; if it already finds a blocker, nothing is spent unless force (the user asks
+    for the detailed check anyway). Progress (attempts, retries, elapsed, cost) and Cancel are in the run view."""
+    import threading as _th
+    from .llm import Cancelled, Interpreter
+    from .orchestrator import IR_MODEL
+    from .extract import to_document
+    d = s.dir
+    key = (s.s["id"], cid)
+    cur = PREP.get(key)
+    if cur and cur["status"] == "running":
+        return prepare_status(d, cid)
+    c = s.cand(cid)
+    if c is None:
+        raise ValueError("unknown recipe for this conversation")
+    if s.prof.name != PROFILE_NAME:
+        raise ValueError("the RoboCasa pipeline needs the RoboCasa cook: switch Who's cooking to chefbot_robocasa")
+    q = quick_check(s, c)
+    if c.ir_status == "valid" and c.ir is not None:
+        ext = {"state": "reused", "how": "already extracted in this conversation", "cost_usd": 0}
+    else:
+        body = s.corpus.page(c.url)
+        cached = bool(body) and Interpreter(IR_MODEL).has_cached(to_document(body, "text/html").text)
+        ext = {"state": "cached" if cached else "needed", "model": IR_MODEL,
+               "how": "a valid earlier extraction of this exact page is reused ($0)" if cached else
+               "a new extraction: one model call, a retry if it fails (up to ~3 minutes on long pages)"}
+    rec = {"candidate_id": cid, "title": c.title, "url": c.url, "started": time.time(), "quick": q,
+           "extraction": ext, "attempts": [], "force": force, "status": "running", "phase": "rechecking"}
+    if q["status"] == "incompatible" and not force:
+        rec.update(status="blocked_quick", phase="blocked by the quick check", ended=time.time())
+        PREP[key] = rec
+        _save_prep(d, cid, rec)
+        _trace(d, cid, "robocasa_quick_check", f"quick check: {q['n_blockers']} blocker(s) RoboCasa can't meet; no "
+               "extraction run", output=q, fn="robocasa_bridge.quick_check")
+        return prepare_status(d, cid)
+    cancel = _th.Event()
+    rec["cancel"] = cancel
+    PREP[key] = rec
+    _save_prep(d, cid, rec)
+    _trace(d, cid, "robocasa_prepare", f"prepare started: quick check {q['status']}; extraction {ext['state']}",
+           output={"quick": q, "extraction": ext, "force": force}, kind="user", fn="server /api/robocasa/prepare")
+
+    def on_call(event, info):
+        if event == "start":
+            rec["phase"] = "extraction: " + {"extract": "model call", "retry": "retry after a failed call",
+                                             "repair": "repair call"}.get(info["kind"], info["kind"])
+            rec["attempts"].append({"n": info["n"], "kind": info["kind"], "started": time.time()})
+        else:
+            rec["attempts"][-1].update(ended=time.time(), error=info.get("error"), cost_usd=info.get("cost_usd"),
+                                       latency_s=info.get("latency_s"))
+        _save_prep(d, cid, rec)
+
+    def work():
+        try:
+            rec["phase"] = "rechecking and extracting" if ext["state"] == "needed" else "rechecking"
+            out = s.select(cid, hooks={"on_call": on_call, "cancel": cancel})
+            rec["selection"] = {"plan_kind": out.get("plan_kind"), "eligibility": out.get("eligibility"),
+                                "recipe_ir": out.get("recipe_ir")}
+            rec["phase"] = "mapping to RoboCasa"
+            if out.get("plan_kind") == "validated":
+                map_selection(s.s["id"], cid)
+            rec.update(status="done", phase="done")
+        except Cancelled:
+            rec.update(status="cancelled", phase="cancelled", error="you cancelled the extraction")
+        except Exception as e:
+            rec.update(status="failed", phase="failed", error=f"{type(e).__name__}: {e}"[:400])
+        finally:
+            rec["ended"] = time.time()
+            if rec["status"] != "done":           # calls that ran are spent even when the plan was not made
+                spent = sum(a.get("cost_usd") or 0 for a in rec["attempts"])
+                if spent:
+                    model_budget.record("recipe_ir", spent, candidate=cid, note=f"prepare {rec['status']}")
+            _save_prep(d, cid, rec)
+            _trace(d, cid, "robocasa_prepare", f"prepare {rec['status']} after {rec['ended'] - rec['started']:.0f}s"
+                   + (f": {rec.get('error')}" if rec.get("error") else ""),
+                   output={k: rec.get(k) for k in ("status", "selection", "attempts", "error")}, error=rec.get("error"),
+                   fn="Session.select + map_selection")
+    _th.Thread(target=work, daemon=True).start()
+    return prepare_status(d, cid)
+
+
+def cancel_prepare(sid: str, cid: str) -> dict:
+    rec = PREP.get((sid, cid))
+    if not rec or rec["status"] != "running":
+        raise ValueError("nothing is being prepared for this recipe")
+    rec["cancel"].set()
+    rec["phase"] = "cancelling: the model call in flight finishes (and is billed); no further call starts"
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- run: explicit, exactly the reviewed variant
@@ -401,15 +558,26 @@ def pipeline(sid: str, cid: str) -> dict:
     cf = d / f"robocasa_{cid}.json"
     conv = json.loads(cf.read_text()) if cf.exists() else None
     rs = run_status(sid, cid, full=True) if conv else {"status": "none"}
+    prep = prepare_status(d, cid)
+    preparing = bool(prep) and prep["status"] == "running"
+    if preparing:                     # a re-prepare supersedes the older selection/mapping in the view
+        sel, conv = None, None
     demo = verified_demo()
     cur_rev = st.get("setup_current")
 
     def S(key, label, status, summary=""):
         return {"key": key, "label": label, "status": status, "summary": summary}
     stages = []
-    stages.append(S("selected", "Selected recipe", "completed" if sel else "waiting",
-                    (sel or {}).get("title") or ""))
-    if not sel:
+    stages.append(S("selected", "Selected recipe", "completed" if sel or prep else "waiting",
+                    (sel or {}).get("title") or (prep or {}).get("title") or ""))
+    if preparing:
+        n = len(prep["attempts"])
+        chk = S("checks", "Constraint checks", "running", prep["phase"] + (f" · call {n}" if n else ""))
+    elif prep and prep["status"] in ("cancelled", "failed", "interrupted") and not sel:
+        chk = S("checks", "Constraint checks", "failed", prep.get("error") or prep["status"])
+    elif prep and prep["status"] == "blocked_quick" and not sel:
+        chk = S("checks", "Constraint checks", "completed", "quick check (no extraction)")
+    elif not sel:
         chk = S("checks", "Constraint checks", "waiting")
     elif sel.get("plan_kind") != "validated":
         chk = S("checks", "Constraint checks", "blocked", "exploratory plan: a limitation switch is off")
@@ -420,7 +588,10 @@ def pipeline(sid: str, cid: str) -> dict:
                 f"as published: {sel.get('eligibility')}" + (f", {len(sel['blockers'])} issue(s) for this cook"
                                                              if sel.get("blockers") else ""))
     stages.append(chk)
-    if not conv:
+    if not conv and prep and prep["status"] == "blocked_quick" and not sel:
+        stages.append(S("mapping", "Adaptations and job", "blocked",
+                        f"quick check: {prep['quick']['n_blockers']} hard requirement(s) RoboCasa can't meet"))
+    elif not conv:
         stages.append(S("mapping", "Adaptations and job", "waiting"))
     elif not conv["adapted"]["compatible"]:
         stages.append(S("mapping", "Adaptations and job", "blocked",
@@ -458,6 +629,6 @@ def pipeline(sid: str, cid: str) -> dict:
             "setup": {"rev": conv.get("setup_rev") if conv else None, "current_rev": cur_rev,
                       "profile": next((x.get("profile") for x in st.get("setups") or [] if x["rev"] == cur_rev), st.get("profile")),
                       "stale": bool(conv) and conv.get("setup_rev") != cur_rev},
-            "run": rs, "demo": demo, "viewer_port": VIEWER_PORT, "budget": model_budget.status(),
+            "run": rs, "demo": demo, "prepare": prep, "viewer_port": VIEWER_PORT, "budget": model_budget.status(),
             "runs": [{k: r.get(k) for k in ("viewer_id", "job", "started", "running", "run", "exit")} for r in _runs(d)
                      if r["candidate_id"] == cid]}

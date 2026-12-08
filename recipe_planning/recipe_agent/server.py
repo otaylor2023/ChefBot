@@ -916,6 +916,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "bad id"})
                 s = _session(sid, {"kitchen": RB.PROFILE_NAME, "profile": RB.PROFILE_NAME})
                 return self._send(200, RB.demo_select(s))
+            if self.path in ("/api/robocasa/prepare", "/api/robocasa/cancel"):
+                from . import robocasa_bridge as RB
+                sid, cid = str(body.get("session_id") or ""), str(body.get("candidate_id") or "")
+                if not _safe(sid) or not _safe(cid):
+                    return self._send(400, {"error": "bad id"})
+                if self.path == "/api/robocasa/cancel":
+                    return self._send(200, RB.cancel_prepare(sid, cid))
+                return self._send(200, RB.prepare(_session(sid, {}), cid, force=body.get("force") is True))
             if self.path in ("/api/robocasa/map", "/api/robocasa/run", "/api/robocasa/stop"):
                 from . import robocasa_bridge as RB
                 sid, cid = str(body.get("session_id") or ""), str(body.get("candidate_id") or "")
