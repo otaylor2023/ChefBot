@@ -399,21 +399,42 @@ def build(run: Path | None = None, find: Path | None = None, job: Path | None = 
 
 class Server:
     def __init__(self, roots: list[Path], dotenv: Path | None, python: str):
-        self.roots = [r.resolve() for r in roots if r.exists()]
+        # Every root is kept even if it does not exist yet (a fresh checkout's runs/ appears with its first cook) and
+        # each is listed once (--runs runs is this checkout's runs/ again).
+        self.roots = list(dict.fromkeys(r.resolve() for r in roots))
         self.dotenv, self.python = dotenv, python
         self.jobs: dict[str, dict] = {}
         self.cache: dict[str, tuple[float, dict]] = {}
         self.lock = threading.Lock()
+
+    def kitchen(self) -> dict:
+        """What the front's kitchen pill says, checked rather than assumed: can the python that runs cook.py import
+        robosuite and robocasa, and is there a model key. Checked once (an import of robocasa takes a few seconds)."""
+        if getattr(self, "_kitchen", None) is None:
+            p = subprocess.run([self.python, "-c", "import robosuite, robocasa"], capture_output=True, text=True,
+                               env={**os.environ, "MUJOCO_GL": os.environ.get("MUJOCO_GL", "")})
+            ok, key = p.returncode == 0, bool(self.dotenv) or bool(os.environ.get("OPENROUTER_API_KEY"))
+            err = (p.stderr.strip().splitlines() or [""])[-1][:200]
+            self._kitchen = {"robocasa": ok, "key": key, "ready": ok and key,
+                             "text": ("RoboCasa kitchen, ready" if ok and key else "RoboCasa ready, no model key" if ok
+                                      else "RoboCasa not installed here"),
+                             "detail": "" if ok else err}
+        return self._kitchen
 
     def allowed(self, p: Path) -> bool:
         p = p.resolve()
         return any(p.is_relative_to(r) for r in self.roots + [REPO])
 
     def runs(self) -> list[dict]:
-        out = []
+        out, seen = [], set()
         for root in self.roots:
+            if not root.exists():
+                continue
             for s in root.glob("**/start.json"):
-                run = s.parent
+                run = s.parent.resolve()
+                if run in seen:  # one root inside another
+                    continue
+                seen.add(run)
                 if "harbor" in run.parts or "cook" in run.parts:
                     continue
                 e = _load(run / "end.json", {}) or {}
@@ -591,6 +612,8 @@ def handler(srv: Server):
                     return self._send(_page("run_live.html"), "text/html")
                 if u.path == "/api/book":
                     return self._send(book.shelves(srv.runs()))
+                if u.path == "/api/kitchen":
+                    return self._send(srv.kitchen())
                 if u.path == "/api/pantry":
                     return self._send(book.pantry(srv.runs()))
                 if u.path == "/api/recipe":

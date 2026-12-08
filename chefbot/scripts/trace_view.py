@@ -225,9 +225,14 @@ def code_steps(cook_dir: Path) -> dict | None:
 
 def build(cook_dir: Path) -> Path:
     summary = _load(cook_dir / "summary.json", {})
-    find_run, run = Path(summary["find_run"]), Path(summary["run"])
+    if not summary.get("run"):
+        raise ValueError(f"{cook_dir}/summary.json names no agent run: the cook stage printed no conversation path")
+    # A job cooked with --job that was not downloaded through the book (a favourite, or one written elsewhere) has no
+    # web search behind it: the trace then starts at the job, with no find stages.
+    find_run = Path(summary["find_run"]) if summary.get("find_run") else None
+    run = Path(summary["run"])
     job = yaml.safe_load(Path(summary["job"]).read_text()) if summary.get("job") and Path(summary["job"]).exists() else None
-    stages = find_stages(find_run)
+    stages = find_stages(find_run) if find_run else []
     more, outcome = agent_stages(run, job)
     stages += more
     out = cook_dir / "trace.html"
@@ -236,7 +241,7 @@ def build(cook_dir: Path) -> Path:
     data = {"dish": summary.get("dish"), "result": summary.get("result"), "url": summary.get("url"),
             "recipe": summary.get("recipe"), "run_line": summary.get("run_line"), "stages": stages, "outcome": outcome,
             "code": code_steps(cook_dir),
-            "paths": {"find_run": str(find_run), "run": str(run), "job": summary.get("job"),
+            "paths": {"find_run": str(find_run) if find_run else None, "run": str(run), "job": summary.get("job"),
                       "conversation": str(run / "conversation.html")}}
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     out.write_text(PAGE.replace("__DATA__", blob).replace("__TITLE__", f"Cook trace: {summary.get('dish')}"))

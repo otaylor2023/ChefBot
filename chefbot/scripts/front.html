@@ -20,6 +20,7 @@ svg.i{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .topr{display:flex;align-items:center;gap:10px}
 .pill{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:17px;background:var(--s1);color:var(--soft);font-size:13px;white-space:nowrap}
 .pill b{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.pill.off b{background:var(--soft)}
 .pill.busy b{background:var(--acc);animation:pulse 1.2s infinite}
 a.pill{text-decoration:none;color:var(--ink)}a.pill:hover{background:var(--s2)}
 @keyframes pulse{50%{opacity:.35}}
@@ -226,7 +227,7 @@ input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
  <header class="top">
   <div class="brand" id="home"><i><svg class="i"><use href="#i-logo"/></svg></i>ChefBot</div>
   <div class="topr">
-   <span class="pill k" id="kitchenPill"><b></b>RoboCasa kitchen, ready</span>
+   <span class="pill k" id="kitchenPill"><b></b>Checking the kitchen…</span>
    <a class="pill" id="backLink" href="/back" target="_blank" rel="noopener">Back view</a>
   </div>
  </header>
@@ -401,7 +402,7 @@ async function startCook(job,video){
   if(r.error){$('confirm').querySelector('p').textContent=r.error;return}
   closeSheet(); liveId=r.id; seenActive=r.id; liveRunning=true; showRun(cur); poll();
 }
-function showHome(){clearTimeout(pollT);liveId=null;replay=null;$('run').classList.remove('on');$('main').style.display='';$('kitchenPill').classList.remove('busy');$('kitchenPill').lastChild.textContent='RoboCasa kitchen, ready';history.replaceState(null,'','/');loadHome()}
+function showHome(){clearTimeout(pollT);liveId=null;replay=null;$('run').classList.remove('on');$('main').style.display='';$('kitchenPill').classList.remove('busy');$('kitchenPill').lastChild.textContent=KITCHEN;history.replaceState(null,'','/');loadHome()}
 function showRun(r){
   $('main').style.display='none'; $('run').classList.add('on'); window.scrollTo(0,0);
   $('rIcon').innerHTML=ic(r.icon); $('rTitle').textContent=r.title; $('rSub').textContent='Starting…';
@@ -451,7 +452,7 @@ function render(d,upto){
     $('againBtn').onclick=showHome;
     if($('v')){const v=$('v');
       $('vplay').onclick=()=>{if(v.paused){v.play();$('vplay').textContent='Pause'}else{v.pause();$('vplay').textContent='Play'}};
-      $('vfast').onclick=()=>{v.playbackRate=v.playbackRate>1?1:2;$('vfast').setAttribute('aria-selected',v.playbackRate>1)}} $('stopBtn').style.display='none'; $('kitchenPill').classList.remove('busy'); $('kitchenPill').lastChild.textContent='RoboCasa kitchen, ready';
+      $('vfast').onclick=()=>{v.playbackRate=v.playbackRate>1?1:2;$('vfast').setAttribute('aria-selected',v.playbackRate>1)}} $('stopBtn').style.display='none'; $('kitchenPill').classList.remove('busy'); $('kitchenPill').lastChild.textContent=KITCHEN;
     $('rSub').textContent=S.recipe&&S.recipe.url?'Recipe from '+new URL(S.recipe.url).hostname.replace(/^www\./,''):(res.success?'Served':'Stopped');
     return;
   }
@@ -490,6 +491,8 @@ async function startReplay(name){
   step();
 }
 const qs=new URLSearchParams(location.search);
+let KITCHEN='Checking the kitchen…';
+fetch('/api/kitchen').then(r=>r.json()).then(k=>{KITCHEN=k.text;const p=$('kitchenPill');p.classList.toggle('off',!k.ready);p.title=k.detail||'';if(!p.classList.contains('busy'))p.lastChild.textContent=KITCHEN}).catch(()=>{KITCHEN='Kitchen status unknown';$('kitchenPill').lastChild.textContent=KITCHEN});
 loadHome(); if(qs.get('replay')) startReplay(qs.get('replay')); else watchActive();
 }</script>
 </body></html>
