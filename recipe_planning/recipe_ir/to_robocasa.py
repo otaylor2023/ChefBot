@@ -53,7 +53,8 @@ LIDS = {"lid", "pot lid", "flat lid", "saucepan lid"}
 OMITTABLE_VERBS = {"season", "garnish", "prepare_container", "cover", "uncover", "measure", "portion", "cool"}
 # unsupported verbs that block: the dish needs the change they make
 BLOCKING_VERBS = {"cut", "knead", "shape", "blend", "drain", "melt", "other"}
-FORM_ONLY_CUTS = {"grate", "shred"}  # cheese grated over / into a dish: RoboCasa uses the piece whole (labelled)
+FORM_ONLY_CUTS = {"grate", "shred"}
+HOLDING_VESSEL = re.compile(r"\b(ramekin|small dish|cup)\b", re.I)  # an egg cracked into these first, then slid in  # cheese grated over / into a dish: RoboCasa uses the piece whole (labelled)
 
 
 def load_profile(path: Path = PROFILE) -> dict:
@@ -150,24 +151,31 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
     steps, cuts_kept, covers = [], False, False
     for st in handoff.get("steps") or []:
         text = st.get("text") or ""
-        if ops_of:
-            ops, styles = ops_of(text)
-            ops = ops or st.get("operations") or ["other"]
+        if ops_of:   # the handoff's operations (Recipe IR) win; the cues only add styles (dice vs grate)
+            cue_ops, styles = ops_of(text)
+            ops = st.get("operations") or cue_ops or ["other"]
         else:
             ops, styles = st.get("operations") or ["other"], {}
         rows = [(op, styles.get(op), *_op_status(op, styles.get(op), verbs)) for op in ops]
         bad = [(op, sty, note) for op, sty, status, note in rows if status == "unsupported"]
         partial = [f"{op}{'/' + sty if sty else ''}: {note}" for op, sty, status, note in rows if status == "partial"]
-        about_omitted_only = omitted_names and not any(k in text.lower() for k in kept) and any(
-            n.split()[-1].lower() in text.lower() for n in omitted_names)
+        about_omitted_only = bool(omitted_names) and not any(re.search(rf"\b{re.escape(k)}s?\b", text.lower()) for k in kept) \
+            and any(re.search(rf"\b{re.escape(n.split()[-1].lower())}\b", text.lower()) for n in omitted_names)
         status, note = "kept", "; ".join(partial)
+        if about_omitted_only:   # supported or not: a step only about what the variant leaves out has nothing to act on
+            status, note = "omitted", "only about an ingredient the adapted variant leaves out"
+            adapt("step_omitted", f"{st['id']}: {text}", "step left out", note)
+            bad = []
+        elif HOLDING_VESSEL.search(text) and "crack" in ops:
+            vessel = HOLDING_VESSEL.search(text).group(0)
+            adapt("tool", f"{st['id']}: {text}", f"crack straight into the cooking vessel, no {vessel}",
+                  "RoboCasa cracks the held egg into a pan, pot or bowl; a bowl with food in it spills when carried")
+            note = (note + "; " if note else "") + f"no {vessel}: crack into the pan"
+            status = "adapted"
         if bad:
             hard = [(op, sty, n) for op, sty, n in bad if op in BLOCKING_VERBS]
             form_only = [(op, sty) for op, sty, _ in hard if op == "cut" and sty in FORM_ONLY_CUTS]
-            if about_omitted_only:
-                status, note = "omitted", "only about an ingredient the adapted variant leaves out"
-                adapt("step_omitted", f"{st['id']}: {text}", "step left out", note)
-            elif hard and len(form_only) == len(hard):
+            if hard and len(form_only) == len(hard):
                 named = [k for k in kept if k in text.lower()] or list(kept)
                 status, note = "adapted", f"{form_only[0][1]} not possible: the {', '.join(named) or 'food'} is used whole"
                 adapt("form", f"{st['id']}: {text}", f"used whole instead of {form_only[0][1]}d", "RoboCasa foods are rigid bodies")

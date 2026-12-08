@@ -88,6 +88,20 @@ def test_seasoning_names_as_the_extractor_writes_them():
     assert c["adapted"]["compatible"] and c["mapping"][1]["how"] == "omitted"
 
 
+def test_steps_about_left_out_items_and_a_ramekin_are_labelled():
+    h = handoff("Fried egg", [("1 large egg", "large egg", 1, "count", False), ("1 tbsp olive oil", "olive oil", 1, "tbsp", False)],
+                ["Crack your egg in a ramekin or small dish.", "Warm a nonstick skillet over medium-high heat.",
+                 "Add the olive oil", "Tilt the pan around to spread the oil", "Carefully add the egg to the hot oil",
+                 "Cook for about 2 to 3 minutes."], equipment=["skillet"])
+    c = convert(h, PROFILE, ops_of)
+    st = {s["text"][:12]: s["status"] for s in c["steps"]}
+    assert st["Crack your e"] == "adapted" and st["Warm a nonst"] == "kept"
+    assert st["Add the oliv"] == "omitted" and st["Tilt the pan"] == "omitted"
+    assert st["Carefully ad"] == "kept"           # it names the egg, which is kept
+    assert any("ramekin" in a["change"] for a in c["adapted"]["adaptations"])
+    assert c["original"]["compatible"] is False and c["adapted"]["compatible"]
+
+
 def test_not_a_stand_in():
     h = handoff("Sweet potato hash", [("1 sweet potato", "sweet potato", 1, "count", False)],
                 ["Cook the sweet potato in a skillet."], equipment=["skillet"])
