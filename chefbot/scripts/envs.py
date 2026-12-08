@@ -83,7 +83,7 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
         from chefbot import library as _library
         from chefbot.environments.abstract_ops import AbstractKitchen
 
-        if "cut" not in _library.load().tools and "add_ingredient" not in _library.load().tools:
+        if not {"cut", "add_ingredient"} <= set(_library.load().tools):
             raise SystemExit(f"{task_path.name} has an abstract: section; run it with --library chefbot_abstract")
         env.abstract = AbstractKitchen(spec["abstract"])
     name = task.get("name", task_path.stem)

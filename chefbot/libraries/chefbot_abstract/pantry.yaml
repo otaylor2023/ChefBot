@@ -21,4 +21,4 @@ items:
   spinach:          {amount: 60, unit: g, form: washed, aliases: [fresh spinach, baby spinach]}
   feta:             {amount: 30, unit: g, form: crumbled, aliases: [feta cheese, crumbled feta]}
   basil:            {amount: 3, unit: g, form: leaves picked, aliases: [basil leaf, basil leaves, fresh basil, fresh basil leaves]}
-  gremolata:        {amount: 30, unit: ml, form: made before the run (parsley, lemon zest, garlic), aliases: []}
+  gremolata:        {amount: 30, unit: ml, form: "made before the run (parsley, lemon zest, garlic)", aliases: []}

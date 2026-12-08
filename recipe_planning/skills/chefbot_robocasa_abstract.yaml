@@ -1,17 +1,17 @@
 # GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)
 name: chefbot_robocasa_abstract
-version: 53dbd7e
+version: '7763178'
 environment: simulation
 agent: ChefBot LLM planner + executor in RoboCasa (PandaOmron)
 default_status: unsupported
 evidence:
-- generated from ChefBot robocasa-abstract-mode@53dbd7e by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
+- generated from ChefBot robocasa-abstract-mode@7763178 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
 generated_by: sim_integration/dump_robocasa_profile.py
 scope: RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot
 source:
   repo: ChefBot
   branch: robocasa-abstract-mode
-  commit: 53dbd7e
+  commit: '7763178'
   library: chefbot_abstract
   files:
   - chefbot/libraries/chefbot_abstract/{library,kitchen_robocasa,skills_robocasa,timing}.yaml
@@ -789,7 +789,5 @@ abstract:
     gremolata:
       amount: 30
       unit: ml
-      form: made before the run (parsley
-      lemon zest: null
-      garlic): null
+      form: made before the run (parsley, lemon zest, garlic)
       aliases: []
