@@ -88,7 +88,7 @@ NOT_POSSIBLE = {
 # The abstract actions, as a spec the UI and the converter show (environments/abstract_ops.py is the code).
 ABSTRACT_ACTIONS = {
     "cut": {
-        "params": {"id": "a visible modelled food", "style": "chop | dice | slice | mince | cube | halve | quarter | julienne | grate | shred | cut"},
+        "params": {"id": "a visible modelled food", "style": " | ".join(__import__("chefbot.environments.abstract_ops", fromlist=["CUT_STYLES"]).CUT_STYLES)},
         "requires": ["the food is a modelled food in the kitchen", "raw (cook state raw)", "not in the gripper",
                      "not in cookware on the heat", "not already cut", "the base at rest, the food within arm reach, the gripper empty"],
         "transition": "food.preparation = cut(style)",

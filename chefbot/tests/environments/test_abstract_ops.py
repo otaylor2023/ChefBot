@@ -156,3 +156,15 @@ def test_pantry_is_explicit_and_finite():
     with pytest.raises(ValueError):
         AbstractKitchen({"pantry": {"salt": {"amount": 1, "unit": "pinch"}}})
     assert AbstractKitchen({}).pantry == {}                                  # no pantry listed: nothing to add
+
+
+def test_the_cut_tool_offers_every_style_the_kitchen_checks():
+    """The agent can only pick a style the tool names: a style missing from the description is one it can't ask for
+    (8 Dec: "cut into wedges" became "quarter" and the final check failed)."""
+    import re
+    from pathlib import Path
+    import yaml
+    from chefbot.environments.abstract_ops import CUT_STYLES
+    sk = yaml.safe_load((Path(__file__).resolve().parents[2] / "skills/cut/robotapi_v1/skill.yaml").read_text())
+    text = yaml.safe_dump(sk)
+    assert all(re.search(rf"\b{s}\b", text) for s in CUT_STYLES), [s for s in CUT_STYLES if not re.search(rf"\b{s}\b", text)]

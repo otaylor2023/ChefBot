@@ -1,10 +1,10 @@
 {
  "id": "kitchen-chefbot-robocasa-abstract",
  "version": 1,
- "captured_at": "2026-12-08T14:21:47-08:00",
+ "captured_at": "2026-12-08T15:38:53-08:00",
  "capability_profile": "chefbot_robocasa_abstract",
  "notes": [
-  "GENERATED from ChefBot robocasa-abstract-mode@7763178 (sim_integration/dump_robocasa_profile.py --library chefbot_abstract): the RoboCasa kitchen, layout 2, in ABSTRACT cooking mode. Foods with a 3D model (ONE of each), plus a finite ABSTRACT pantry (chefbot/libraries/chefbot_abstract/pantry.yaml): items represented only as state.",
+  "GENERATED from ChefBot robocasa-abstract-mode@85a6194 (sim_integration/dump_robocasa_profile.py --library chefbot_abstract): the RoboCasa kitchen, layout 2, in ABSTRACT cooking mode. Foods with a 3D model (ONE of each), plus a finite ABSTRACT pantry (chefbot/libraries/chefbot_abstract/pantry.yaml): items represented only as state.",
   "SIMULATION: nothing here is a real pantry."
  ],
  "staples": [],

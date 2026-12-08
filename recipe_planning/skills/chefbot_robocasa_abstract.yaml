@@ -1,17 +1,17 @@
 # GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)
 name: chefbot_robocasa_abstract
-version: '7763178'
+version: 85a6194
 environment: simulation
 agent: ChefBot LLM planner + executor in RoboCasa (PandaOmron)
 default_status: unsupported
 evidence:
-- generated from ChefBot robocasa-abstract-mode@7763178 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
+- generated from ChefBot robocasa-abstract-mode@85a6194 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
 generated_by: sim_integration/dump_robocasa_profile.py
 scope: RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot
 source:
   repo: ChefBot
   branch: robocasa-abstract-mode
-  commit: '7763178'
+  commit: 85a6194
   library: chefbot_abstract
   files:
   - chefbot/libraries/chefbot_abstract/{library,kitchen_robocasa,skills_robocasa,timing}.yaml
@@ -674,7 +674,7 @@ abstract:
     cut:
       params:
         id: a visible modelled food
-        style: chop | dice | slice | mince | cube | halve | quarter | julienne | grate | shred | cut
+        style: chop | dice | slice | mince | cube | halve | quarter | julienne | grate | shred | wedge | cut
       requires:
       - the food is a modelled food in the kitchen
       - raw (cook state raw)

@@ -22,7 +22,7 @@ args:
     description: A visible food, e.g. "tomato".
   style:
     type: string
-    description: chop, dice, slice, mince, cube, halve, quarter, julienne, grate, shred or cut (as the recipe says).
+    description: chop, dice, slice, mince, cube, halve, quarter, julienne, grate, shred, wedge or cut (the recipe's own word; "cut into wedges" is wedge).
   wait:
     type: boolean
     description: >-
