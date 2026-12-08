@@ -45,7 +45,7 @@ def _env() -> dict:
     return env
 
 
-def _stage(name: str, cmd: list[str], cwd: Path, log: Path, code_map: Path | None = None) -> str:
+def _stage(name: str, cmd: list[str], cwd: Path, log: Path, code_map: Path | None = None, may_fail: bool = False) -> str:
     if code_map:   # same command, run under codemap.py, which records the repo code each step uses
         cmd = [cmd[0], str(REPO / "chefbot" / "scripts" / "codemap.py"), str(code_map), "--"] + cmd[1:]
     print(f"\n== {name}\n   {' '.join(cmd)}", flush=True)
@@ -56,7 +56,10 @@ def _stage(name: str, cmd: list[str], cwd: Path, log: Path, code_map: Path | Non
     print(f"   {time.time() - t:.0f} s, exit {p.returncode}  (output: {log})")
     if p.returncode != 0:
         print("\n".join("   | " + line for line in out.strip().splitlines()[-15:]))
-        raise SystemExit(f"stage '{name}' failed")
+        # the cook stage exits 1 when the dish fails its ground-truth check: the run still ended and has a verdict,
+        # so its summary and trace are still written (artifacts are separate from whether the dish succeeded)
+        if not (may_fail and re.search(r"^ground truth: ", out, re.M)):
+            raise SystemExit(f"stage '{name}' failed")
     return out
 
 
@@ -128,7 +131,7 @@ def main(argv=None) -> int:
     out = _stage("3. plan and cook", [py, "-m", "chefbot.scripts.run_agent", "--task", str(job), "--env", a.env,
                                       "--plan-from", "prompt", "--narrate", "--operator", "continue", "--seed", str(a.seed),
                                       "--max-cost", str(a.max_cost)] + (["--video"] if a.video else []), REPO, logs / "3_cook.txt",
-                 logs / "code_3.json" if a.code_map else None)
+                 logs / "code_3.json" if a.code_map else None, may_fail=True)
     run_dir = re.search(r"^conversation: (.+)/conversation\.html$", out, re.M)
     verdict = re.search(r"^ground truth: (.+)$", out, re.M)
     line = re.search(r"^\S+ · .+$", out, re.M)
