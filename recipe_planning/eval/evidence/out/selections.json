@@ -1,0 +1,52 @@
+[
+ {
+  "session": "20261206_134106_e35a",
+  "selection": "select_7_r_133621ba",
+  "ir_model_calls": 2,
+  "first_attempt": "extract failed",
+  "final": "valid",
+  "ir_s": 130.9,
+  "ir_cost_usd": 0.0195,
+  "handoff": "exploratory"
+ },
+ {
+  "session": "20261206_134106_e35a",
+  "selection": "select_8_r_133621ba",
+  "ir_model_calls": 0,
+  "first_attempt": "cache reuse",
+  "final": "already in this session (valid); reused",
+  "ir_s": 0.0,
+  "ir_cost_usd": 0,
+  "handoff": "blocked"
+ },
+ {
+  "session": "20261206_142228_9b45",
+  "selection": "select_1_r_14a3b841",
+  "ir_model_calls": 1,
+  "first_attempt": "ok",
+  "final": "valid (56.7s in all)",
+  "ir_s": 56.7,
+  "ir_cost_usd": 0.0084,
+  "handoff": "blocked"
+ },
+ {
+  "session": "20261206_164954_0b35",
+  "selection": "select_1_r_d55f6ca4",
+  "ir_model_calls": 2,
+  "first_attempt": "extract failed: truncated: length after 16000 output tokens (12677 rea",
+  "final": "valid (146.7s in all)",
+  "ir_s": 146.7,
+  "ir_cost_usd": 0.020986,
+  "handoff": "exploratory"
+ },
+ {
+  "session": "20261206_191855_a45c",
+  "selection": "select_2_r_5f3e7711",
+  "ir_model_calls": 2,
+  "first_attempt": "extract failed: truncated: length after 16000 output tokens (9552 reas",
+  "final": "extraction_errors (143.8s in all)",
+  "ir_s": 143.8,
+  "ir_cost_usd": 0.021376,
+  "handoff": "exploratory"
+ }
+]
