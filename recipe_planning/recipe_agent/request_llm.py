@@ -70,6 +70,19 @@ def _norm_value(kind: str, value: str) -> str:
     return v
 
 
+NEGATOR = (r"(?<![\w-])(?:no|not|without|avoid|avoiding|skip|hold|minus|except|free of|allergic to|allergy to|hate|"
+           r"dislike|don'?t|can'?t|won'?t|nothing with|leave out|out the)(?!-)\b")
+
+
+def _negated(text: str, value: str) -> bool:
+    """The request's own words exclude this ingredient: a negator before it ("no tomato", "without the tomatoes",
+    "allergic to nuts") or "<it>-free". A hyphenated method word is not a negation ("no-cook tomato side")."""
+    t = (text or "").lower()
+    head = re.escape(value.split()[0]) if value else ""
+    v = rf"\b{re.escape(value)}\w*" if value else ""
+    return bool(value) and bool(re.search(rf"{NEGATOR}[^.;!?]{{0,40}}?{v}", t) or re.search(rf"\b{head}\w*[- ]free\b", t))
+
+
 def to_request(text: str, data: dict, request_id: str | None = None) -> MealRequest:
     """Model JSON -> MealRequest. Anything outside the vocabulary becomes Unsupported, never a guessed constraint."""
     rid = request_id or "req_" + hashlib.sha256(text.encode()).hexdigest()[:8]
@@ -103,6 +116,9 @@ def to_request(text: str, data: dict, request_id: str | None = None) -> MealRequ
                         "source_text": src, "why": "outside the checkable vocabulary"})
             continue
         if any(x.kind == kind and x.value == value for x in cons):
+            continue
+        if kind == "exclude_ingredient" and not _negated(text, value):
+            assumptions.append(f"not an exclusion: the request does not rule out {value} ('{src[:60]}')")
             continue
         cid = f"c{len(cons) + 1}"
         cons.append(Constraint(id=cid, kind=kind, value=value, force=force, scope=scope, source_text=src, origin="llm"))
