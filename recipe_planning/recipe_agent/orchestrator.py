@@ -425,7 +425,8 @@ class Session:
                                  f"switches", parent=root, t0=tp, output={"pool": pool},
                                  meta={"kind": "code", "fn": "Session._pool", "cause": pe, "children": [ce] if ce else []})
             self._emit("pool")
-        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": self._context(pool)}]
+        messages = [{"role": "system", "content": SYSTEM + (RC_NOTE if _is_rc(self.prof.name) else "")},
+                    {"role": "user", "content": self._context(pool)}]
         result = None
         for step in range(1, LIMITS["steps"] + 1):
             last = step == LIMITS["steps"]
@@ -684,7 +685,10 @@ class Session:
 
     def t_search_corpus(self, query: str, exclude: list[str] | None = None, k: int = 8):
         self.corpus.refresh_catalog()
-        hits = self.corpus.index.search([query], exclude or [], min(int(k), 12))
+        rc = _is_rc(self.prof.name)
+        # A simulated cook: look 3x wider and put the recipes the quick check says can run first (same check as the
+        # cards; no model call), so a runnable dish is not lost below the cut-off. Order within a rank is the search's.
+        hits = self.corpus.index.search([query], exclude or [], min(int(k), 12) * (3 if rc else 1))
         req = self.request()
         out = []
         for i in hits:
@@ -694,6 +698,9 @@ class Session:
                 continue
             self._remember(c)
             out.append(self._summary(c, e["source"], req))
+        if rc:
+            rank = lambda x: 1 if str(x.get("robocasa", "")).startswith("RoboCasa: cannot run") else 0  # noqa: E731
+            out = sorted(out, key=rank)[: min(int(k), 12)]
         self._candidates_event(out)
         return {"query": query, "results": out, "corpus_size": len(self.corpus.entries),
                 "note": "each result is already checked against the current request"}, None
@@ -2348,6 +2355,14 @@ TOOLS = [
         ["message", "items"]),
 ]
 FINAL_TOOLS = [t for t in TOOLS if t["function"]["name"] in ("present", "ask_user")]
+
+RC_NOTE = """
+
+THE COOK IS A SIMULATED ROBOT (RoboCasa). Each result's "robocasa" line is a code check of whether the recipe can run
+in the simulator. Prefer recipes it says can run ("compatible", "no blocker", "ran successfully before") over ones that
+"cannot run", as long as they fit the request; restrictions and the person's words still come first. If none that fits
+can run, say so plainly and still show the best fits. Search again with a different query before giving up on a
+runnable option."""
 
 SYSTEM = """You help a person choose something to cook, using tools over a recipe collection and the web.
 
