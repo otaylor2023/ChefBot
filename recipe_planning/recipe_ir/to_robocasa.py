@@ -65,13 +65,21 @@ FORM_ONLY_CUTS = {"grate", "shred"}
 # abstract mode: a cut word in an ingredient line or step -> the style abstract_ops.cut takes
 CUT_STYLE = [(r"\bmince", "mince"), (r"\bdic(e|ed|ing)\b", "dice"), (r"\bchop", "chop"), (r"\bslic", "slice"),
              (r"\bcub(e|ed|es)\b", "cube"), (r"\bhalv", "halve"), (r"\bquarter", "quarter"), (r"\bjulienn", "julienne"),
-             (r"\bgrat", "grate"), (r"\bshred", "shred"), (r"\bwedges?\b|\bcut\b", "cut")]
+             (r"\bgrat", "grate"), (r"\bshred", "shred"), (r"\bwedges?\b", "wedge"), (r"\bcut\b", "cut")]
 STYLE_OF = {"chop": "chop", "dice": "dice", "slice": "slice", "mince": "mince", "cube": "cube", "halve": "halve",
-            "quarter": "quarter", "julienne": "julienne", "grate": "grate", "shred": "shred"}
+            "quarter": "quarter", "julienne": "julienne", "grate": "grate", "shred": "shred", "wedge": "wedge"}
 PINCH = {"ml": 0.3, "g": 0.35}       # environments/abstract_ops.py PINCH: "to taste" and "a pinch" are one pinch
 NOTE_STEP = re.compile(r"^\s*(?:serve|enjoy|store|leftovers|note|tip|best|reheat|the timing|this (?:will|should)|"
                        r"it (?:will|should)|they (?:will|should)|you (?:can|may|will|should)|if you|when .* (?:is|are) done|"
                        r"gather|set aside|be careful|do not|don.t)\b", re.I)
+# Optional in the recipe only when the line says the whole item is optional; "(plus more if desired)" makes only the
+# extra optional, so the stated amount is required.
+OPTIONAL_LINE = re.compile(r"\boptional\b|\bif (?:you )?(?:like|desired|using|wanted)\b|\bfor (?:serving|garnish)\b", re.I)
+EXTRA_ONLY = re.compile(r"\bplus (?:more|extra)\b|\bmore (?:if|to|for)\b|\bextra (?:if|to|for)\b", re.I)
+# Preparation verbs the IR leaves as "other": with a kept food named, an initial preparation assumption (labelled),
+# as a pre-cut is; never a silent pass.
+PREP_VERBS = re.compile(r"\b(peel(?:ed)?|rinse[d]?|wash(?:ed)?|trim(?:med)?|pat(?:ted)? dry|core[d]?|stem(?:med)?|"
+                        r"hull(?:ed)?|scrub(?:bed)?)\b", re.I)
 HOLDING_VESSEL = re.compile(r"\b(ramekin|small dish|cup)\b", re.I)  # an egg cracked into these first, then slid in  # cheese grated over / into a dish: RoboCasa uses the piece whole (labelled)
 
 
@@ -178,12 +186,18 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                 adapt("stand_in", line, f"{name} -> pantry '{item}'", "the abstract pantry has one item of this kind")
             form = pantry[item].get("form")
             prep = " ".join(ing.get("prep") or [])
-            if form and (prep or _cut_style(line)):
-                adapt("prep_assumption", line, f"{item} is {form} before the run",
+            if prep or _cut_style(line):
+                adapt("prep_assumption", line, f"{item} is {prep or _cut_style(line)} before the run"
+                      + (f" (pantry: {form})" if form else ""),
                       "initial preparation assumption: the pantry holds it already prepared")
+            optional = bool(ing.get("optional")) and OPTIONAL_LINE.search(line) is not None \
+                and EXTRA_ONLY.search(line) is None
+            if ing.get("optional") and not optional:
+                adapt("required", line, f"the stated amount of {item} is required; only the extra is optional",
+                      "the line says 'plus more', not that the item is optional")
             adds.append({"item": item, "line": line, "amount": ing.get("amount"), "unit": ing.get("unit"),
                          "words": [name, item] + [a for a in pantry[item].get("aliases") or []],
-                         "optional": bool(ing.get("optional"))})
+                         "optional": optional})
             mapping.append({"line": line, "kind": None, "how": "abstract", "item": item})
             continue
         if ing.get("optional"):
@@ -249,8 +263,21 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                 status = "abstract" if status == "kept" else status
             ing_line = any(text.strip().lower() == (i.get("source_line") or "").strip().lower()
                            for i in reqs.get("ingredients") or [])
+            named_kept = [k for k in kept if re.search(rf"\b{re.escape(k)}(?:e?s)?\b", text.lower())]
+            pantry_named = [a["item"] for a in adds if _mentions(text, a["words"])]
             for op, sty, n in list(bad):
-                if op == "other" and (ing_line or NOTE_STEP.match(text)):
+                if op == "other" and PREP_VERBS.search(text) and named_kept and not ing_line:
+                    bad.remove((op, sty, n))
+                    verb = PREP_VERBS.search(text).group(1).lower()
+                    status, note = "adapted", f"initial preparation assumption: {', '.join(named_kept)} {verb} before the run"
+                    adapt("prep_assumption", f"{st['id']}: {text}", f"{', '.join(named_kept)}: '{verb}' done before the run",
+                          "initial preparation assumption (as a pre-cut is); not simulated")
+                elif op not in BLOCKING_VERBS and pantry_named:
+                    bad.remove((op, sty, n))      # a garnish / sprinkle of pantry items: added onto the dish
+                    status, note = "abstract", f"{op}: {', '.join(pantry_named)} ADDED onto the dish (abstract)"
+                    adapt("abstract", f"{st['id']}: {text}", f"{', '.join(pantry_named)} added (abstract) instead of "
+                          f"'{op}'", "an abstract pantry addition keeps the recipe's ingredient")
+                elif op == "other" and (ing_line or NOTE_STEP.match(text)):
                     bad.remove((op, sty, n))
                     status, note = "note", ("an ingredient line repeated in the instructions" if ing_line
                                             else "not an action (a tip, a note, or a doneness cue)")
@@ -265,8 +292,14 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                 style = STYLE_OF.get(styles.get("cut") or "") or _cut_style(text) or "cut"
                 for k in named:
                     cuts[k] = cuts.get(k) if cuts.get(k) and style == "cut" else style
-                if not named and any(_mentions(text, a["words"]) for a in adds):
+                if not named and pantry_named:
+                    style_txt = _cut_style(text) or "cut"
                     status, note = "adapted", "the pantry item is prepared before the run (initial preparation assumption)"
+                    adapt("prep_assumption", f"{st['id']}: {text}", f"{', '.join(pantry_named)}: {style_txt} before the run",
+                          "initial preparation assumption: a pantry item is not a RoboCasa object to cut")
+            # a physical step (add, mix in) whose only subjects are pantry items: an abstract add, not a robot move
+            if status == "kept" and pantry_named and not named_kept and set(ops) <= {"transfer", "mix", "season", "add"}:
+                status, note = "abstract", f"{', '.join(pantry_named)} ADDED (abstract): no RoboCasa object to move"
         if bad:
             hard = [(op, sty, n) for op, sty, n in bad if op in BLOCKING_VERBS]
             form_only = [(op, sty) for op, sty, _ in hard if op == "cut" and sty in FORM_ONLY_CUTS]
@@ -330,6 +363,7 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
         req_add = []
         for a in adds:
             if a["optional"]:
+                adapt("omitted", a["line"], "left out (optional in the recipe)", "the recipe line says it is optional")
                 continue
             it = pantry[a["item"]]
             unit = it["unit"]

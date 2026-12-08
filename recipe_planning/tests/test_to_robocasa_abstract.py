@@ -74,3 +74,55 @@ def test_an_ingredient_line_repeated_as_a_step_is_a_note():
     h["steps"].append({"id": "s7", "text": "3 medium onions", "operations": ["other"], "depends_on": []})
     c = convert(h, ABS, ops_of)
     assert c["adapted"]["compatible"] and {s["id"]: s for s in c["steps"]}["s7"]["status"] == "note"
+
+
+SALAD = handoff("Tomato Salad",
+                [("1 tomato (cut into wedges)", "tomato", 1, "count", False), ("1 tablespoon olive oil", "olive oil", 14.787, "ml", False),
+                 ("¼ cup Gremolata (plus more if desired)", "gremolata", 59.15, "ml", True),
+                 ("Fresh basil leaves", "basil", None, None, False)],
+                ["Peel the tomato", "Cut the tomato into wedges", "combine the tomato and olive oil", "Arrange on a plate",
+                 "sprinkle with the gremolata", "top with fresh basil"])
+SALAD["recipe"]["servings"] = 4.0
+SALAD["steps"][0]["operations"] = ["other"]       # as the Recipe IR tags them (the cue words call "peel" a cut style)
+SALAD["steps"][3]["operations"] = ["transfer"]
+
+
+def test_salad_keeps_garnishes_as_abstract_adds_and_the_stated_gremolata():
+    c = convert(SALAD, ABS, ops_of)
+    assert c["adapted"]["compatible"], c["adapted"]["blockers"]
+    by = {a["item"]: a for a in c["abstract"]["add"]}
+    assert by["gremolata"]["amount"] == round(59.15 / 4, 2)              # "(plus more if desired)": only the extra is optional
+    assert any(x["kind"] == "required" and "gremolata" in x["change"] for x in c["adapted"]["adaptations"])
+    assert "basil" in by and not by["basil"]["cooked"]
+    st = {s["text"]: s for s in c["steps"]}
+    assert st["sprinkle with the gremolata"]["status"] == "abstract"      # not omitted: the recipe keeps its garnish
+    assert st["top with fresh basil"]["status"] == "abstract"
+    assert c["abstract"]["cut"] == [{"food": "tomato", "style": "wedge"}]
+    assert not any(x["kind"] == "step_omitted" for x in c["adapted"]["adaptations"])
+
+
+def test_peel_is_a_labelled_preparation_assumption_not_a_silent_pass():
+    c = convert(SALAD, ABS, ops_of)
+    st = {s["text"]: s for s in c["steps"]}
+    assert st["Peel the tomato"]["status"] == "adapted"
+    assert any(x["kind"] == "prep_assumption" and "peel" in x["change"] for x in c["adapted"]["adaptations"])
+    odd = copy.deepcopy(SALAD)                                              # peeling something that isn't here still blocks
+    odd["steps"][0]["text"] = "Peel and pit the mango"
+    odd["steps"][0]["operations"] = ["other"]
+    assert any("mango" in b["subject"] for b in convert(odd, ABS, ops_of)["adapted"]["blockers"])
+
+
+def test_a_pinch_of_salt_added_by_hand_is_abstract_not_a_robot_move():
+    h = copy.deepcopy(ONIONS)
+    h["steps"].insert(3, {"id": "s3b", "text": "add a pinch of salt", "operations": ["transfer"], "depends_on": []})
+    st = {s["id"]: s for s in convert(h, ABS, ops_of)["steps"]}
+    assert st["s3b"]["status"] == "abstract"
+
+
+def test_an_optional_item_left_out_is_labelled():
+    h = copy.deepcopy(SALAD)
+    h["requirements"]["ingredients"][3]["optional"] = True
+    h["requirements"]["ingredients"][3]["source_line"] = "Fresh basil leaves, optional"
+    c = convert(h, ABS, ops_of)
+    assert "basil" not in {a["item"] for a in c["abstract"]["add"]}
+    assert any(x["kind"] == "omitted" and "basil" in x["subject"].lower() for x in c["adapted"]["adaptations"])

@@ -44,7 +44,7 @@ UNITS = {
     "count": ("count", 1.0), "clove": ("count", 1.0), "piece": ("count", 1.0),
 }
 PINCH = {"ml": 0.3, "g": 0.35}          # "pinch" (to taste): this much of a ml or g item; not for counted items
-CUT_STYLES = ("chop", "dice", "slice", "mince", "cube", "halve", "quarter", "julienne", "grate", "shred", "cut")
+CUT_STYLES = ("chop", "dice", "slice", "mince", "cube", "halve", "quarter", "julienne", "grate", "shred", "wedge", "cut")
 DESTINATIONS = ("pan", "pot", "saucepan", "bowl", "plate")
 _EPS = 1e-6
 

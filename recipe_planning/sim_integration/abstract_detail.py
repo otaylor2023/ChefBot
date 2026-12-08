@@ -5,6 +5,7 @@ classified it (kept physical / abstract / note / blocked), the ingredient mappin
 blockers, and writes runs/abstract_detail.json.
 
     python sim_integration/abstract_detail.py URL [URL ...]
+    python sim_integration/abstract_detail.py --reuse SID     # re-convert that conversation's choices (no model call)
 
 A pass here is "detailed-plan compatible", not "executed": only a RoboCasa run's final-state check says the dish
 was made.
@@ -27,7 +28,12 @@ def main(argv=None):
     from recipe_agent import robocasa_bridge as RB
     from recipe_agent.contracts import MealRequest
 
-    s = O.Session.new(kitchen=PROFILE, profile=PROFILE)
+    reuse = urls[1] if urls[:1] == ["--reuse"] else None
+    if reuse:
+        s = O.Session.load(reuse)
+        urls = [s.s["known"][p.name[len("handoff_"):-5]] for p in sorted(s.dir.glob("handoff_*.json"))]
+    else:
+        s = O.Session.new(kitchen=PROFILE, profile=PROFILE)
     s.req = MealRequest(id="abstract-detail", text="", assumptions=["detailed check: no request, capability only"])
     out = []
     for url in urls:
@@ -37,7 +43,7 @@ def main(argv=None):
             continue
         s.s["known"][c.id] = c.url
         s.save()
-        sel = s.select(c.id)
+        sel = (json.loads((s.dir / f"selection_{c.id}.json").read_text()) if reuse else s.select(c.id))
         row = {"url": url, "title": c.title, "cid": c.id, "sid": s.s["id"],
                "eligibility": sel.get("eligibility"), "recipe_ir": sel.get("recipe_ir")}
         try:
