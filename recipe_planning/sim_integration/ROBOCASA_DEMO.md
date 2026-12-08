@@ -37,7 +37,32 @@ http://batcomputer.tail26e5f7.ts.net:8791/back (operator view).
 
 Stop: `pkill -f "recipe_agent serve --host $IP"`; `pkill -f "run_live --host $IP"` (check `curl -s http://$IP:8791/api/active` is `{}` first).
 
-## The journey in our UI
+## The verified demo, from the chat page (the run view)
+
+Start: http://batcomputer.tail26e5f7.ts.net:8765/chat
+
+1. A fresh chat shows "RoboCasa demo": **Use the RoboCasa setup** (loads example `chefbot_robocasa` as setup revision 1).
+2. The setup now shows **Verified demo recipe** (Za'atar Olive Oil Fried Eggs): as published (doesn't run) vs the adapted
+   variant (8 changes, ran once and passed), the changes, and what it was tested with (`sim_integration/verified_demo.json`,
+   written by `record_verified_demo.py` from the run's own start.json/end.json/job.yaml).
+3. **Try verified demo recipe** (`POST /api/robocasa/demo`): the recipe comes from the local catalog (no search), its stored
+   Recipe IR is reused, it is selected = revalidated against THIS conversation's setup, then mapped. The run view opens at
+   `/chat#<sid>/robocasa/<cid>`: Selected recipe → Constraint checks → Adaptations and job → Execution plan → Robot
+   actions → Final-state verification, each waiting / running / completed / blocked / failed. "Same variant as the
+   verified run" = today's job fingerprint equals the verified one (`de0d063d…`); otherwise it says it is not verified.
+4. Tick "I reviewed these 8 changes" → **Start simulation**. Start sends the reviewed fingerprint and setup revision; the
+   server refuses if either changed, if this recipe already has a run, or if the viewer is running any cook. The job is
+   frozen as `chefbot/jobs/ui_<recipe>_<fp8>.yaml`; after the run, the run folder's job.yaml is fingerprinted again.
+5. While it runs: LIVE robot camera (`live.jpg`, written by the recorder about once a second), current step and plan,
+   every tool call with its technical details (the viewer's own trace steps), elapsed time, LLM cost / cap, **Stop**
+   (click twice). After: RECORDED video, each required outcome passed/failed, final kitchen state.
+6. Reload or Back/Forward reconnects to the same run (state is in `runs/agent/<sid>/robocasa_runs.json` and the viewer).
+   Links: our trace (`/flow#<sid>/robocasa/robocasa_<cid>`: map → review+start (viewer id) → end (run id, verdict, cost)),
+   the run ID, ChefBot's back view. **Watch previous verified run** opens the earlier replay; it never starts a run.
+
+Choosing any recipe while the cook is `chefbot_robocasa` opens the same run view after the plan is validated.
+
+## The journey in our UI (first version)
 
 1. Setup: Who's cooking → `chefbot_robocasa (simulation)`; Ingredients → Advanced: load example setup → `chefbot_robocasa`
    → Load as a new revision. (Kitchen = one of each RoboCasa food with a model; no staples.)
@@ -71,6 +96,8 @@ Stop: `pkill -f "recipe_agent serve --host $IP"`; `pkill -f "run_live --host $IP
 | `2026-12-07_194940_web_frittata_robocasa_s0` | RoboCasa, same job, `--library chefbot` (what the viewer's /api/start uses) | FAILURE: 7/7 plan steps done; missing `cheese: cook state = cooked` (served at 2:31 of heat; cheese is cooked at 3:00) | video 25 MB, report, conversation; trace rebuilt after the fact | $0.587 |
 | `2026-12-07_200351_ui_za_atar_olive_oil_fried_eggs_robocasa_s0` | **our UI** → map → reviewed 8 changes → Run → viewer /api/start (library chefbot, seed 0) | **SUCCESS**: egg on the plate, set (2:30 of heat), burners off, fridge closed | video 27 MB, report, conversation, trace page, replay | $0.322 |
 
+| `2026-12-07_213618_ui_za_atar_olive_oil_fried_eggs_de0d063d_robocasa_s0` | **run view**: fresh chat → RoboCasa setup (rev 1) → Try verified demo recipe → reviewed 8 changes → Start simulation (same fingerprint as the verified run) | **SUCCESS**: egg on the plate, set (2:30 of heat), burners off, fridge closed; executed exactly the reviewed variant | live frames, video, trace, replay | $0.324 |
+
 Blocked before execution (no job written, no Run button): Sweet Potato Breakfast with Fried Eggs (themediterraneandish):
 roasted sweet potato and Urfa biber have no model; two cut steps (halve, cut a pocket).
 
@@ -80,7 +107,7 @@ Replay: http://batcomputer.tail26e5f7.ts.net:8791/?replay=2026-12-07_200351_ui_z
 `MUJOCO_GL=egl PYTHONPATH=$PWD $PY -m chefbot.scripts.cook "za atar fried eggs" --job chefbot/jobs/ui_za_atar_olive_oil_fried_eggs.yaml --env robocasa --library chefbot --video --max-cost 2`
 (a run started that way, or from the viewer's own front, is NOT recorded in the shared ledger: add it by hand).
 
-Shared spend after these: $3.36 of $20 (13 ledger rows, including a reconcile row for the Mac recipe ledger's $1.1261).
+Shared spend after these: $3.69 of $20 (18 ledger rows, including a reconcile row for the Mac recipe ledger's $1.1261).
 
 ## Known gaps
 

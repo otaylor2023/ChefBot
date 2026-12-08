@@ -1185,7 +1185,7 @@ function rvCam(P,started,running){const cam=$("#rv-cam");if(!cam)return;const r=
  else{vid.hidden=true;lbl.className="lbl";lbl.lastChild.textContent=img.src?"LAST FRAME":"NO VIDEO";note.textContent=img.src?"Last frame before the run stopped":"";if(!img.src)ph.textContent="No video for this run."}}
 function curStep(r){const plan=r.plan||[],b=(r.beats||[]).slice(-1)[0];let i=b?plan.findIndex(p=>p.id===b.step):-1;
  if(i<0)i=plan.findIndex(p=>p.status!=="done"&&p.status!=="skipped");return {plan,b,i}}
-function rvSide(P,started){const r=P.run||{};if(!started){const v=P.demo&&P.conversion&&P.demo.recipe.url==P.conversion.recipe.url;
+function rvSide(P,started){const r=P.run||{};if(!started&&!(P.conversion&&P.conversion.adapted.compatible))return "";if(!started){const v=P.demo&&P.conversion&&P.demo.recipe.url==P.conversion.recipe.url;
   return `<div class="rv-card"><h4>What happens when you start</h4><ol class="pl">${["ChefBot's planner writes an execution plan for this kitchen","The robot carries it out, one tool call at a time","The final kitchen state is checked against the job's required outcomes"].map((t,i)=>`<li><i>${i+4}</i><span>${t}</span></li>`).join("")}</ol>
    ${v?`<p class="small" style="margin:12px 0 0">This recipe has a previous verified run (below). Starting a new simulation is separate from watching it.</p>`:""}</div>`}
  const {plan,b,i}=curStep(r),ended=r.status!="running";
