@@ -254,4 +254,4 @@ def _key(name: str) -> str:
 
 
 def _fmt(x: float) -> str:
-    return f"{x:.1f}".rstrip("0").rstrip(".") if abs(x - round(x)) > 1e-9 else str(int(round(x)))
+    return f"{round(x, 2):g}"  # as the job's rules state it (recipe_ir/to_robocasa.py rounds to 0.01)

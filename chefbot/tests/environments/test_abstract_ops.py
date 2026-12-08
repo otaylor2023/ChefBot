@@ -60,7 +60,7 @@ def test_add_checks_quantity_decrements_the_pantry_and_fills_the_destination():
     k.add("olive oil", 1, "tbsp", "pan", view())
     assert k.pantry["olive oil"].amount == pytest.approx(30 - 14.787)
     assert k.contents["pan"]["olive oil"] == pytest.approx(14.787)
-    assert "pantry: olive oil 15.2 ml left of 30 (abstract)" in k.facts(view())
+    assert "pantry: olive oil 15.21 ml left of 30 (abstract)" in k.facts(view())
     assert any(l.startswith("pan: contains olive oil (14.8 ml") for l in k.facts(view()))
     with pytest.raises(AbstractError) as e:                                  # 15.2 ml left: 2 tbsp is too much
         k.add("olive oil", 2, "tbsp", "pan", view())
