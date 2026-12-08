@@ -192,7 +192,7 @@ def demo_select(s) -> dict:
 _QC: dict = {}
 
 
-def quick_check(s, cand, req=None) -> dict:
+def quick_check(s, cand, req=None, full: bool = False) -> dict:
     """RoboCasa compatibility from what is already known about the recipe (its page's ingredient list and step text,
     or a valid Recipe IR if this conversation has one): the same converter the job uses, run on a handoff built in
     memory. No model call. status: verified (the recorded demo recipe) | compatible (no blocker, from a detailed
@@ -209,11 +209,13 @@ def quick_check(s, cand, req=None) -> dict:
             bl = [{"subject": b["subject"][:80], "why": b["why"][:140]} for b in a["blockers"]]
             st = "incompatible" if bl else "compatible" if detailed else "needs_check"
             _QC[key] = {"status": st, "basis": basis, "blockers": bl[:8], "n_blockers": len(bl),
-                        "adaptations": len(a["adaptations"])}
+                        "adaptations": len(a["adaptations"]), "_all": bl}
         except Exception as e:                       # the quick check is a filter: when it can't run, check in detail
             _QC[key] = {"status": "needs_check", "basis": basis, "blockers": [], "n_blockers": 0, "adaptations": None,
                         "error": f"{type(e).__name__}: {e}"[:200]}
-    out = dict(_QC[key])
+    out = {k: v for k, v in _QC[key].items() if k != "_all"}
+    if full:
+        out["all_blockers"] = _QC[key].get("_all", [])
     demo = verified_demo()
     if demo and cand.url == demo["recipe"]["url"]:
         out.update(status="verified", verified_run=demo["run"], demo_adaptations=len(demo["adaptations"]))
