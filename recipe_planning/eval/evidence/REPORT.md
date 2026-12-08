@@ -203,8 +203,8 @@ Checks over prose, chips, tags or Details are marked **not applicable** for the 
    says nothing about what the guard missed.
 9. Then write the other 48 fresh cases. That gives a sample big enough for rates.
 
-Total model spend for steps 3–6: about $0.30 typical, $0.65 worst (agent-only $0.11/$0.22, injected $0.01/$0.02). Mac recipe ledger $1.13; shared total across sessions $3.36 of the
-$20 approval (RoboCasa runbook, 2026-12-07), more if the RoboCasa session runs again.
+Total model spend for steps 3–6: about $0.30 typical, $0.65 worst (agent-only $0.11/$0.22, injected $0.01/$0.02). Mac recipe ledger $1.13; shared total across sessions $3.69 of the
+$20 approval (Batcomputer shared ledger, per the RoboCasa session, 2026-12-07 late).
 
 ## 6. Draft answer: "What did the agent loop improve, what still fails, and how do we know?"
 
