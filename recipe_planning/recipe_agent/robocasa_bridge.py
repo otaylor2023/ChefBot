@@ -127,6 +127,14 @@ def map_selection(sid: str, cid: str) -> dict:
     for r in sel.get("unresolved_requirements") or []:
         conv["adapted"]["blockers"].append({"kind": "request", "subject": r, "why": "a hard requirement from your "
                                             "request is not confirmed for this recipe", "change_needed": "drop or confirm it"})
+    # a hard request constraint the recipe VIOLATES (a vegan request and butter, an excluded ingredient) is never mapped
+    # away either: the RoboCasa variant changes the kitchen and the cook, not what the person asked for. Pantry items
+    # are ordinary recipe ingredients here, so an abstract butter conflicts with vegan as much as a modelled one.
+    for b in h.get("remaining_blockers") or []:
+        if b.get("dimension") in ("dietary", "request") and b.get("verdict") == "fail":
+            conv["adapted"]["blockers"].append({"kind": "request", "subject": b.get("subject") or b.get("constraint_id"),
+                                                "why": b.get("explanation") or "conflicts with your request",
+                                                "change_needed": "a recipe without it, or drop the requirement"})
     if conv["adapted"]["blockers"]:
         conv["adapted"]["compatible"], conv["job"], conv["job_name"] = False, None, None
     conv["handoff_file"] = hf.name

@@ -104,6 +104,22 @@ def test_unconfirmed_hard_requirement_blocks_the_mapping(env):
     assert any(b["subject"] == "vegan" for b in c["adapted"]["blockers"])
 
 
+
+def test_a_violated_hard_diet_constraint_blocks_the_mapping(env):
+    """A vegan request and a recipe with eggs: the handoff's dietary blocker is never mapped away by the variant."""
+    f = env["d"] / f"handoff_{env['cid']}.json"
+    h = json.loads(f.read_text())
+    h["remaining_blockers"] = [{"dimension": "dietary", "verdict": "fail", "constraint_id": "c1", "subject": "4 large eggs",
+                                "explanation": "'eggs' conflicts with vegan", "change_needed": "x"},
+                               {"dimension": "inventory", "verdict": "fail", "constraint_id": "kitchen:i2", "subject": "egg",
+                                "explanation": "egg: needs 4, kitchen has 1", "change_needed": "x"}]
+    f.write_text(json.dumps(h))
+    c = RB.map_selection(env["sid"], env["cid"])
+    assert c["adapted"]["compatible"] is False and c["job"] is None
+    bl = c["adapted"]["blockers"]
+    assert any(b["kind"] == "request" and "vegan" in b["why"] for b in bl)
+    assert not any("kitchen has 1" in b["why"] for b in bl)        # a kitchen gap is still the variant's to adapt
+
 # ---------------------------------------------------------------- prepare: cheap check first, progress, cancel
 class _Cand:
     id, title, url, ir_status, ir, content_hash = "r_x", "Noodles", "https://example.org/noodles", "none", None, "h"
