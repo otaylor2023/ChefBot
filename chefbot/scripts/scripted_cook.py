@@ -24,6 +24,8 @@ Macros:
   ("door", fixture, "open" | "close")
   ("pour", container, dest)    pick up the container (unless held), carry it to dest and pour it out there
   ("crack", egg, vessel)       pick up the egg (unless held), stand in front of the vessel holding it, crack it in
+  ("cut", food, style)         ABSTRACT (chefbot_abstract library): stand at the food, gripper empty, cut it
+  ("add", item, amt, unit, into)  ABSTRACT: stand at the container, gripper empty, add a measured pantry item
 """
 
 from __future__ import annotations
@@ -79,6 +81,23 @@ SCRIPTS: dict[str, list[tuple]] = {
         ("move", "pan", "burner"), ("move", "cheese", "pan"), ("crack", "egg", "pan"), ("pick", "whisk"),
         ("stir", "pan", 35), ("put_down", "counter"), ("burner", "on"),
         ("wait_for", r"cheese: cook state = cooked", 300), ("burner", "off"), ("pour", "pan", "plate", ("egg", "cheese")),
+    ],
+    # Abstract cooking mode (chefbot_abstract library, environments/abstract_ops.py): the cut and the measured adds
+    # are state only. Job ui_abs_caramelized_onions: converted from a hand-written handoff of Budget Bytes'
+    # Caramelized Onions (recipe_planning/tests/test_to_robocasa_abstract.py ONIONS), scaled to one onion.
+    "ui_abs_caramelized_onions": [
+        ("cut", "onion", "slice"), ("move", "pan", "burner"), ("add", "olive oil", 4.93, "ml", "pan"),
+        ("add", "butter", 4.93, "ml", "pan"), ("move", "onion", "pan"), ("burner", "on"),
+        ("add", "salt", 0.82, "ml", "pan"), ("wait_for", r"onion: cook state = cooked", 360), ("burner", "off"),
+        ("pour", "pan", "plate", ("onion",)),
+    ],
+    # Negative: every tool is called, but the fat and salt go onto the plate after the onion is served (raw on the
+    # plate, not cooked in): the final check must fail on the dish state.
+    "ui_abs_caramelized_onions_late_fat": [
+        ("cut", "onion", "slice"), ("move", "pan", "burner"), ("move", "onion", "pan"), ("burner", "on"),
+        ("wait_for", r"onion: cook state = cooked", 360), ("burner", "off"), ("pour", "pan", "plate", ("onion",)),
+        ("add", "olive oil", 4.93, "ml", "plate"), ("add", "butter", 4.93, "ml", "plate"),
+        ("add", "salt", 0.82, "ml", "plate"),
     ],
     "fruit_plate": [("move", "banana", "plate"), ("move", "kiwi", "plate"), ("move", "strawberry", "plate")],
 }
@@ -194,6 +213,24 @@ class Driver:
                         self.held = None
                         return True
         raise Failure("no_placement", f"{self.held} -> {dest}")
+
+    def abstract(self, op: str, *args) -> None:
+        """An abstract cut / add: the gripper empty (put down what it holds), stand at the target, call the tool."""
+        if self.held is not None:
+            self.put_down("counter")
+        target = self.name(args[0] if op == "cut" else args[3])
+        for _ in range(_TRIES):
+            stands = [(target, target)] + ([("stove", target)] if target == "pan" and self.burner else [])
+            for where, stand in stands:
+                if not (self.look(where, target, "burner") and self.call("align", id=stand).success):
+                    continue
+                r = (self.call("cut", id=target, style=args[1]) if op == "cut" else
+                     self.call("add_ingredient", item=args[0], amount=args[1], unit=args[2], into=target))
+                if r.success:
+                    return
+                if r.error != "unreachable" and "out of arm reach" not in (r.message or ""):
+                    raise Failure("abstract_refused", f"{op} {args}: {r.message}")
+        raise Failure("abstract_unreachable", f"{op} {args}")
 
     def crack(self, dest: str) -> None:
         """The held egg cracked into dest: aligned in front of it, holding the egg, as place_on stands to place."""
@@ -331,6 +368,8 @@ class Driver:
                 self.pour(*args)
             elif op == "door":
                 self.door(*args)
+            elif op in ("cut", "add"):
+                self.abstract(op, *args)
             elif op == "crack":
                 if self.held != self.name(args[0]):
                     self.pick(args[0])
@@ -360,6 +399,8 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, vide
 
     # The agent's robot skills plus the chefbot library's crack (offered only where the env and library allow it).
     extra = [skills.load("crack/robotapi_v1")] if env == "robocasa" else []
+    if env == "robocasa" and {"cut", "add_ingredient"} <= set(library.load().tools):  # chefbot_abstract
+        extra += [skills.load("cut/robotapi_v1"), skills.load("add_ingredient/robotapi_v1")]
     registry = ToolRegistry(world.robot, world.detector, world.world_map, AgentConfig.load(),
                             robot_skills=list(SKILLS.values()) + extra)
     run_dir = out / f"{name}_{env}_s{seed}"
