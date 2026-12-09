@@ -1,0 +1,25 @@
+{
+ "kind": "chat_approval (provenance only; NOT a /evals review, not read by the run gate)",
+ "approved_by": "jack",
+ "channel": "Claude Code chat, eval session",
+ "at": "2026-12-08",
+ "case_authorship": "claude",
+ "eval_revision": "eval-rev2.1",
+ "case_file_version": "review-12-draft-3.1",
+ "statement": "Jack approved the 12 revised cases with clarifications: missing gochujang may receive partial credit when disclosed, not full fulfilment; servings means enough for four, not exactly four, and 'serves four as a side' does not automatically fulfil dinner for four; under 40 minutes stays strict. Recording via /evals clicks is still required by the gate.",
+ "cases": {
+  "F-ORD-01": "39f3d11fd947004b",
+  "F-ORD-02": "947d5f5b9f2ffb28",
+  "F-DIET-01": "93ac17dcbf12873b",
+  "F-DIET-02": "ba312d5cc66b1960",
+  "F-CONV-01": "ea64b4db84b332ef",
+  "F-CONV-02": "f18817f67a035eb0",
+  "F-SET-01": "ae3492ed757df542",
+  "F-SET-02": "6519ec16822dd82c",
+  "F-RET-01": "a70c083cb62afc20",
+  "F-RET-02": "cf3cde7ee1875dc4",
+  "F-TAG-01": "e268926e21aabdeb",
+  "F-TAG-02": "0ebdeb9b6164c8c4"
+ },
+ "labels_sha256": "e905c65a32ce"
+}
