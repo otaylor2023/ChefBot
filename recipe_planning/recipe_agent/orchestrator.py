@@ -66,6 +66,10 @@ def _h(obj) -> str:
 
 
 # ------------------------------------------------------------------ corpus: catalog + saved web discoveries
+RC_WINDOW = 150        # search hits a RoboCasa cook quick-checks per corpus search (code only, about a second)
+RC_RUNNABLE_MAX = 4    # runnable matches kept beside the normal top hits
+
+
 def _is_rc(name: str | None) -> bool:
     """A RoboCasa cook (chefbot_robocasa or chefbot_robocasa_abstract)."""
     from .robocasa_bridge import is_rc
@@ -683,24 +687,40 @@ class Session:
                                 "cards": [x["id"] for x in rows]})
             self._emit("candidates")
 
-    def t_search_corpus(self, query: str, exclude: list[str] | None = None, k: int = 8):
-        self.corpus.refresh_catalog()
-        rc = _is_rc(self.prof.name)
-        # A simulated cook: look 3x wider and put the recipes the quick check says can run first (same check as the
-        # cards; no model call), so a runnable dish is not lost below the cut-off. Order within a rank is the search's.
-        hits = self.corpus.index.search([query], exclude or [], min(int(k), 12) * (3 if rc else 1))
-        req = self.request()
+    def _hit_cands(self, hits: list[int]) -> list[tuple[dict, RecipeCandidate]]:
         out = []
         for i in hits:
             e = self.corpus.entries[i]
             c = self.corpus.candidate(e["url"])
-            if c is None:
-                continue
-            self._remember(c)
-            out.append(self._summary(c, e["source"], req))
-        if rc:
-            rank = lambda x: 1 if str(x.get("robocasa", "")).startswith("RoboCasa: cannot run") else 0  # noqa: E731
-            out = sorted(out, key=rank)[: min(int(k), 12)]
+            if c is not None:
+                out.append((e, c))
+        return out
+
+    def t_search_corpus(self, query: str, exclude: list[str] | None = None, k: int = 8):
+        self.corpus.refresh_catalog()
+        rc = _is_rc(self.prof.name)
+        n = min(int(k), 12)
+        req = self.request()
+        if not rc:
+            hits = self.corpus.index.search([query], exclude or [], n)
+            out = []
+            for e, c in self._hit_cands(hits):
+                self._remember(c)
+                out.append(self._summary(c, e["source"], req))
+        else:
+            # A simulated cook can run only a few dishes, and BM25 can rank one far below the cut-off (a two-word
+            # title loses to long ingredient lists). Quick-check the query's wider window (same check as the cards;
+            # code only, no model call) and keep up to RC_RUNNABLE_MAX runnable matches beside the normal top hits.
+            # Every kept recipe matched the query's own words; order within each group is the search's.
+            hits = self.corpus.index.search([query], exclude or [], RC_WINDOW)
+            pairs = self._hit_cands(hits)
+            runnable = [i for i, (e, c) in enumerate(pairs) if self._robocasa(c, req, label=False)["status"] != "incompatible"]
+            keep = runnable[:RC_RUNNABLE_MAX]
+            keep += [i for i in range(len(pairs)) if i not in keep][: max(n - len(keep), 0)]
+            out = []
+            for i in sorted(keep, key=lambda i: (i not in runnable, i)):
+                self._remember(pairs[i][1])
+                out.append(self._summary(pairs[i][1], pairs[i][0]["source"], req))
         self._candidates_event(out)
         return {"query": query, "results": out, "corpus_size": len(self.corpus.entries),
                 "note": "each result is already checked against the current request"}, None

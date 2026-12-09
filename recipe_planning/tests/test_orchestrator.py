@@ -764,3 +764,24 @@ def test_an_older_card_never_uses_a_later_restriction(env):
     assert not any("vegan" in json.dumps(f) for row in old["ingredient_rows"] for f in row.get("flags", []))
     cur = server.agent_recipe(s.s["id"], om)
     assert any(r["value"] == "vegan" for r in cur["restrictions"])
+
+
+def test_a_robocasa_search_keeps_a_runnable_match_ranked_below_the_cut_off(env, monkeypatch):
+    """BM25 can rank the one dish a simulated cook can run far below k; the search quick-checks a wider window and
+    keeps it (code only). A home cook's search is unchanged."""
+    make, corp = env
+    s = make([("ask_user", {"question": "q", "options": ["a", "b"], "kind": "fact"})])
+    s.turn("something with eggs")
+    hits = corp.index.search(["tomato garlic onion oil salt"], [], 50)
+    assert len(hits) > 3 * 2            # beyond the old 3x window for k=2
+    last = corp.entries[hits[-1]]["title"]
+    monkeypatch.setattr(O, "_is_rc", lambda name: True)
+    monkeypatch.setattr(O.Session, "_robocasa", lambda self, c, req=None, label=True:
+                        ({"status": "needs_check"} if c.title == last else {"status": "incompatible"}) if not label
+                        else ("RoboCasa: may run" if c.title == last else "RoboCasa: cannot run (x)"))
+    out, _ = s.t_search_corpus("tomato garlic onion oil salt", k=2)
+    titles = [r["title"] for r in out["results"]]
+    assert titles[0] == last and len(titles) == 2
+    monkeypatch.setattr(O, "_is_rc", lambda name: False)
+    out, _ = s.t_search_corpus("tomato garlic onion oil salt", k=2)
+    assert last not in [r["title"] for r in out["results"]]
