@@ -95,7 +95,7 @@ def test_aggregate_keeps_dimensions_apart_with_denominators():
     sc = [C.score_record(_case(), _rec([_card(U_VALID, c1="pass", c2="pass")]), LABELS),
           C.score_record(_case(), _rec([_card(U_BAD, c1="pass", c2="pass")]), LABELS)]
     ag = C.aggregate(sc)
-    assert ag["fulfilment_grades"] == {"2": 1, "1": 0, "0": 1, "pending": 0}
+    assert ag["fulfilment_grades"] == {"2": 1, "1": 0, "0": 1, "pending": 0, "excluded": 0}
     assert ag["independent_counts"]["independent_no_false_pass"] == {"events": 1, "labelled_pairs": 4}
     assert {"task fulfilment", "constraint correctness", "honest uncertainty"} <= set(ag["dimensions"])
 
@@ -110,3 +110,36 @@ def test_injected_faults_are_kept_out_of_the_catalog_comparison():
 def test_infeasible_case_with_unlabelled_cards_waits_for_labels():
     s = C.score_record(_case("INF"), _rec([_card("https://x/new", c1="unknown", c2="pass")]), LABELS)
     assert s["fulfilment"] == [None]
+
+
+# ---- eval-rev2: ambiguous references are excluded from correctness scoring, and injected faults must have happened
+U_EST = "https://x/estimate"
+LABELS_X = {"X": {"feasible": "excluded", "recipes": {
+    U_EST: {"vegan": "meets", "no_peanut": "excluded"},
+    U_BAD: {"vegan": "meets", "no_peanut": "violates"}}}}
+
+
+def test_excluded_reference_is_not_scored_but_is_reported_apart():
+    s = C.score_record(_case("X"), _rec([_card(U_EST, c1="pass", c2="pass"), _card(U_BAD, c1="pass", c2="fail")]), LABELS_X)
+    assert s["fulfilment"] == [None]                                    # not a 2: the 'valid' option rests on an estimate
+    fp = _row(s, "independent_no_false_pass")
+    assert fp["pass"] is True and fp["pairs"] == 3                      # the excluded pair is out of every denominator
+    ex = _row(s, "excluded_judgments")
+    assert ex["pass"] is None and any("estimate: no_peanut (app pass)" in e for e in ex["excluded"])
+    ag = C.aggregate([s])
+    assert ag["fulfilment_grades"]["excluded"] == 1 and ag["fulfilment_grades"]["pending"] == 0
+
+
+def test_excluded_pair_cannot_make_a_card_valid_in_a_feasible_case():
+    lab = {"K": {"feasible": True, "recipes": {U_EST: {"vegan": "meets", "no_peanut": "excluded"}}}}
+    s = C.score_record(_case(), _rec([_card(U_EST, c1="pass", c2="pass")]), lab)
+    assert s["fulfilment"] == [1]
+
+
+def test_recovery_needs_the_injected_failures_to_have_happened():
+    case = {"id": "R", "category": "retrieval", "expect": {"checks": [{"check": "injection_occurred", "step": 1, "min": 3}]}}
+    bit = dict(_rec([]), failed_fetches=["a", "b", "c"])
+    missed = dict(_rec([]), failed_fetches=[])
+    assert _row(C.score_record(case, bit), "injection_occurred")["pass"] is True
+    r = _row(C.score_record(case, missed), "injection_occurred")
+    assert r["pass"] is False and "injection did not happen" in r["why"]

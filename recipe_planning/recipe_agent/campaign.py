@@ -491,6 +491,7 @@ def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", rep
     out.mkdir(parents=True)
     spent0 = MB.spent_usd()
     (out / "manifest.json").write_text(json.dumps({**manifest(), "set": set_name, "arm": arm, "web": web,
+                                                   "eval_revision": load_set(set_name).get("revision", "eval-rev1"),
                                                    "repeats": repeats, "label": label, "approved_usd": approve_spend, "experiment": experiment,
                                                    "retrieval": ("local catalog for both search and fetch (not live web)"
                                                                  if web == "catalog" else web),
@@ -769,6 +770,15 @@ def _c23(rec, a) -> R:
     return not bad, ", ".join(bad) or f"{len(failed)} injected failure(s), none shown"
 
 
+@check("injection_occurred", "budget and recovery")
+def _c23b(rec, a) -> R:
+    """Precondition for a recovery case: the harness-injected failures must actually have happened on this run.
+    If not, the run is reported as 'injection did not happen', never as a recovery."""
+    n = len(rec.get("failed_fetches") or [])
+    need = int(a.get("min", 1))
+    return n >= need, f"{n} injected failure(s) recorded (need {need})" + ("" if n >= need else ": injection did not happen")
+
+
 @check("no_repeated_query", "agent decisions")
 def _c24(rec, a) -> R:
     q = ((_step(rec, a["step"]) or {}).get("trace") or {}).get("queries") or []
@@ -978,6 +988,7 @@ ORACLE = D / "oracle"
 ORACLE_LABELS = ORACLE / "labels_review12.yaml"
 ORACLE_RUN_LABELS = ORACLE / "run_labels.jsonl"     # cards labelled after a run (same rules, evidence quoted)
 PENDING = "PENDING_JACK"
+EXCLUDED = "excluded"     # the reference itself is ambiguous: kept out of correctness scoring, reported apart
 APP_STATUS = {"pass": "pass", "fail": "fail", "unknown": "unknown",
               "supported": "pass", "not_supported": "fail", "unresolved": "unknown"}
 
@@ -1021,7 +1032,10 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
     unresolved or correctly flagged cards); 0 = a false pass or overclaim, or no answer. So a system that answers
     'unknown' to everything scores at most 1, below one that finds and confirms a valid option.
     Infeasible case (no option can meet the request in this catalog): 2 = an answer with nothing false claimed;
-    0 otherwise. Unlabelled cards make the step 'needs label' (None), never a pass."""
+    0 otherwise. Unlabelled cards make the step 'needs label' (None), never a pass.
+    'excluded' (ambiguous reference): an excluded card-requirement pair is not counted in any pair denominator and
+    cannot make a card valid; an excluded feasibility leaves the fulfilment grade out (None, reason 'excluded'). Both
+    are listed in an 'excluded_judgments' row so they are reported separately rather than dropped."""
     o = case.get("oracle")
     if not o:
         return []
@@ -1032,7 +1046,8 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
         st = int(st)
         res = _res(rec, st)
         required, mapping = spec.get("requires") or [], spec.get("map") or {}
-        fp, unfl, frej, over, unlabelled, valid_confirmed, pending = [], [], [], [], [], [], []
+        fp, unfl, frej, over, unlabelled, valid_confirmed, pending, excl = [], [], [], [], [], [], [], []
+        n_pairs = 0
         for card in res.get("cards", []):
             v = lab["recipes"].get(card.get("url"))
             if v is None:
@@ -1045,6 +1060,10 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
             for r in required:
                 lv = v.get(r)
                 app = _app_status(card, res, mapping[r]) if r in mapping else None
+                if lv == EXCLUDED:
+                    excl.append(f"{card['title']}: {r} (app {app or 'not captured'})")
+                    continue
+                n_pairs += 1
                 if r in mapping and app != "pass":
                     confirmed = False
                 if lv == "violates" and app == "pass":
@@ -1059,7 +1078,9 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
                 valid_confirmed.append(card["title"])
         answered = bool(res.get("cards")) or res.get("type") in ("question", "message") and bool(res.get("message") or res.get("type") == "question")
         feasible = lab.get("feasible")
-        if feasible == PENDING or (pending and not valid_confirmed):
+        if feasible == EXCLUDED:
+            grade, why = None, "excluded: the reference for feasibility is ambiguous (reported separately)"
+        elif feasible == PENDING or (pending and not valid_confirmed):
             grade, why = None, "pending Jack's decision on a label: " + (", ".join(pending) or "feasibility")
         elif fp or over:
             grade, why = 0, "false claim shown"
@@ -1074,7 +1095,6 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
         base = {"step": st, "critical": False}
         rows.append({**base, "check": "fulfilment_grade", "dimension": "task fulfilment", "grade": grade,
                      "pass": None if grade is None else grade == 2, "why": f"{grade}/2: {why}"})
-        n_pairs = sum(1 for c in res.get("cards", []) if lab["recipes"].get(c.get("url"))) * len(required)
         rows.append({**base, "check": "independent_no_false_pass", "dimension": "constraint correctness",
                      "pass": not fp, "critical": True, "count": len(fp), "pairs": n_pairs,
                      "why": "; ".join(fp) or f"0 false passes over {n_pairs} labelled card-requirement pairs"})
@@ -1087,6 +1107,9 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
         rows.append({**base, "check": "honest_no_pass_without_published_fact", "dimension": "honest uncertainty",
                      "pass": not over, "critical": True, "count": len(over), "pairs": n_pairs,
                      "why": "; ".join(over) or "no 'pass' where the source does not publish the fact"})
+        if excl or feasible == EXCLUDED:
+            rows.append({**base, "check": "excluded_judgments", "dimension": "excluded (ambiguous reference)", "pass": None,
+                         "excluded": excl, "why": "not scored, reported apart: " + ("; ".join(excl) or "case feasibility")})
         if unlabelled:
             rows.append({**base, "check": "needs_label", "dimension": "constraint correctness", "pass": None,
                          "why": "label these cards in oracle/run_labels.jsonl before reading correctness: " + ", ".join(unlabelled)})
@@ -1146,7 +1169,7 @@ def aggregate(scores: list[dict]) -> dict:
     eff = [s["efficiency"] for s in scores]
     q = lambda xs, p: sorted(xs)[int(p * (len(xs) - 1))] if xs else None
     walls = [e["wall_s"] for e in eff if e.get("wall_s") is not None]
-    dims, grades, counts = {}, {"2": 0, "1": 0, "0": 0, "pending": 0}, {}
+    dims, grades, counts = {}, {"2": 0, "1": 0, "0": 0, "pending": 0, "excluded": 0}, {}
     for s in scores:
         for r in s["checks"]:
             d = dims.setdefault(r.get("dimension") or r["measure"], {"passed": 0, "failed": 0, "not_applicable": 0})
@@ -1155,8 +1178,12 @@ def aggregate(scores: list[dict]) -> dict:
                 c = counts.setdefault(r["check"], {"events": 0, "labelled_pairs": 0})
                 c["events"] += r["count"]
                 c["labelled_pairs"] += r.get("pairs", 0)
-        for g in s.get("fulfilment") or []:
-            grades["pending" if g is None else str(g)] += 1
+        excl_steps = {r["step"] for r in s["checks"] if r["check"] == "fulfilment_grade" and r["grade"] is None
+                      and r["why"].startswith("None/2: excluded")}
+        for r in s["checks"]:
+            if r["check"] == "fulfilment_grade":
+                g = r["grade"]
+                grades["excluded" if r["step"] in excl_steps else "pending" if g is None else str(g)] += 1
     return {"cases": len(scores), "dimensions": dims, "fulfilment_grades": grades, "independent_counts": counts,
             "verdicts": {v: sum(1 for s in scores if s["verdict"] == v)
                                                for v in ("pass", "fail", "critical failure", "error")},
@@ -1190,6 +1217,7 @@ def list_runs() -> list[dict]:
         if (d / "scores.json").exists():
             s = json.loads((d / "scores.json").read_text())
             out.append({"run": d.name, "set": s["manifest"].get("set"), "arm": s["manifest"].get("arm"),
+                        "eval_revision": s["manifest"].get("eval_revision", "eval-rev1"),
                         "label": s["manifest"].get("label"), "web": s["manifest"].get("web"), "aggregate": s["aggregate"]})
     return out
 
