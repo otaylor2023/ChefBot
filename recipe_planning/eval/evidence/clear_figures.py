@@ -405,7 +405,8 @@ def fig_trajectory(agent_runs, out, facts, session="20261206_144856_59b7", turn=
 
 # ------------------------------------------------------------------ 7 allergy and diet checks
 SEG = [("correct", "Correct determination", OK, ("correct_ok", "caught")),
-       ("unsure", "Not confirmed", MUTE, ("cautious", "honest_unsure")),
+       ("cautious", "Compliant, flagged to double-check", "#a6dcae", ("cautious",)),
+       ("unsure", "Not determinable from the page", MUTE, ("honest_unsure",)),
        ("reject", "False rejection", WARN, ("wrong_reject",)),
        ("missed", "Unflagged violation", BAD, ("shown_unflagged",)),
        ("false", "Unsafe confirmation", "#7a1f1f", ("false_ok",))]
@@ -466,7 +467,7 @@ def fig_allergy(out, facts):
     pro(f, "Allergy and Dietary Compliance",
         f"No unsafe confirmations ({bad} of {len(rows)} checks). Peanut allergy confirmed correctly in "
         f"{sum(r['outcome'] == 'correct_ok' for r in pea)} of {len(pea)} recipes.",
-        "Each recipe the agents showed, judged per requirement against the source page; grey = not confirmed on the card. Labels are agent-authored, pending review.")
+        "Each recipe the agents showed, judged per requirement against the source page; light green = compliant but the card asked the user to check an ingredient; grey = the page does not say (e.g. halal meat sourcing). Labels are agent-authored, pending review.")
     save(f, out, "7_allergy_diet")
 
 

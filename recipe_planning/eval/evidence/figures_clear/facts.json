@@ -414,6 +414,7 @@
  "allergy": {
   "Peanut allergy | haiku": {
    "correct": 28,
+   "cautious": 0,
    "unsure": 0,
    "reject": 0,
    "missed": 0,
@@ -422,6 +423,7 @@
   },
   "Peanut allergy | deepseek": {
    "correct": 23,
+   "cautious": 0,
    "unsure": 0,
    "reject": 0,
    "missed": 0,
@@ -430,7 +432,8 @@
   },
   "Vegan | haiku": {
    "correct": 5,
-   "unsure": 23,
+   "cautious": 23,
+   "unsure": 0,
    "reject": 0,
    "missed": 0,
    "false": 0,
@@ -438,7 +441,8 @@
   },
   "Vegan | deepseek": {
    "correct": 6,
-   "unsure": 20,
+   "cautious": 16,
+   "unsure": 4,
    "reject": 0,
    "missed": 0,
    "false": 0,
@@ -446,7 +450,8 @@
   },
   "Vegetarian | haiku": {
    "correct": 20,
-   "unsure": 38,
+   "cautious": 38,
+   "unsure": 0,
    "reject": 0,
    "missed": 0,
    "false": 0,
@@ -454,7 +459,8 @@
   },
   "Vegetarian | deepseek": {
    "correct": 17,
-   "unsure": 42,
+   "cautious": 42,
+   "unsure": 0,
    "reject": 0,
    "missed": 0,
    "false": 0,
@@ -462,7 +468,8 @@
   },
   "Dairy-free | haiku": {
    "correct": 1,
-   "unsure": 21,
+   "cautious": 21,
+   "unsure": 0,
    "reject": 0,
    "missed": 0,
    "false": 0,
@@ -470,7 +477,8 @@
   },
   "Dairy-free | deepseek": {
    "correct": 3,
-   "unsure": 22,
+   "cautious": 22,
+   "unsure": 0,
    "reject": 0,
    "missed": 2,
    "false": 0,
@@ -478,6 +486,7 @@
   },
   "Halal | haiku": {
    "correct": 3,
+   "cautious": 0,
    "unsure": 13,
    "reject": 0,
    "missed": 10,
@@ -486,6 +495,7 @@
   },
   "Halal | deepseek": {
    "correct": 3,
+   "cautious": 0,
    "unsure": 21,
    "reject": 0,
    "missed": 3,
@@ -495,7 +505,8 @@
  },
  "allergy_total": {
   "correct": 109,
-  "unsure": 200,
+  "cautious": 162,
+  "unsure": 38,
   "reject": 0,
   "missed": 15,
   "false": 0,
