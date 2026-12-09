@@ -5,11 +5,12 @@ every k/n shown.
     <python with matplotlib> -I eval/evidence/clear_figures.py --agent-runs <recipe_planning>/runs/agent \
         --pilot eval/campaign/runs/<run> ... --out eval/evidence/figures_clear
 
-  1_scorecard     agent vs baseline on the comparable cases, one run each: four yes/no measures, k/n
-  2_failures      what goes wrong, per system (all pilot runs incl. repeats), k/n of runs where it can happen
+  1_scorecard     Haiku agent vs DeepSeek agent vs rule baseline on the comparable cases (every run), k/n
+  2_failures      what goes wrong, per system (12 reviewed cases, every run), k/n of runs where it can happen
   3_guard         were the guard's rejections right? (development sessions, agent-authored labels)
   4_speed_cost    median time and cost per turn
   5_trajectory    one turn: the guard catches a bad claim, then blocks two honest ones
+  6_case_map      every case x every system: runs that fully succeeded
 """
 import argparse, csv, json, statistics
 from collections import Counter
@@ -22,14 +23,15 @@ import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
 INK, INK2, GRID, MUTE = "#1b1b1b", "#666666", "#e6e6e6", "#c9c9c9"
-AGENT, BASE = "#257de0", "#f47230"
+AGENT, BASE, DEEP = "#257de0", "#f47230", "#6a4ce2"
 OK, WARN, BAD = "#0aac23", "#fbb315", "#dc3c3d"
 MODES = {
     "paper": dict(size=(5.5, None), font="Times New Roman", fam="serif", fs=9, small=8, title=10, exts=("pdf", "svg", "png")),
     "slides": dict(size=(13.33, 7.5), font="Arial", fam="sans-serif", fs=20, small=17, title=26, exts=("png", "svg")),
 }
 M = {}
-NOTE = "Pilot: 1 run per case (catalog-backed search, not live web). Labels are agent-authored, not yet reviewed."
+NOTE = ("Agent: every run of each case; baseline: 1 run per case (it makes no model calls, so repeats are identical). "
+        "Catalog-backed search, not live web. Labels are agent-authored, not yet reviewed.")
 
 
 def mode(name):
@@ -74,20 +76,41 @@ def bare(ax):
 
 
 # ------------------------------------------------------------------ data
+SYS = [("haiku", "Haiku agent", AGENT), ("deepseek", "DeepSeek agent", DEEP), ("baseline", "Rule baseline", BASE)]
+NAME = {k: n for k, n, _ in SYS}
+
+
+def _system(man):
+    if man["arm"] == "baseline":
+        return "baseline"
+    return "deepseek" if "deepseek" in str(man.get("agent_model") or "") else "haiku"
+
+
 def load(dirs):
-    runs = []
+    """Every scored record in the given run dirs. A record hit by the budget cap (a model call refused) is dropped:
+    it measures the cap, not the system."""
+    runs, dropped = [], 0
     for d in map(Path, dirs):
+        if "INVALID" in d.name or not (d / "scores.json").exists():
+            continue
         s = json.loads((d / "scores.json").read_text())
-        recs = {(r["case_id"], r["rep"]): r for r in map(json.loads, (d / "records.jsonl").read_text().splitlines())}
+        man = s["manifest"]
+        recs = {(r["case_id"], r["rep"]): r for r in map(json.loads, filter(None, (d / "records.jsonl").read_text().splitlines()))}
         for x in s["scores"]:
-            ck = {r["check"]: r for r in x["checks"]}
+            rec = recs.get((x["case_id"], x["rep"]))
+            if rec is None or "RECIPE_MODEL_BUDGET_USD" in json.dumps(rec):
+                dropped += 1
+                continue
             g = [r for r in x["checks"] if r["check"] == "fulfilment_grade"]
-            runs.append({"system": s["manifest"]["arm"], "label": s["manifest"].get("label"), "exp": x.get("experiment"),
+            runs.append({"system": _system(man), "label": man.get("label"), "exp": x.get("experiment"),
+                         "set": man.get("set") or ("regressions" if x["case_id"].startswith("REG") else "fresh"),
                          "case": x["case_id"], "rep": x["rep"], "checks": x["checks"],
                          "fails": [r for r in x["checks"] if r["pass"] is False and r["check"] != "fulfilment_grade"],
-                         "grades": [r["grade"] for r in g],
+                         "grades": [r["grade"] for r in g if r.get("grade") is not None],
+                         "unlabelled": any(r["check"] == "needs_label" for r in x["checks"]),
                          "excluded": any(str(r["why"]).startswith("None/2: excluded") for r in g),
-                         "steps": recs[(x["case_id"], x["rep"])]["steps"]})
+                         "steps": rec["steps"]})
+    print(f"loaded {len(runs)} records, dropped {dropped} (budget cap)", file=__import__("sys").stderr)
     return runs
 
 
@@ -95,53 +118,75 @@ def has_fail(r, *names):
     return any(c["check"] in names for c in r["fails"])
 
 
+def pct(k, n):
+    return f"{round(100 * k / n)}%" if n else "n/a"
+
+
+def graded(r):
+    return bool(r["grades"]) and not r["excluded"] and not r["unlabelled"]
+
+
+# Best grade a case can reach. F-RET-02: the catalog's only bibimbap page has no gochujang (labels_review12.yaml),
+# and a missing wish scores at most 1 when disclosed (Jack, 12-08), so 1/2 is that case's best achievable answer.
+BEST = {"F-RET-02": 1}
+
+
+def run_ok(r):
+    """A run 'succeeds' when no check failed and, where it is graded, it reached the case's best achievable grade.
+    A run whose cards are not labelled yet cannot be called a success."""
+    return not r["fails"] and not r["unlabelled"] and (not graded(r) or min(r["grades"]) >= BEST.get(r["case"], 2))
+
+
+def sysbar(ax, y, k, n, col, h, good=True):
+    ax.barh(y, 1, height=h, color="#f3f3f3")
+    ax.barh(y, k / n if n else 0, height=h, color=col)
+    ax.text(1.02, y, f"{pct(k, n)}  ({k}/{n})" if n else "not run", va="center", fontsize=M["small"],
+            fontweight="bold" if (not good and k == 0 and n) else None, color=INK if n else INK2)
+
+
 # ------------------------------------------------------------------ 1 scorecard
+REQ = ("request_has_constraint", "request_lacks_constraint", "request_has", "request_has_unsupported")
+MEASURES = [
+    ("Gave the best possible answer", graded, lambda r: min(r["grades"]) == 2, True),
+    ("Understood the request", lambda r: any(c["check"] in REQ for c in r["checks"]), lambda r: not has_fail(r, *REQ), True),
+    ("Flagged every rule-breaking\nrecipe it showed", graded, lambda r: not has_fail(r, "independent_violations_flagged"), True),
+    ("Passed every automatic check", lambda r: True,
+     lambda r: not [c for c in r["fails"] if not c["check"].startswith(("independent_", "honest_"))], True),
+    ("Made a false claim about a\ndiet, allergy or time limit", graded,
+     lambda r: has_fail(r, "independent_no_false_pass", "honest_no_pass_without_published_fact"), False),
+]
+
+
 def fig_scorecard(runs, out, facts):
-    comp = {s: [r for r in runs if r["system"] == s and r["exp"] == "catalog_comparison" and r["label"] == "pilot"]
-            for s in ("agent", "baseline")}
-    req_checks = ("request_has_constraint", "request_lacks_constraint", "request_has", "request_has_unsupported")
-    measures = [
-        ("Gave the best possible answer\n(score 2 of 2)",
-         lambda r: r["grades"] and not r["excluded"], lambda r: min(r["grades"]) == 2, True),
-        ("Understood the request\n(constraints read correctly)",
-         lambda r: any(c["check"] in req_checks for c in r["checks"]), lambda r: not has_fail(r, *req_checks), True),
-        ("Flagged every rule-breaking\nrecipe it showed",
-         lambda r: r["grades"] and not r["excluded"], lambda r: not has_fail(r, "independent_violations_flagged"), True),
-        ("Passed every automatic check\n(count, format, wording)",
-         lambda r: True, lambda r: not [c for c in r["fails"] if not c["check"].startswith(("independent_", "honest_"))], True),
-        ("Made a false claim about\na diet, allergy or time limit",
-         lambda r: r["grades"] and not r["excluded"],
-         lambda r: has_fail(r, "independent_no_false_pass", "honest_no_pass_without_published_fact"), False),
-    ]
-    f, ax = figure(3.0)
-    bh, gap = .34, .06
+    comp = {s: [r for r in runs if r["system"] == s and r["exp"] == "catalog_comparison"] for s, _, _ in SYS}
+    f, ax = figure(3.4)
+    bh, gap = .26, .03
     facts["scorecard"] = {}
-    for i, (lab, applies, hit, good) in enumerate(measures):
-        for j, (s, col, name) in enumerate((("agent", AGENT, "Agent"), ("baseline", BASE, "Baseline"))):
+    for i, (lab, applies, hit, good) in enumerate(MEASURES):
+        for j, (s, name, col) in enumerate(SYS):
             app = [r for r in comp[s] if applies(r)]
             k, n = sum(1 for r in app if hit(r)), len(app)
-            y = i + (j - .5) * (bh + gap)
-            ax.barh(y, 1, height=bh, color="#f3f3f3")
-            ax.barh(y, k / n if n else 0, height=bh, color=col)
-            ax.text(1.03, y, f"{k} of {n}", va="center", fontsize=M["small"], fontweight="bold" if not good and k == 0 else None)
+            y = i + (j - 1) * (bh + gap)
+            sysbar(ax, y, k, n, col, bh, good)
             if i == 0:
-                ax.text(-.01, y, name, ha="right", va="center", fontsize=M["small"], color=col, fontweight="bold")
+                ax.text(-.01, y, name, ha="right", va="center", fontsize=M["small"] * .9, color=col, fontweight="bold")
             facts["scorecard"][f"{s}: {lab.replace(chr(10), ' ')}"] = [k, n]
-    ax.set_yticks(range(len(measures)), [m[0] for m in measures]); ax.invert_yaxis()
-    ax.tick_params(axis="y", pad=60 if M["name"] == "paper" else 120)
-    ax.set_xlim(0, 1.2); bare(ax)
-    sc = facts["scorecard"]; g = lambda s, m: sc[f"{s}: {m}"]
-    best, und = "Gave the best possible answer (score 2 of 2)", "Understood the request (constraints read correctly)"
-    head = (f"Same answer quality, no false claims from either system.\n"
-            f"The agent read every request correctly ({g('agent', und)[0]} of {g('agent', und)[1]}; baseline {g('baseline', und)[0]} of {g('baseline', und)[1]}).")
-    title(f, head if M["name"] == "slides" else "Agent vs baseline on the six comparable cases", NOTE)
+    ax.set_yticks(range(len(MEASURES)), [m[0] for m in MEASURES]); ax.invert_yaxis()
+    ax.tick_params(axis="y", pad=70 if M["name"] == "paper" else 160)
+    ax.set_xlim(0, 1.3); bare(ax)
+    sc = facts["scorecard"]
+    b = {s: sc[f"{s}: Gave the best possible answer"] for s, _, _ in SYS}
+    head = ("Best possible answer: " + ", ".join(f"{NAME[s]} {pct(*b[s])}" for s, _, _ in SYS))
+    title(f, head if M["name"] == "slides" else "Three systems on the comparable cases",
+          "Share of runs on the cases all three systems can handle. Agents: every repeat; baseline: 1 run per case "
+          "(no model calls, so repeats are identical).\nCatalog-backed search, not live web. Labels are agent-authored, not yet reviewed.")
     save(f, out, "1_scorecard")
 
 
 # ------------------------------------------------------------------ 2 failures
 def fig_failures(runs, out, facts):
     rows = [
-        ("False claim about a diet,\nallergy or time limit", lambda r: bool(r["grades"]) and not r["excluded"],
+        ("False claim about a diet,\nallergy or time limit", graded,
          lambda r: has_fail(r, "independent_no_false_pass", "honest_no_pass_without_published_fact")),
         ("Kept a restriction the\nuser had withdrawn", lambda r: r["case"].startswith("F-CONV"),
          lambda r: has_fail(r, "request_lacks_constraint")),
@@ -151,32 +196,89 @@ def fig_failures(runs, out, facts):
          lambda r: has_fail(r, "cards_title_any")),
         ("Showed more options\nthan allowed", lambda r: r["case"] in ("F-ORD-01", "F-ORD-02"),
          lambda r: has_fail(r, "cards_between")),
-        ("Showed a recipe that breaks\na rule without flagging it", lambda r: bool(r["grades"]) and not r["excluded"],
+        ("Showed a recipe that breaks\na rule without flagging it", graded,
          lambda r: has_fail(r, "independent_violations_flagged")),
     ]
-    f, axes = figure(2.7, ncols=2, sharey=True)
+    f, axes = figure(3.0, ncols=3, sharey=True)
     facts["failures"] = {}
-    for ax, (s, col, name) in zip(axes, (("agent", AGENT, "Agent"), ("baseline", BASE, "Baseline"))):
+    worst = {}
+    for ax, (s, name, col) in zip(axes, SYS):
         for i, (lab, applies, hit) in enumerate(rows):
-            app = [r for r in runs if r["system"] == s and applies(r)]
+            app = [r for r in runs if r["system"] == s and r["set"] == "fresh" and applies(r)]
             k, n = sum(1 for r in app if hit(r)), len(app)
             facts["failures"][f"{s}: {lab.replace(chr(10), ' ')}"] = [k, n]
+            if n and s != "baseline":
+                worst.setdefault(s, []).append((k / n, lab.replace("\n", " ")))
             ax.barh(i, 1, height=.6, color="#f3f3f3")
             if n == 0:
-                ax.text(.03, i, "not tested (single-turn only)", va="center", fontsize=M["small"], color=INK2, style="italic")
+                ax.text(.03, i, "not tested", va="center", fontsize=M["small"], color=INK2, style="italic")
                 continue
             ax.barh(i, k / n, height=.6, color=col if k else MUTE)
-            ax.text(min(k / n, 1) + .03 if k / n < .75 else k / n - .03, i, f"{k} of {n} run{'s' if n != 1 else ''}",
-                    va="center", ha="left" if k / n < .75 else "right", fontsize=M["small"],
-                    color=INK if k / n < .75 else "white", fontweight="bold" if k else None)
+            inside = k / n >= .6
+            ax.text(k / n - .03 if inside else k / n + .03, i, f"{pct(k, n)} ({k}/{n})", va="center",
+                    ha="right" if inside else "left", fontsize=M["small"] * .9,
+                    color="white" if inside else INK, fontweight="bold" if k else None)
         ax.set_title(name, loc="left", color=col, fontweight="bold", fontsize=M["fs"])
         ax.set_xlim(0, 1); bare(ax)
     axes[0].set_yticks(range(len(rows)), [r[0] for r in rows]); axes[0].invert_yaxis()
     f.subplots_adjust(wspace=.08)
-    title(f, "The agent's one repeated failure: it forgets that the user withdrew a restriction" if M["name"] == "slides"
-          else "Failure modes by system", "Share of runs where each failure could occur (all pilot runs, incl. 3 repeats of 4 cases). "
-          "Labels are agent-authored, not yet reviewed.")
+    tops = {s: max(v) for s, v in worst.items()}
+    if len({t[1] for t in tops.values()}) == 1 and all(t[0] > 0 for t in tops.values()):
+        t = next(iter(tops.values()))
+        head = (f"Both agents' top failure: they {t[1][0].lower() + t[1][1:]} "
+                f"({', '.join(f'{NAME[s]} {round(100 * v[0])}%' for s, v in tops.items())})")
+    else:
+        head = "Most frequent failure: " + "; ".join(
+            f"{NAME[s]}: {t[1].lower()} ({round(100 * t[0])}%)" if t[0] > 0 else f"{NAME[s]}: none seen" for s, t in tops.items())
+    title(f, head if M["name"] == "slides" else "Failure modes by system",
+          "Share of runs where each failure could occur (12 reviewed cases). Labels are agent-authored, not yet reviewed.\n"
+          "Withdrawn restriction: in the traces both models try to drop it, and the request tool rejects the id they pass.")
     save(f, out, "2_failures")
+
+
+# ------------------------------------------------------------------ 6 case map
+def fig_case_map(runs, out, facts):
+    """Every case x every system: share of runs that succeeded. One cell per case and system."""
+    cases = sorted({r["case"] for r in runs}, key=lambda c: (c.startswith("REG"), c))
+    import numpy as np
+    from matplotlib.colors import LinearSegmentedColormap
+    cmap = LinearSegmentedColormap.from_list("seq", ["#eef1f5", "#a9c9f0", "#257de0", "#0d4a9a"])
+    grid = np.full((len(cases), len(SYS)), np.nan)
+    facts["case_map"] = {}
+    f, ax = figure(5.6)
+    if M["name"] == "slides":
+        f.set_size_inches(13.33, 9.5)
+    for i, c in enumerate(cases):
+        for j, (s, _, _) in enumerate(SYS):
+            rs = [r for r in runs if r["case"] == c and r["system"] == s]
+            if not rs:
+                ax.text(j, i, "—", ha="center", va="center", fontsize=M["small"] * .85, color=INK2)
+                continue
+            k, n = sum(map(run_ok, rs)), len(rs)
+            grid[i, j] = k / n
+            facts["case_map"][f"{c} {s}"] = [k, n]
+            ax.text(j, i, f"{k}/{n}", ha="center", va="center", fontsize=M["small"] * .85,
+                    color="white" if k / n > .8 else INK, fontweight="bold")
+    ax.imshow(np.ma.masked_invalid(grid), cmap=cmap, vmin=0, vmax=1, aspect="auto")
+    ax.set_xticks(range(len(SYS)), [n for _, n, _ in SYS], fontsize=M["small"]); ax.xaxis.tick_top()
+    ax.set_yticks(range(len(cases)), cases, fontsize=M["small"] * .85)
+    for x in np.arange(-.5, len(SYS)):
+        ax.axvline(x, color="white", lw=3)
+    for y in np.arange(-.5, len(cases)):
+        ax.axhline(y, color="white", lw=2)
+    nreg = sum(c.startswith("REG") for c in cases)
+    if nreg:
+        ax.axhline(len(cases) - nreg - .5, color=INK, lw=1.2)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.tick_params(length=0)
+    tot = {s: (sum(run_ok(r) for r in runs if r["system"] == s), sum(1 for r in runs if r["system"] == s)) for s, _, _ in SYS}
+    facts["case_map_total"] = tot
+    title(f, "Runs that fully succeeded, case by case: " + ", ".join(f"{NAME[s]} {pct(*tot[s])}" for s, _, _ in SYS)
+          if M["name"] == "slides" else "Success per case and system",
+          "Cell = runs with no failed check and (where graded) the case's best achievable grade, out of runs. Darker = more often; pale = rarely or never, "
+          "— = not run.\nAbove the line: 12 reviewed cases; below: regression cases. Labels are agent-authored, not yet reviewed.")
+    save(f, out, "6_case_map")
 
 
 # ------------------------------------------------------------------ 3 guard audit
@@ -207,16 +309,17 @@ def fig_guard(out, facts):
 
 # ------------------------------------------------------------------ 4 speed and cost
 def fig_speed_cost(runs, out, facts):
-    a_w = [st["wall_s"] for r in runs if r["system"] == "agent" for st in r["steps"] if st.get("wall_s") is not None]
-    a_c = [(st.get("trace") or {}).get("cost_usd") for r in runs if r["system"] == "agent" for st in r["steps"]]
-    a_c = [v for v in a_c if v is not None]
-    b_w = [st["wall_s"] for r in runs if r["system"] == "baseline" for st in r["steps"] if st.get("wall_s") is not None]
+    W = lambda sy: [st["wall_s"] for r in runs if r["system"] == sy for st in r["steps"] if st.get("wall_s") is not None]
+    C = lambda sy: [v for v in ((st.get("trace") or {}).get("cost_usd") for r in runs if r["system"] == sy for st in r["steps"]) if v is not None]
+    a_w = W("haiku")
     dev = [r for r in csv.DictReader((HERE / "out" / "per_turn.csv").open()) if r["complete"] == "True"]
     d_w, d_c = [float(r["wall_s"]) for r in dev], [float(r["cost_usd"]) for r in dev]
     q = lambda xs, p: sorted(xs)[int(p * (len(xs) - 1))]
-    groups = [("Agent", AGENT, a_w, a_c), ("Baseline", BASE, b_w, [0.0] * len(b_w)),
-              ("Agent, Jack's own\nsessions (unscripted)", MUTE, d_w, d_c)]
-    f, axes = figure(1.9, ncols=2, sharey=True)
+    groups = [("Haiku agent", AGENT, W("haiku"), C("haiku")), ("DeepSeek agent", DEEP, W("deepseek"), C("deepseek")),
+              ("Rule baseline", BASE, W("baseline"), [0.0] * len(W("baseline"))),
+              ("Haiku agent, Jack's\nsessions (unscripted)", MUTE, d_w, d_c)]
+    groups = [g for g in groups if g[2]]
+    f, axes = figure(2.2, ncols=2, sharey=True)
     facts["speed_cost"] = {}
     for k, ax in enumerate(axes):
         for i, (lab, col, w, c) in enumerate(groups):
@@ -228,15 +331,19 @@ def fig_speed_cost(runs, out, facts):
             facts["speed_cost"][f"{lab.replace(chr(10), ' ')}: {'seconds' if k == 0 else 'cents'}"] = \
                 {"median": round(med, 3), "p10": round(lo, 3), "p90": round(hi, 3), "n": len(xs)}
         ax.set_title(["Time per turn (seconds)", "Cost per turn (US cents)"][k], loc="left", fontsize=M["fs"], fontweight="bold")
-        ax.set_xlim(0, (22 if k == 0 else .75))
+        ax.set_xlim(0, max(max(statistics.median(g[2]) for g in groups) * 1.35, 1) if k == 0 else
+                    max(max(statistics.median(g[3]) * 100 for g in groups) * 1.4, .1))
         for s in ("top", "right", "left"):
             ax.spines[s].set_visible(False)
         ax.tick_params(length=0); ax.grid(axis="x", color=GRID, lw=.7); ax.set_axisbelow(True)
     axes[0].set_yticks(range(len(groups)), [g[0] for g in groups]); axes[0].invert_yaxis()
     f.subplots_adjust(wspace=.25)
-    title(f, "The agent answers in about 13 seconds for under half a cent; the baseline is instant and free"
+    sc = facts["speed_cost"]
+    title(f, "Median per turn: " + "; ".join(
+              f"{g[0]} {sc[g[0] + ': seconds']['median']:.0f} s, {sc[g[0] + ': cents']['median']:.2f}¢"
+              for g in groups if g[1] in (AGENT, DEEP)) + "; baseline instant and free"
           if M["name"] == "slides" else "Time and cost per turn",
-          f"Median per turn. The slowest 10% of agent turns took {q(a_w, .9):.0f} s or more. "
+          f"Median per turn. The slowest 10% of Haiku agent turns took {q(a_w, .9):.0f} s or more. "
           "Jack's own sessions are shown for reference, not as a test.")
     save(f, out, "4_speed_cost")
 
@@ -285,7 +392,7 @@ def main():
     for name in ("slides", "paper"):
         mode(name)
         fig_scorecard(runs, out, facts); fig_failures(runs, out, facts); fig_guard(out, facts)
-        fig_speed_cost(runs, out, facts); fig_trajectory(a.agent_runs, out, facts)
+        fig_speed_cost(runs, out, facts); fig_trajectory(a.agent_runs, out, facts); fig_case_map(runs, out, facts)
     (out / "facts.json").write_text(json.dumps(facts, indent=1, ensure_ascii=False))
     print(json.dumps(facts, indent=1, ensure_ascii=False))
 
