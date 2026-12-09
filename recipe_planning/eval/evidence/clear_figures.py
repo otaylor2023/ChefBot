@@ -246,6 +246,20 @@ def fig_failures(runs, out, facts):
     save(f, out, "2_failures")
 
 
+CASE_NAME = {
+    "F-ORD-01": "Vague comfort request", "F-ORD-02": "Dinner for four, under 40 min, chicken",
+    "F-DIET-01": "Vegan + peanut allergy", "F-DIET-02": "Halal lamb",
+    "F-CONV-01": "Add, then withdraw vegetarian", "F-CONV-02": "Switch gluten-free to dairy-free",
+    "F-SET-01": "Pantry setting off, then on", "F-SET-02": "Remove an ingredient, reload",
+    "F-RET-01": "Dish not in the collection", "F-RET-02": "Page downloads fail (injected)",
+    "F-TAG-01": "Vegetarian, at least 8 g fibre", "F-TAG-02": "Vegan, 60 g protein, 15 min",
+    "REG-01": "'No-chicken broth' is not chicken", "REG-02": "'Water or chicken stock' alternative",
+    "REG-03": "Protein too low vs. not listed", "REG-04": "Earlier answers stay unchanged",
+    "REG-05": "Pantry off keeps gluten-free", "REG-06": "No repeats on 'different options'",
+    "REG-07": "Swap is not the recipe's plan", "REG-08": "'No-cook tomato' is not 'no tomato'",
+}
+
+
 # ------------------------------------------------------------------ 6 case map
 def fig_case_map(runs, out, facts):
     """Every case x every system: share of runs that succeeded. One cell per case and system."""
@@ -271,7 +285,7 @@ def fig_case_map(runs, out, facts):
                     color="white" if k / n > .8 else INK, fontweight="bold")
     ax.imshow(np.ma.masked_invalid(grid), cmap=cmap, vmin=0, vmax=1, aspect="auto")
     ax.set_xticks(range(len(SYS)), [n for _, n, _ in SYS], fontsize=M["small"]); ax.xaxis.tick_top()
-    ax.set_yticks(range(len(cases)), cases, fontsize=M["small"] * .85)
+    ax.set_yticks(range(len(cases)), [f"{CASE_NAME.get(c, c)}  ({c})" for c in cases], fontsize=M["small"] * .85)
     for x in np.arange(-.5, len(SYS)):
         ax.axvline(x, color="white", lw=3)
     for y in np.arange(-.5, len(cases)):
@@ -287,7 +301,7 @@ def fig_case_map(runs, out, facts):
     pro(f, "Success Rate by Case and System",
         "Fully successful runs: " + " · ".join(f"{NAME[k]} {pct(*tot[k])}" for k, _, _ in SYS) + ".",
         "Cell = successful runs / total runs (no failed check; best achievable grade where graded). "
-        "Above the line: 12 reviewed cases; below: regression cases; — not run. Labels are agent-authored, pending review.")
+        "Above the line: 12 reviewed test requests; below: regression tests of earlier fixes; — not run. Labels are agent-authored, pending review.")
     save(f, out, "6_case_map")
 
 
