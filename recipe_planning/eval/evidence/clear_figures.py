@@ -11,6 +11,7 @@ every k/n shown.
   4_speed_cost    median time and cost per turn
   5_trajectory    one turn: the guard catches a bad claim, then blocks two honest ones
   6_case_map      every case x every system: runs that fully succeeded
+  7_allergy_diet  allergy/diet requirements per shown card: right call, unconfirmed, missed (out/diet_pairs.json)
 """
 import argparse, csv, json, statistics
 from collections import Counter
@@ -382,6 +383,73 @@ def fig_trajectory(agent_runs, out, facts, session="20261206_144856_59b7", turn=
     facts["trajectory"] = {"turn_s": round(end, 1), "after_first_rejection_s": round(end - first, 1)}
 
 
+# ------------------------------------------------------------------ 7 allergy and diet checks
+SEG = [("correct", "Right call (confirmed OK, or flagged the problem)", OK, ("correct_ok", "caught")),
+       ("unsure", "Left unconfirmed on the card", MUTE, ("cautious", "honest_unsure")),
+       ("reject", "Wrongly flagged a recipe that was fine", WARN, ("wrong_reject",)),
+       ("missed", "Broke the rule, card showed no warning", BAD, ("shown_unflagged",)),
+       ("false", "Said OK when it wasn't", "#7a1f1f", ("false_ok",))]
+REQS = ["Peanut allergy", "Vegan", "Vegetarian", "Dairy-free", "Halal"]
+
+
+def fig_allergy(out, facts):
+    p = HERE / "out" / "diet_pairs.json"
+    if not p.exists():
+        return
+    rows = json.loads(p.read_text())
+    bars = []
+    for req in REQS:
+        for s, name, col in SYS:
+            rs = [r for r in rows if r["requirement"] == req and r["system"] == s]
+            if rs:
+                bars.append((req, s, name, col, rs))
+    f, ax = figure(4.2)
+    if M["name"] == "slides":
+        f.set_size_inches(13.33, 9)
+    facts["allergy"] = {}
+    y, ticks, prev = 0, [], None
+    for req, s, name, col, rs in bars:
+        if prev is not None and req != prev:
+            y += .6
+        n = len(rs)
+        left = 0
+        cnt = {k: sum(r["outcome"] in outs for r in rs) for k, _, _, outs in SEG}
+        facts["allergy"][f"{req} | {s}"] = cnt | {"n": n}
+        for k, _, c, _ in SEG:
+            w = cnt[k] / n
+            if w:
+                ax.barh(y, w, left=left, color=c, height=.72, edgecolor="white", lw=1.5)
+                if w >= .06:
+                    ax.text(left + w / 2, y, f"{round(100 * w)}%", ha="center", va="center", fontsize=M["small"] * .8,
+                            color="white" if k in ("correct", "missed", "false") else INK, fontweight="bold")
+            left += w
+        ax.text(1.015, y, f"{n} recipes shown", va="center", fontsize=M["small"] * .75, color=INK2)
+        ax.text(-.012, y, name, ha="right", va="center", fontsize=M["small"] * .8, color=col, fontweight="bold")
+        if req != prev:
+            ticks.append((y, req))
+        prev = req
+        y += 1
+    for yy, req in ticks:
+        ax.text(-.22 if M["name"] == "slides" else -.25, yy, req, ha="right", va="top", fontsize=M["fs"] * .85,
+                fontweight="bold", color=INK, transform=ax.transData)
+    ax.set_xlim(0, 1); ax.set_ylim(y - .4, -.6); ax.set_yticks([]); bare(ax)
+    # legend: every category that occurs (identity is never colour alone: segments also carry % labels)
+    from matplotlib.patches import Patch
+    seen = {r["outcome"] for r in rows}
+    hs = [Patch(color=c, label=lab) for k, lab, c, outs in SEG if seen & set(outs)]
+    ax.legend(handles=hs, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=len(hs), frameon=False,
+              fontsize=M["small"] * .75, handlelength=1.2, columnspacing=1.6, borderaxespad=.3)
+    tot = {k: sum(r["outcome"] in outs for r in rows) for k, _, _, outs in SEG}
+    facts["allergy_total"] = tot | {"n": len(rows)}
+    pea = [r for r in rows if r["requirement"] == "Peanut allergy" and r["system"] != "baseline"]
+    title(f, f"No system ever said a recipe was OK for an allergy or diet when it wasn't (0 of {len(rows)} checks)"
+          if M["name"] == "slides" else "Allergy and diet requirements on the recipes shown",
+          f"Each recipe card shown, judged per requirement against the recipe page. Peanut allergy: both agents confirmed "
+          f"{sum(r['outcome'] == 'correct_ok' for r in pea)} of {len(pea)} correctly.\n"
+          "Grey = the card left it unconfirmed (safe in fact, or the page can't tell). Labels are agent-authored, not yet reviewed.")
+    save(f, out, "7_allergy_diet")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent-runs", required=True)
@@ -393,6 +461,7 @@ def main():
         mode(name)
         fig_scorecard(runs, out, facts); fig_failures(runs, out, facts); fig_guard(out, facts)
         fig_speed_cost(runs, out, facts); fig_trajectory(a.agent_runs, out, facts); fig_case_map(runs, out, facts)
+        fig_allergy(out, facts)
     (out / "facts.json").write_text(json.dumps(facts, indent=1, ensure_ascii=False))
     print(json.dumps(facts, indent=1, ensure_ascii=False))
 
