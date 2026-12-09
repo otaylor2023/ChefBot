@@ -148,7 +148,7 @@ def run(
             remembered, memory_note = False, str(exc)
             print(f"[run_agent] not loading {memory}: {exc}", file=sys.stderr, flush=True)
     # A long task can raise its own run limits: `limits: {max_turns: 250}` in the task file.
-    limits = {k: v for k, v in (world.task.get("limits") or {}).items() if hasattr(config, k)}
+    limits = task_limits(config, world.task)
     if limits:
         import dataclasses
 
@@ -499,6 +499,16 @@ def _save_outputs(run_dir: Path, memory: Path | None, lessons: Path | None) -> N
     for src, name in ((memory, "memory_out.yaml"), (lessons, "lessons_out.json")):
         if src is not None and Path(src).exists():
             shutil.copy(src, run_dir / name)
+
+
+def task_limits(config, task: dict) -> dict:
+    """The task file's `limits:` that apply. It can raise turn and time limits for a long task, but the LLM spend cap
+    the caller set (--max-cost: the cap the person reviewed in the UI) is a ceiling a job file can only lower (8 Dec:
+    a job's max_llm_cost_usd 5.0 replaced the UI's 2.0 and the run spent $2.50)."""
+    out = {k: v for k, v in (task.get("limits") or {}).items() if hasattr(config, k)}
+    if "max_llm_cost_usd" in out:
+        out["max_llm_cost_usd"] = min(float(out["max_llm_cost_usd"]), float(config.max_llm_cost_usd))
+    return out
 
 
 def _job_library(argv: list[str]) -> tuple[str | None, str | None]:

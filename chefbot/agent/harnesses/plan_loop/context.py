@@ -110,6 +110,9 @@ class TaskState:
         # made it work. Kept for the whole run, so it outlives the window.
         self._learned: dict[tuple[str, str], dict] = {}
         self._calls: list[str] = []
+        # Abstract actions this run did (cut / add_ingredient): state only, nothing to see, so the agent's own record
+        # is the only way it knows them once the call leaves the window (8 Dec: butter added three times).
+        self._abstract: list[tuple[float, str, dict]] = []
         # Lessons across runs (agent/memory/lessons.py LiveLessons, run_agent --lessons): None without a lessons file.
         self.lessons = None
 
@@ -117,6 +120,8 @@ class TaskState:
         """After every tool call: count calls that got nowhere, so loops show up in the task state; and learn from
         acting on things (what failed on what, and what made it work)."""
         self._learn(tool, args, result)
+        if result.success and tool in ("cut", "add_ingredient"):
+            self._abstract.append((self._clock.now(), tool, dict(args)))
         if self.lessons is not None:
             self.lessons.observe(tool, args, result)
         if result.success and tool in _PROGRESS:
@@ -160,6 +165,15 @@ class TaskState:
             lines.append(f"  {tool} {target}: {counts}{then}")
         return lines
 
+    def _abstract_lines(self) -> list[str]:
+        cuts = [f"  cut {a.get('id')} ({a.get('style')})" for _, t, a in self._abstract if t == "cut"]
+        added: dict[tuple, float] = {}
+        for _, t, a in self._abstract:
+            if t == "add_ingredient":
+                k = (a.get("item"), a.get("unit"), a.get("into"))
+                added[k] = added.get(k, 0.0) + float(a.get("amount") or 0)
+        return cuts + [f"  added {amt:g} {unit} of {item} into {into}" for (item, unit, into), amt in added.items()]
+
     def render(self, events: list) -> str:
         plan = self._store.live
         lines = ["TASK STATE", "", f"GOAL: {plan.goal}", "", "PLAN"]
@@ -191,6 +205,9 @@ class TaskState:
             if circling:
                 lines.append("  went to " + ", ".join(f"{p} {n}x" for p, n in sorted(circling, key=lambda pn: -pn[1]))
                              + " since your last progress (pick_up, place, open/close, turn on/off, complete)")  # fmt: skip
+        if self._abstract:
+            lines += ["", "ABSTRACT ACTIONS YOU HAVE DONE (whole run; state only, nothing to see: do not repeat one "
+                          "unless the recipe asks for more)", *self._abstract_lines()]
         learned = self._learned_lines()
         if learned:
             lines += ["", "LEARNED BY DOING (whole run: what failed on what, and what made it work)", *learned]

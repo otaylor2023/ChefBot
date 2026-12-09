@@ -317,3 +317,20 @@ def test_the_active_step_records_what_was_done_for_it(tmp_path):
     state = llm.requests[-1]["messages"][-1]["content"]
     assert 'done so far: pick_up("mug_1") -> success; place("counter_1") -> success' in state
     assert s.store.live.step("s1").log is None  # "did:" notes are a record, not the step's log line
+
+
+def test_abstract_actions_done_stay_in_the_task_state(tmp_path):
+    """An abstract add shows nothing in the kitchen, so the agent's own record of it must outlive the window
+    (8 Dec eggs run: butter, salt and spinach added three times)."""
+    from chefbot.interface.types import ToolResult
+    s, runner, llm, robot = session(tmp_path, [call("finish", summary="x", abandon=True)])
+    ok = ToolResult(success=True, message="ABSTRACT add", data={})
+    s.task_state.record("add_ingredient", {"item": "butter", "amount": 3.7, "unit": "ml", "into": "pan"}, ok)
+    s.task_state.record("add_ingredient", {"item": "butter", "amount": 1.3, "unit": "ml", "into": "pan"}, ok)
+    s.task_state.record("cut", {"id": "onion", "style": "slice"}, ok)
+    s.task_state.record("add_ingredient", {"item": "salt", "amount": 9, "unit": "ml", "into": "pan"},
+                        ToolResult(success=False, error="failed", message="insufficient", data={}))
+    state = s.task_state.render([])
+    assert "ABSTRACT ACTIONS YOU HAVE DONE" in state
+    assert "added 5 ml of butter into pan" in state and "cut onion (slice)" in state
+    assert "salt" not in state.split("ABSTRACT ACTIONS YOU HAVE DONE")[1].split("\n\n")[0]   # a refused add is not done
