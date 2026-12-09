@@ -73,7 +73,7 @@ def _name_re(rule: str) -> re.Pattern | None:
 _CONTAINS = re.compile(r"^(\w+): contains (.+?) \(")
 _SITS = re.compile(r"^(\w+): on (\w+)$")
 _LIT = re.compile(r"^(\w+): on \(for ")
-_STAGE_EV = re.compile(r"ABSTRACT: the (.+?) in the (\w+) is ([\w ]+?) \(")
+_STAGE = re.compile(r"^(\w+): contains (.+?) \(.*?([\w]+) after \d+:\d\d of heat")
 
 
 def cook_tracks(world0: list[str], actions: list[dict]) -> dict | None:
@@ -96,6 +96,7 @@ def cook_tracks(world0: list[str], actions: list[dict]) -> dict | None:
         lit = {m.group(1) for m in (_LIT.match(x) for x in w) if m}
         return {m.group(1): m.group(2) for m in (_SITS.match(_bare(x)) for x in w) if m and m.group(2) in lit}
 
+    stage_of: dict[tuple[str, str], str] = {}
     t_first = None
     for a in actions:
         t1 = float(a.get("t") or 0.0)
@@ -132,10 +133,12 @@ def cook_tracks(world0: list[str], actions: list[dict]) -> dict | None:
             label = "wait (sim time skipped)"
         elif hit:
             label = f"{tool} {hit}"
-        for ev in a.get("events") or []:
-            m = _STAGE_EV.match(str(ev))
+        for line in world:   # each simulated stage reached, as the world lines say it (scripted and agent logs alike)
+            m = _STAGE.match(line)
+            if m and m.group(3) != "raw" and stage_of.get(m.group(2), "raw") != m.group(3):   # by item: not again
+                lane(m.group(1))["marks"].append({"t": t1, "kind": "stage", "text": f"{m.group(2)} {m.group(3)}"})
             if m:
-                lane(m.group(2))["marks"].append({"t": t1, "kind": "stage", "text": f"{m.group(1)} {m.group(3)}"})
+                stage_of[m.group(2)] = m.group(3)
         now = heated(world)
         for box in lanes:
             if box in now and box not in lit_since:

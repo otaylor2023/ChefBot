@@ -345,13 +345,13 @@ class Driver:
         raise Failure("no_power", b)
 
     def wait_for(self, pattern: str, max_s: float) -> None:
-        waited = 0.0
+        waited, events = 0.0, []
         before = self.run_log.world() if self.run_log else []
         while waited < max_s:
             if any(re.search(pattern, line) for line in self.state()):
                 break
             self.world.clock.sleep(10.0)
-            self.world.safety(self.world.clock.now())
+            events += [m for m, _ in self.world.safety(self.world.clock.now())]   # stage changes while waiting
             waited += 10.0
         else:
             raise Failure("not_done", f"{pattern} after {max_s} s")
@@ -363,7 +363,7 @@ class Driver:
                 self.recorder.mark(self.turn)
                 self.recorder.caption = (f"> wait({waited:.0f} s)", f"[script] {self.macro}")
             self._logged("wait", {"timeout_s": waited}, ToolResult(True, None, f"waited {waited:.0f} s: {pattern}", {}),
-                         before, self.world.clock.now() - waited, 0.0)
+                         before, self.world.clock.now() - waited, 0.0, events)
 
     def stir(self, container: str, seconds: float) -> None:
         # From the pan, then from in front of the stove (to the pan, then to its burner), as pick does.
