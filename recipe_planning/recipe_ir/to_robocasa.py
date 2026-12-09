@@ -469,10 +469,11 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
             abstract_req["stage"] = stage_req
             abstract_req["cook"] = cook_tables
             if boils and "water" in liquids:
-                salted = "; ".join(x["line"] for x in starts)
+                # no brackets inside the fact's own brackets (world lines are read with their brackets stripped)
+                salted = "; ".join(re.sub(r"\s*\(([^)]*)\)", r", \1", x["line"]) for x in starts)
                 abstract_req["cook"]["water"] = dict(liquids["water"]["cook"])
                 abstract_req["start"] = {"saucepan": {"water": {"amount": 0, "unit": "", "form": "the pot's water"
-                                                                + (f", pre-salted ({salted})" if salted else "")}}}
+                                                                + (f", pre-salted: {salted}" if salted else "")}}}
                 adapt("prep_assumption", "pasta water", "the pot starts with its water" + (", already salted" if salted else ""),
                       "initial preparation assumption: water is not modelled as an amount; it heats and boils in the pot")
             if drain_steps:

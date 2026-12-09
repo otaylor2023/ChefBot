@@ -39,6 +39,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 from chefbot import library
 
 REPO = Path(__file__).resolve().parents[2]
@@ -317,11 +319,20 @@ class Driver:
         for _ in range(_TRIES):
             if not self.look("stove", "burner"):
                 continue
-            burners = sorted({e.id for e in self.reg.tools.detections.all() if e.label == "burner"}) or \
-                [f"burner_{i}" for i in range(1, 7)]
-            for b in [b for b in burners if b not in self.burner_of.values()]:   # a free burner
+            seen = {e.id: e.position_world for e in self.reg.tools.detections.all() if e.label == "burner"}
+            burners = sorted(seen) or [f"burner_{i}" for i in range(1, 7)]
+            taken = [seen[b] for b in self.burner_of.values() if b in seen]
+            free = [b for b in burners if b not in self.burner_of.values()]
+            if taken:   # two burners at once: the free one farthest from the cookware already on one (a place next
+                #         to it can knock it off its burner)
+                free.sort(key=lambda b: -min(float(np.linalg.norm((seen[b] - t)[:2])) for t in taken) if b in seen else 0)
+            for b in free:
                 if self.call("align", id=b).success and self.call("place", id=b).success:
                     self.burner_of[self.held], self.burner, self.held = b, b, None
+                    lines = self.state()
+                    moved = [c for c, cb in self.burner_of.items() if f"{c}: on {cb}" not in lines]
+                    if moved:
+                        raise Failure("knocked_off", f"{', '.join(moved)} no longer on its burner after placing on {b}")
                     return True
         raise Failure("no_placement", f"{self.held} -> burner")
 

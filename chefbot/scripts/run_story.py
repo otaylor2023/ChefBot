@@ -70,6 +70,90 @@ def _name_re(rule: str) -> re.Pattern | None:
         return None
 
 
+_CONTAINS = re.compile(r"^(\w+): contains (.+?) \(")
+_SITS = re.compile(r"^(\w+): on (\w+)$")
+_LIT = re.compile(r"^(\w+): on \(for ")
+_STAGE_EV = re.compile(r"ABSTRACT: the (.+?) in the (\w+) is ([\w ]+?) \(")
+
+
+def cook_tracks(world0: list[str], actions: list[dict]) -> dict | None:
+    """The abstract cooking as lanes on the kitchen (sim) clock: one lane per container that held abstract contents
+    (when its burner was lit, what went in, each simulated stage reached, the drain), the join (a drain from one
+    container into another), and the one arm's actions in order. Only from the run log: world lines and events."""
+    from chefbot.scripts.run_view import _bare, apply_diff
+
+    if not any(a.get("tool") in ("add_ingredient", "drain") for a in actions):
+        return None
+    world = list(world0 or [])
+    lanes: dict[str, dict] = {}
+    lit_since: dict[str, float] = {}
+    arm, joins = [], []
+
+    def lane(c: str) -> dict:
+        return lanes.setdefault(c, {"name": c, "heat": [], "marks": []})
+
+    def heated(w: list[str]) -> dict[str, str]:
+        lit = {m.group(1) for m in (_LIT.match(x) for x in w) if m}
+        return {m.group(1): m.group(2) for m in (_SITS.match(_bare(x)) for x in w) if m and m.group(2) in lit}
+
+    t_first = None
+    for a in actions:
+        t1 = float(a.get("t") or 0.0)
+        t0 = max(0.0, t1 - float(a.get("duration_s") or 0.0))
+        t_first = t0 if t_first is None else t_first
+        world = apply_diff(world, a.get("world_diff") or [])
+        for line in world:
+            m = _CONTAINS.match(line)
+            if m:
+                lane(m.group(1))
+        args = a.get("args") or {}
+        tool, ok = a.get("tool"), bool((a.get("result") or {}).get("success"))
+        vals = [str(v) for v in args.values() if isinstance(v, (str, int, float))]
+        hit = next((v for v in vals if v in lanes), None)
+        label = tool
+        if tool == "add_ingredient" and ok:
+            box = args.get("into") or args.get("id") or hit
+            what = args.get("item") or args.get("ingredient") or "?"
+            qty = " ".join(str(args[k]) for k in ("amount", "unit") if args.get(k) is not None)
+            if box:
+                lane(box)["marks"].append({"t": t1, "kind": "add", "text": f"{what}{' ' + qty if qty else ''} added"})
+            label = f"add {what}"
+        elif tool == "drain" and ok:
+            src, into = args.get("id"), args.get("into")
+            if into and into != src:
+                lane(src)["marks"].append({"t": t1, "kind": "join", "text": f"drained into the {into}"})
+                lane(into)["marks"].append({"t": t1, "kind": "join", "text": f"the {src}'s food tipped in"})
+                joins.append({"t": t1, "from": src, "to": into})
+                label = f"drain {src} → {into}"
+            else:
+                lane(src)["marks"].append({"t": t1, "kind": "drain", "text": "lifted out of the water, held"})
+                label = f"drain {src} (lift and hold)"
+        elif tool in ("wait", "wait_for"):
+            label = "wait (sim time skipped)"
+        elif hit:
+            label = f"{tool} {hit}"
+        for ev in a.get("events") or []:
+            m = _STAGE_EV.match(str(ev))
+            if m:
+                lane(m.group(2))["marks"].append({"t": t1, "kind": "stage", "text": f"{m.group(1)} {m.group(3)}"})
+        now = heated(world)
+        for box in lanes:
+            if box in now and box not in lit_since:
+                lit_since[box] = t1
+            elif box not in now and box in lit_since:
+                lanes[box]["heat"].append([lit_since.pop(box), t1])
+        if a.get("tool") not in ("detect",) or (a.get("duration_s") or 0) > 0:
+            arm.append({"t0": t0, "t1": t1, "tool": tool, "label": label, "ok": ok, "turn": a.get("turn")})
+    t_end = float(actions[-1].get("t") or 0.0) if actions else 0.0
+    for box, since in lit_since.items():
+        lanes[box]["heat"].append([since, t_end, "still on"])
+    keep = [ln for ln in lanes.values() if ln["marks"] or ln["heat"]]
+    if not keep:
+        return None
+    return {"t0": t_first or 0.0, "t1": t_end, "lanes": keep, "joins": joins, "arm": arm,
+            "clock": "simulated kitchen seconds; the robot's waits skip simulated time, so the video is shorter"}
+
+
 def build_story(run: Path | None, job: Path | None, find: Path | None, typed: str | None) -> dict:
     start = (_load(run / "start.json", {}) or {}) if run else {}
     run_job = run / "job.yaml" if run else None
@@ -90,6 +174,9 @@ def build_story(run: Path | None, job: Path | None, find: Path | None, typed: st
                   "serves": (meta or {}).get("recipeYield"), "time": (meta or {}).get("totalTime")}
         if not recipe["title"] and not recipe["url"]:
             recipe = None
+        else:
+            recipe["supplied"] = str(recipe["url"] or "").startswith("supplied://")
+            recipe["whole"] = "the whole recipe as written" in (j.get("prompt") or "")
 
     # recipe items -> this kitchen's objects
     here = {str(o.get(k)).replace("_", " ") for o in sec.get("objects") or [] for k in ("category", "kind", "name") if o.get(k)}
@@ -167,4 +254,5 @@ def build_story(run: Path | None, job: Path | None, find: Path | None, typed: st
     return {"typed": typed or (meta or {}).get("dish") or (j.get("name") or "").removeprefix("web_").replace("_", " ") or None,
             "goal": live.get("goal") or j.get("goal"), "recipe": recipe, "items": items,
             "kitchen": sorted(here), "env": env, "plan": steps, "beats": beats, "result": result,
-            "video_len": max(marks.values()) if marks else None}
+            "video_len": max(marks.values()) if marks else None,
+            "tracks": cook_tracks(start.get("world") or [], actions)}
