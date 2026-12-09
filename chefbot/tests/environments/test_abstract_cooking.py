@@ -144,3 +144,18 @@ def test_drain_without_a_destination_holds_the_pasta_out_of_the_water():
         c.k.drain("saucepan", "saucepan", c.view(()))         # already held
     c.k.drain("saucepan", "pan", c.view(()))
     assert "pasta" in c.k.contents["pan"] and "pasta" not in c.k.contents["saucepan"]
+
+
+def test_look_into_reports_each_abstract_stage_and_its_heat():
+    """What check_doneness shows the agent: the water's and the pasta's simulated stages, not 'no food'."""
+    c = Clock(kitchen())
+    c.run(310, heating=("saucepan",))
+    c.k.add("pasta", 250, "g", "saucepan", c.view(()))
+    c.run(100, heating=("saucepan",))
+    rows = {r["label"]: r for r in c.k.look_into("saucepan")}
+    assert rows["water"]["stage"] == "boiling" and rows["water"]["amount"] == ""
+    assert rows["pasta"]["stage"] == "cooking" and rows["pasta"]["amount"] == "250 g"
+    assert rows["pasta"]["at"]["cooked"] == "9:00" and rows["pasta"]["stages"][0] == "raw"
+    c.k.drain("saucepan", None, c.view(()))
+    assert "lifted out of the water" in {r["label"]: r for r in c.k.look_into("saucepan")}["pasta"]["notes"]
+    assert c.k.look_into("pan") == []

@@ -60,6 +60,7 @@ class RoboCasaKitchen:
         self._burner_since: dict[str, float] = {}
         self._power_since: dict[str, float] = {}  # appliance map name -> run time it was turned on
         self._empty_since: dict[str, float] = {}
+        self._last_on: dict[str, str] = {}  # burner -> the cookware last seen on it (named when it goes off empty)
         self._last = None
         self._rng = np.random.RandomState(1)
         # Abstract cut / measured add (environments/abstract_ops.py): only when the job has an `abstract:` section.
@@ -166,6 +167,10 @@ class RoboCasaKitchen:
                 with self.env.lock:
                     show_toaster_lever(self.env, appliance.sim_name)  # RoboCasa lets the lever up after its own cycle
         holders = {h for _, h in where.values()}
+        last_on = self._last_on
+        for name, (rel, h) in where.items():
+            if rel == "on" and any(b.name == h for b in self._burners):
+                last_on[h] = name
         for burner in self._burners:
             if burner.name not in lit or burner.name in holders:
                 self._empty_since.pop(burner.name, None)
@@ -177,8 +182,13 @@ class RoboCasaKitchen:
                 with self.env.lock:
                     set_burner(self.env, burner, False, self._rng)
                 self._empty_since.pop(burner.name, None)
+                gone = last_on.get(burner.name)
+                rel, at = where.get(gone, ("", "")) if gone else ("", "")
+                moved = f" (the {gone} that was on it is now {'held' if rel == 'held' else f'{rel} {at}'})" \
+                    if gone and rel else ""
                 self.events.append(
-                    f"{burner.name} was on with nothing on it for {self.timing.empty_burner_s:.0f} s; the robot turned it off"
+                    f"{burner.name} was on with nothing on it for {self.timing.empty_burner_s:.0f} s{moved}; "
+                    "the robot turned it off"
                 )
 
     def _abstract_view(self, where, lit, powered, stirring, covered, now: float | None = None) -> abstract_ops.View:
@@ -359,6 +369,9 @@ class RoboCasaKitchen:
                 kind = self.cook_label(label, body)
                 stages = ["raw", *(stage for stage, _ in self.timing.cooking.get(kind, self.timing.cooking["default"]))]
                 out.append({"label": kind, "stage": self.stage.get(name, "raw"), "stages": stages})
+        if self.abstract is not None:   # ABSTRACT contents (pantry items, the pot's water) and their simulated stages
+            for box in sorted(within):
+                out += self.abstract.look_into(box)
         return out
 
     def safety(self, now: float) -> list[tuple[str, dict]]:

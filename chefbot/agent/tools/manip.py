@@ -81,6 +81,13 @@ class ManipTools:
         parts = []
         for food in foods:
             stages = food.get("stages") or []
+            if food.get("abstract"):   # simulated bookkeeping: its stage after seconds of heat, and when the next comes
+                what = f'{food["label"]}' + (f' ({food["amount"]})' if food.get("amount") else "")
+                if food.get("stage"):
+                    at = ", ".join(f"{k} at {v}" for k, v in (food.get("at") or {}).items())
+                    what += f': {food["stage"]} after {food["heat"]} of heat (simulated; {at})'
+                parts.append("ABSTRACT " + what + "".join(f", {n}" for n in food.get("notes") or []))
+                continue
             order = f" (stages: {', '.join(stages)})" if stages else ""
             parts.append(f'{food["label"]}: {food["stage"]}{order}')
         return ToolResult(True, None, f"In {id}: " + "; ".join(parts) + ".", {"id": id, "foods": foods})

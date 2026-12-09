@@ -38,6 +38,48 @@ Nothing is rendered: no knife, pieces or liquid. The pantry is finite and explic
   - "something sweet and jammy made from onions to pile on burgers" → the onions.
   Refinements: "something lighter" moves to other egg dishes, and "make it vegan" on the onions asks before swapping. No phrase is mapped to a recipe.
 
+## Shrimp Pasta al Pomodoro (team-supplied demo recipe, 8 Dec 2026)
+The recipe comes from the ChefBot Demo Plan (Olivia, 7 Dec): `catalog_supplied/shrimp_pasta_al_pomodoro.json`, url
+`supplied://chefbot-team/shrimp-pasta-al-pomodoro`. It is found from the supplied catalog, with no web search. The card image is from a
+**similar** dish online (myglobalcuisine.com, "Pasta al Pomodoro with Shrimp", long pasta), labelled as such. It is not this recipe.
+
+**Added to abstract mode (only what this dish needed):**
+| piece | what it is | where |
+|---|---|---|
+| liquid contents | the pot starts with its water (pre-salted, per the recipe); water is not an amount, it heats and boils | `start`, `liquids.water` in pantry.yaml |
+| simulated cook stages | each item in a heated container accumulates seconds of heat: pasta cooks only while the water boils and it is not lifted out | `cook` tables; `abstract_ops.update` |
+| `drain(id, into?)` | ABSTRACT sieve: `into` tips everything but the water into another container (drained); no `into` lifts it out and holds it (stops cooking, as the recipe says) | `chefbot/skills/drain` |
+| serve in the pan | the dish is checked in the pan it was cooked in; no plate, no bowl, no scooping | `serve_in` |
+| two burners | the planner prompt and the script handle two lit burners, one arm acting at a time | prompt, `scripted_cook` |
+| two-track view | the run viewer's Story page draws each container's burner, adds, stages, the drain and the join, plus the one arm's actions | `run_story.cook_tracks`, `run_live.html` |
+
+**Final check:** all 9 measured adds in the pan; pasta cooked and drained; garlic fragrant; tomatoes simmered; shrimp cooked;
+everything stirred 60 s after the drain. Forbidden: any burner on, burnt, overcooked, fridge open.
+
+**Simulated time, not a time scale.** The clock is simulated kitchen seconds. Waits skip simulated time, so a 20-minute
+cook runs in about 4 minutes of wall time (the correct script: 1202 s simulated, 224 s wall). The cook model runs at
+1:1 simulated seconds. Stages are simulation bookkeeping, not food-safety measurements (the recipe's 63 °C for shrimp
+is not modelled).
+
+**Thresholds** (seconds of heat): water boils at 300. Pasta is cooked at 540 and overcooked at 780; the overcooked
+value is our assumption. Garlic is fragrant at 60. Tomatoes simmer at 30 and are simmered at 420. Shrimp is cooked at
+180 and overcooked at 300 ("no more than 5 min").
+
+**Physical-robot plan vs simulation (kept separate):**
+- The plan starts with the pot on burner 1 and the pan on burner 2. RoboCasa spawns objects on counters only, so the robot first carries
+  the saucepan and the pan onto two burners far apart. A pan placed next to the saucepan knocked it off its burner once.
+- The saucepan stands in for the pasta pot and `pan` for the sauce pan. The sieve is `drain()`: no sieve or water is rendered.
+- The pre-minced garlic, peeled/thawed shrimp, opened can, grated parmesan and measured cups are labelled prep assumptions.
+
+**Verified (Batcomputer, scripted, no LLM; `--library chefbot_abstract`):**
+- `ui_abs_shrimp_pasta_al_pomodoro`: SUCCESS, 123 calls (11 recovered), 1202 s simulated. Both burners were lit together for 9:06; the pasta was lifted and held at 15:00 and joined at 18:11.
+- Each negative fails on exactly its own rule:
+  - `_raw_shrimp`: only `shrimp cooked` is missing.
+  - `_no_drain`: the pasta is not in the pan, not drained, not combined.
+  - `_burner_left_on`: nothing is missing; `burner_*: on` is forbidden and present.
+- The UI's detailed extraction split the steps into fragments, which lost the serve cue and the 60 s stir. For a supplied recipe the bridge now
+  passes its own sentences (`source_steps`), and they appear verbatim in the agent's prompt. The three earlier recipes convert identically.
+
 ## Known limits
 - In the eggs run the pan was set down over the plate after serving, so the world state reads "plate: inside pan". The final check does not test it.
 - In abstract mode, cards still show "Problem: Needs knife / cutting board" even though the converter treats cutting as abstract.

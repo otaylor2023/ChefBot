@@ -217,6 +217,23 @@ class AbstractKitchen:
             raise AbstractError("invalid_arguments", f"{it.name} is measured in {it.unit}, not {unit}")
         return amount * factor
 
+    def look_into(self, box: str) -> list[dict]:
+        """What check_doneness reports for a container's abstract contents: each item with its simulated stage, the
+        stages it goes through and its seconds of heat (an item with no cook table has no stage)."""
+        out = []
+        for item, amount in sorted((self.contents.get(box) or {}).items()):
+            table = self.cook.get(item)
+            notes = (["lifted out of the water"] if item in self.lifted else []) + \
+                (["drained"] if item in self.drained and item not in self.lifted else [])
+            qty = "" if item == WATER else f"{_fmt(amount)} {self.units.get(item, '')}".strip()
+            row = {"label": item, "abstract": True, "amount": qty, "notes": notes}
+            if table:
+                stages = [k for k, _ in sorted(((k, v) for k, v in table.items() if k != "in"), key=lambda kv: float(kv[1]))]
+                row.update(stage=self.stage(item), stages=["raw", *stages], heat=_mmss(self.heat.get(item, 0.0)),
+                           at={k: _mmss(float(v)) for k, v in table.items() if k != "in"})
+            out.append(row)
+        return out
+
     # -- time ------------------------------------------------------------------------------------------------
 
     def drain(self, source: str, into: str | None, view: View, now: float = 0.0) -> str:
