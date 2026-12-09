@@ -27,7 +27,7 @@ from chefbot.interface.types import MotionStatus, ToolResult
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "agents" / "kitchen_planner" / "prompts"
 # Extra sections, included when the registry offers their tools.
 PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md", "crack": "eggs.md",
-                   "cut": "abstract.md", "add_ingredient": "abstract.md"}
+                   "cut": "abstract.md", "add_ingredient": "abstract.md", "drain": "abstract.md"}
 
 
 def system_prompt(tool_names: set[str], prompts_dir: Path | None = None, narrate: bool = False) -> str:
@@ -120,7 +120,7 @@ class TaskState:
         """After every tool call: count calls that got nowhere, so loops show up in the task state; and learn from
         acting on things (what failed on what, and what made it work)."""
         self._learn(tool, args, result)
-        if result.success and tool in ("cut", "add_ingredient"):
+        if result.success and tool in ("cut", "add_ingredient", "drain"):
             self._abstract.append((self._clock.now(), tool, dict(args)))
         if self.lessons is not None:
             self.lessons.observe(tool, args, result)
@@ -172,7 +172,8 @@ class TaskState:
             if t == "add_ingredient":
                 k = (a.get("item"), a.get("unit"), a.get("into"))
                 added[k] = added.get(k, 0.0) + float(a.get("amount") or 0)
-        return cuts + [f"  added {amt:g} {unit} of {item} into {into}" for (item, unit, into), amt in added.items()]
+        drains = [f"  drained {a.get('id')} into {a.get('into')}" for _, t, a in self._abstract if t == "drain"]
+        return cuts + [f"  added {amt:g} {unit} of {item} into {into}" for (item, unit, into), amt in added.items()] + drains
 
     def render(self, events: list) -> str:
         plan = self._store.live

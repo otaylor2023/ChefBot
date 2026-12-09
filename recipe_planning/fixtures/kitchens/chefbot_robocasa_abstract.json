@@ -1,10 +1,10 @@
 {
  "id": "kitchen-chefbot-robocasa-abstract",
  "version": 1,
- "captured_at": "2026-12-08T15:38:53-08:00",
+ "captured_at": "2026-12-08T16:31:59-08:00",
  "capability_profile": "chefbot_robocasa_abstract",
  "notes": [
-  "GENERATED from ChefBot robocasa-abstract-mode@85a6194 (sim_integration/dump_robocasa_profile.py --library chefbot_abstract): the RoboCasa kitchen, layout 2, in ABSTRACT cooking mode. Foods with a 3D model (ONE of each), plus a finite ABSTRACT pantry (chefbot/libraries/chefbot_abstract/pantry.yaml): items represented only as state.",
+  "GENERATED from ChefBot robocasa-abstract-mode@6c43a7d (sim_integration/dump_robocasa_profile.py --library chefbot_abstract): the RoboCasa kitchen, layout 2, in ABSTRACT cooking mode. Foods with a 3D model (ONE of each), plus a finite ABSTRACT pantry (chefbot/libraries/chefbot_abstract/pantry.yaml): items represented only as state.",
   "SIMULATION: nothing here is a real pantry."
  ],
  "staples": [],
@@ -121,7 +121,7 @@
   },
   {
    "name": "olive oil",
-   "quantity": "30 ml"
+   "quantity": "45 ml"
   },
   {
    "name": "butter",
@@ -138,7 +138,7 @@
   },
   {
    "name": "crushed red pepper",
-   "quantity": "1 ml"
+   "quantity": "2 ml"
   },
   {
    "name": "red wine vinegar",
@@ -163,6 +163,36 @@
    "name": "gremolata",
    "quantity": "30 ml",
    "state": "made before the run (parsley, lemon zest, garlic)"
+  },
+  {
+   "name": "pasta",
+   "quantity": "250 g",
+   "state": "dry"
+  },
+  {
+   "name": "garlic",
+   "quantity": 3,
+   "state": "minced"
+  },
+  {
+   "name": "crushed tomatoes",
+   "quantity": "400 g",
+   "state": "canned, opened"
+  },
+  {
+   "name": "shrimp",
+   "quantity": "250 g",
+   "state": "peeled, deveined, thawed"
+  },
+  {
+   "name": "parmesan",
+   "quantity": "30 g",
+   "state": "grated"
+  },
+  {
+   "name": "basil leaves",
+   "quantity": 10,
+   "state": "picked"
   }
  ],
  "equipment": [

@@ -235,6 +235,22 @@ class KitchenTools:
                                                          "abstract": True})
 
 
+    def drain(self, id: str, into: str | None = None, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        params = {}
+        if into and into != id:
+            dest = self._nav.visible_entry(into)
+            if isinstance(dest, ToolResult):
+                return dest
+            d = _detection(dest)
+            params = {"into_label": d.label, "into_position": list(map(float, d.position_world))}
+        self._robot.abstract_action("drain", _detection(entry), params)
+        what = f'drain("{id}", "{into}")' if params else f'drain("{id}")'
+        return self._nav.motion_tool_result(wait, what, {"id": id, "into": into or None, "abstract": True})
+
+
 class HandheldTools:
     """lower_into, lift_out, squeeze, release, pour: working the held tool or container."""
 

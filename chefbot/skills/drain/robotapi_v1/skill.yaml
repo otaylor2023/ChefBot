@@ -1,0 +1,38 @@
+name: drain
+version: robotapi_v1
+entry: main.py:run
+interface: robot-api-v1
+envs:
+- robocasa
+sandboxed: false
+robot: any
+needs:
+- abstract
+description: >-
+  ABSTRACT action, the sieve lift and dump: everything in a pot or saucepan except its water (e.g. the pasta) is
+  lifted out and tipped into another container (e.g. the sauce pan); the water stays in the pot. Nothing is lifted or
+  rendered: no sieve, no liquid. How to use it: go_to and align to the pot with the gripper empty, with the
+  destination visible, then drain("saucepan", "pan"). The moved items are then "drained" in the kitchen's facts.
+  Drain stops their cooking (they no longer sit in boiling water). Without `into` (drain("saucepan")) the food is
+  lifted out of the water and HELD over the pot: it stops cooking and waits; drain("saucepan", "pan") later tips it
+  in. Use that when the pasta is done before the sauce. Fails with already_holding, unreachable (align
+  to it first), unknown_id, not_visible, or failed with a reason in brackets: [nothing_to_drain] (no water, or only
+  water), [invalid_destination] (not a pan, pot, saucepan, bowl or plate; held; covered; the same container).
+args:
+  id:
+    type: string
+    description: The visible pot or saucepan to drain, e.g. "saucepan".
+  into:
+    type: string
+    description: The visible container the drained food goes into, e.g. "pan". Omit it to lift the food out and hold it.
+    default: null
+  wait:
+    type: boolean
+    description: >-
+      true (default): block until the motion ends and return its result. false: return immediately with
+      status "moving"; follow up with wait or get_status, or cancel with stop.
+    default: true
+provenance:
+  written: >-
+    2026-12-08, abstract cooking mode (environments/abstract_ops.py), for the team's Shrimp Pasta al Pomodoro demo:
+    the plan's sieve lift and dump, kept as an abstract state change instead of a manipulation animation.

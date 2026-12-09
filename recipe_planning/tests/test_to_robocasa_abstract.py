@@ -47,7 +47,7 @@ def test_caramelized_onions_cut_and_measured_adds_scaled_to_one_onion():
     assert r"dish needs olive oil 4.93 ml cooked in: met" in rq and r"dish needs onion cut \(slice\): met" in rq
     assert "onion: on plate" in rq and "onion: cook state = cooked" in rq
     pantry = job["robocasa"]["abstract"]["pantry"]
-    assert pantry["olive oil"] == {"amount": 30, "unit": "ml"}             # the whole finite pantry, as stocked
+    assert pantry["olive oil"] == {"amount": 45, "unit": "ml"}             # the whole finite pantry, as stocked (revision 2)
     assert "PANTRY (finite" in job["prompt"] and "ABSTRACT" in job["prompt"]
 
 
@@ -126,3 +126,52 @@ def test_an_optional_item_left_out_is_labelled():
     c = convert(h, ABS, ops_of)
     assert "basil" not in {a["item"] for a in c["abstract"]["add"]}
     assert any(x["kind"] == "omitted" and "basil" in x["subject"].lower() for x in c["adapted"]["adaptations"])
+
+
+# -- the team's Shrimp Pasta al Pomodoro (catalog_supplied/): no modelled food, two burners, served in the pan --------
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_SUPPLIED = json.loads((Path(__file__).parents[1] / "catalog_supplied" / "shrimp_pasta_al_pomodoro.json").read_text())
+_LINES = _SUPPLIED["jsonld"]["recipeIngredient"]
+SHRIMP_PASTA = handoff(
+    "Shrimp Pasta al Pomodoro",
+    [(_LINES[0], "rigatoni", 250, "g", False), (_LINES[1], "salt", 14.787, "ml", False),
+     (_LINES[2], "olive oil", 44.36, "ml", False), (_LINES[3], "garlic", 3, "clove", False),
+     (_LINES[4], "chili flake", 1.232, "ml", True), (_LINES[5], "tomato", 400, "g", False),
+     (_LINES[6], "salt", 2.464, "ml", False), (_LINES[7], "shrimp", 250, "g", False),
+     (_LINES[8], "basil leaf", 6, "count", False), (_LINES[9], "parmesan", 30, "g", False)],
+    [s["text"] for s in _SUPPLIED["jsonld"]["recipeInstructions"]], equipment=["stovetop", "pot", "sieve", "sauté pan"])
+SHRIMP_PASTA["recipe"]["servings"] = 3.0
+
+
+def test_shrimp_pasta_keeps_the_whole_recipe_abstract_and_served_in_the_pan():
+    c = convert(SHRIMP_PASTA, ABS, ops_of)
+    assert c["adapted"]["compatible"], c["adapted"]["blockers"]
+    ab = c["abstract"]
+    amounts = {a["item"]: a["amount"] for a in ab["add"]}
+    assert amounts == {"pasta": 250, "olive oil": 44.36, "garlic": 3, "crushed red pepper": 1.23, "crushed tomatoes": 400,
+                       "salt": 2.46, "shrimp": 250, "basil leaves": 6, "parmesan": 30}   # no portion scaling
+    assert "salt" in amounts and amounts["salt"] == 2.46          # the pasta water's salt is a start state, not an add
+    assert {r["item"]: (r["stage"], r.get("drained", False)) for r in ab["stage"]} == {
+        "pasta": ("cooked", True), "garlic": ("fragrant", False), "crushed tomatoes": ("simmered", False),
+        "shrimp": ("cooked", False)}
+    assert ab["serve_in"] == "pan" and ab["combine"] == {"stir_s": 60} and "water" in ab["start"]["saucepan"]
+    kinds = [(a["kind"], a["change"]) for a in c["adapted"]["adaptations"]]
+    assert ("portion", "the whole recipe as written (3 servings): no amount scaled") in kinds
+    assert any(k == "tool" and "drain()" in ch for k, ch in kinds)            # the sieve: abstract drain
+    assert any(k == "serve" for k, _ in kinds) and not any(k == "quantity" for k, _ in kinds)   # no "-> one tomato"
+    job = c["job"]["robocasa"]
+    assert [o["category"] for o in job["objects"]] == ["pan", "saucepan", "wooden_spoon"]      # no plate, no bowl
+    assert "burner_\\w+: on" in job["success"]["forbid"] and "overcooked" in job["success"]["forbid"]
+    steps = {s["id"]: s for s in c["steps"]}
+    assert "drain" in steps["s6"]["operations"] and steps["s6"]["status"] == "abstract"   # "Lift the sieve out, ..."
+    assert "turn_off" in steps["s7"]["operations"]                         # "Turn both burners off. ..."
+
+
+def test_crushed_tomatoes_is_never_a_fresh_tomato_stand_in_but_a_fresh_tomato_still_is():
+    c = convert(SHRIMP_PASTA, ABS, ops_of)
+    assert next(m for m in c["mapping"] if "crushed tomatoes" in m["line"])["how"] == "abstract"
+    salad = handoff("Tomato Salad", [("1½ pounds tomatoes (cut into wedges)", "tomato", 680.388, "g", False)],
+                    ["Toss the tomatoes."], equipment=["bowl"])
+    assert convert(salad, ABS, ops_of)["mapping"][0]["kind"] == "tomato"

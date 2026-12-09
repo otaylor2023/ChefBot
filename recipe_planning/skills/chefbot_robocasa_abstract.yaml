@@ -1,17 +1,17 @@
 # GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)
 name: chefbot_robocasa_abstract
-version: 85a6194
+version: 6c43a7d
 environment: simulation
 agent: ChefBot LLM planner + executor in RoboCasa (PandaOmron)
 default_status: unsupported
 evidence:
-- generated from ChefBot robocasa-abstract-mode@85a6194 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
+- generated from ChefBot robocasa-abstract-mode@6c43a7d by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot_abstract/skills_robocasa.yaml
 generated_by: sim_integration/dump_robocasa_profile.py
 scope: RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot
 source:
   repo: ChefBot
   branch: robocasa-abstract-mode
-  commit: 85a6194
+  commit: 6c43a7d
   library: chefbot_abstract
   files:
   - chefbot/libraries/chefbot_abstract/{library,kitchen_robocasa,skills_robocasa,timing}.yaml
@@ -309,8 +309,12 @@ verbs:
   portion:
     status: unsupported
   drain:
-    status: unsupported
-    note: no liquids
+    status: abstract
+    primitives:
+    - align
+    - drain
+    note: 'ABSTRACT: the sieve lift and dump: everything but the water leaves the pot for another container (drained); no
+      sieve or liquid rendered'
   garnish:
     status: unsupported
     note: no sprinkle skill
@@ -405,6 +409,20 @@ actions_in_code:
       raw food, named by its visible id, in the given style. How to use it: the food must be on the counter, a plate or a
       bowl (not in the gripper, not in cookware on the heat), and raw. go_to and align to it with the gripper empty, then
       cut("tomato", "dice"). After it the kitchen says "<food>: cut (<'
+  drain:
+    version: robotapi_v1
+    args:
+    - id
+    - into
+    - wait
+    needs:
+    - abstract
+    how: 'ABSTRACT: after a physical align to the pot (gripper empty) everything but its water moves into another container
+      and is marked drained; no sieve, no liquid rendered'
+    description: 'ABSTRACT action, the sieve lift and dump: everything in a pot or saucepan except its water (e.g. the pasta)
+      is lifted out and tipped into another container (e.g. the sauce pan); the water stays in the pot. Nothing is lifted
+      or rendered: no sieve, no liquid. How to use it: go_to and align to the pot with the gripper empty, with the destination
+      visible, then drain("saucepan", "pan"). The moved items'
   go_to:
     version: robotapi_v1
     args:
@@ -720,9 +738,28 @@ abstract:
         left'' and the job''s ''dish needs <item> <amount>[ cooked in]: met'' over the foods on the plate'
       rendered: the robot's approach and alignment only; no bottle, no pour, no liquid
       state_only: the pantry stock, the container's contents, what each food is mixed with
+    drain:
+      params:
+        id: a visible pot or saucepan with water in it
+        into: a visible pan, pot, saucepan, bowl or plate
+      requires:
+      - the pot holds water and something else
+      - the destination is another pan, pot, saucepan, bowl or plate, not held, not covered
+      - the base at rest, the pot within arm reach, the gripper empty
+      transition: every item but the water moves from the pot's contents to the destination's, marked drained; drained food
+        no longer sits in boiling water, so it stops cooking
+      fails:
+      - nothing_to_drain
+      - invalid_destination
+      - unreachable
+      - already_holding
+      verified_by: 'facts ''<container>: contains <item> (..., drained, abstract)'' and the job''s ''dish needs <item> <stage>,
+        drained: met'''
+      rendered: the robot's approach and alignment only; no sieve, no lift, no water
+      state_only: the containers' contents and the drained mark
   pantry:
     olive oil:
-      amount: 30
+      amount: 45
       unit: ml
       aliases:
       - extra virgin olive oil
@@ -754,7 +791,7 @@ abstract:
       - freshly ground black pepper
       - freshly cracked black pepper
     crushed red pepper:
-      amount: 1
+      amount: 2
       unit: ml
       aliases:
       - red pepper flakes
@@ -791,3 +828,69 @@ abstract:
       unit: ml
       form: made before the run (parsley, lemon zest, garlic)
       aliases: []
+    pasta:
+      amount: 250
+      unit: g
+      form: dry
+      aliases:
+      - rigatoni
+      - penne
+      - rigatoni or penne
+      - short pasta
+      - dry pasta
+      cook:
+        cooking: 15
+        cooked: 540
+        overcooked: 780
+        in: boiling water
+    garlic:
+      amount: 3
+      unit: count
+      form: minced
+      aliases:
+      - garlic clove
+      - garlic cloves
+      - minced garlic
+      cook:
+        fragrant: 60
+    crushed tomatoes:
+      amount: 400
+      unit: g
+      form: canned, opened
+      aliases:
+      - canned crushed tomatoes
+      - can crushed tomatoes
+      cook:
+        simmering: 30
+        simmered: 420
+    shrimp:
+      amount: 250
+      unit: g
+      form: peeled, deveined, thawed
+      aliases:
+      - raw shrimp
+      - prawns
+      cook:
+        cooking: 10
+        cooked: 180
+        overcooked: 300
+    parmesan:
+      amount: 30
+      unit: g
+      form: grated
+      aliases:
+      - grated parmesan
+      - parmesan cheese
+      - parmigiano
+      - parmigiano reggiano
+    basil leaves:
+      amount: 10
+      unit: count
+      form: picked
+      count_of: basil
+      aliases: []
+  liquids:
+    water:
+      cook:
+        warm: 30
+        boiling: 300

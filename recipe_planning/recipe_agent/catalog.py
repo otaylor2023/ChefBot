@@ -121,15 +121,23 @@ def _text(v) -> str:
     return re.sub(r"<[^>]+>", " ", str(v or "")).strip()
 
 
-def load_entries() -> list[dict]:
-    if not ENTRIES.exists():
-        return []
-    return [json.loads(line) for line in ENTRIES.read_text().splitlines() if line.strip()]
+SUPPLIED = ROOT / "catalog_supplied"   # recipes the team supplied (tracked in git; never fetched from the web)
+
+
+def load_entries(supplied: bool = True) -> list[dict]:
+    """The catalog's entries, plus (supplied=True) the team's supplied recipes. The catalog's builders pass False."""
+    out = [json.loads(line) for line in ENTRIES.read_text().splitlines() if line.strip()] if ENTRIES.exists() else []
+    seen = {e["url"] for e in out}
+    for f in sorted(SUPPLIED.glob("*.json")) if supplied and SUPPLIED.is_dir() else []:
+        e = json.loads(f.read_text())
+        if e["url"] not in seen:
+            out.append(e)
+    return out
 
 
 def build(per_site: int = 150, seed: int = 1, delay: float = 1.0) -> None:
     CAT.mkdir(parents=True, exist_ok=True)
-    done = {e["url"] for e in load_entries()}
+    done = {e["url"] for e in load_entries(supplied=False)}
     tried_p = CAT / "tried.json"
     tried = set(json.loads(tried_p.read_text())) if tried_p.exists() else set()
     queues = {}
@@ -148,7 +156,7 @@ def build(per_site: int = 150, seed: int = 1, delay: float = 1.0) -> None:
         queues[host] = [u for u in urls if u not in tried][: max(0, int(per_site * 1.6) - have)]
         print(f"{host}: {len(urls)} post URLs allowed by robots.txt, {have} in catalog, {len(queues[host])} to try")
     fetcher = LiveFetcher()
-    kept = Counter(e["site"] for e in load_entries())
+    kept = Counter(e["site"] for e in load_entries(supplied=False))
     with writer_lock(), ENTRIES.open("a") as out:   # held for the whole (legacy, direct-append) build
         while any(queues.values()):
             for host in list(queues):

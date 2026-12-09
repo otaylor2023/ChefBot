@@ -32,7 +32,7 @@ verbs:
   measure:   {status: abstract, primitives: [add_ingredient], note: "ABSTRACT: amounts are part of add_ingredient (taken from the finite pantry); no quantity sensing"}
   season:    {status: abstract, primitives: [align, add_ingredient], note: "ABSTRACT: a measured pantry item into a pan, pot, bowl or plate; finite pantry; mixes into the food there"}
   portion:   {status: unsupported}
-  drain:     {status: unsupported, note: "no liquids"}
+  drain:     {status: abstract, primitives: [align, drain], note: "ABSTRACT: the sieve lift and dump: everything but the water leaves the pot for another container (drained); no sieve or liquid rendered"}
   garnish:   {status: unsupported, note: "no sprinkle skill"}
   prepare_container: {status: unsupported}
   other:     {status: unsupported, note: "verb outside the vocabulary"}

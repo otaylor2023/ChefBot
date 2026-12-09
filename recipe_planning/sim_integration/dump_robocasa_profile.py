@@ -52,6 +52,8 @@ HOW = {
            "state is set to cut (style kept); no knife, no pieces, mesh unchanged (environments/abstract_ops.py)",
     "add_ingredient": "ABSTRACT: after a physical align to the container (gripper empty) a measured amount of a pantry "
                       "item moves from the finite pantry into the container's contents; nothing rendered",
+    "drain": "ABSTRACT: after a physical align to the pot (gripper empty) everything but its water moves into another "
+             "container and is marked drained; no sieve, no liquid rendered",
     "squeeze": "manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED); no trigger gadgets",
     "release": "manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED)",
 }
@@ -113,6 +115,18 @@ ABSTRACT_ACTIONS = {
         "rendered": "the robot's approach and alignment only; no bottle, no pour, no liquid",
         "state_only": "the pantry stock, the container's contents, what each food is mixed with",
     },
+    "drain": {
+        "params": {"id": "a visible pot or saucepan with water in it", "into": "a visible pan, pot, saucepan, bowl or plate"},
+        "requires": ["the pot holds water and something else", "the destination is another pan, pot, saucepan, bowl or "
+                     "plate, not held, not covered", "the base at rest, the pot within arm reach, the gripper empty"],
+        "transition": "every item but the water moves from the pot's contents to the destination's, marked drained; "
+                      "drained food no longer sits in boiling water, so it stops cooking",
+        "fails": ["nothing_to_drain", "invalid_destination", "unreachable", "already_holding"],
+        "verified_by": "facts '<container>: contains <item> (..., drained, abstract)' and the job's 'dish needs <item> "
+                       "<stage>, drained: met'",
+        "rendered": "the robot's approach and alignment only; no sieve, no lift, no water",
+        "state_only": "the containers' contents and the drained mark",
+    },
 }
 
 
@@ -168,7 +182,8 @@ def main():
         "layouts_note": "layout 2 has an oven; fridges open in layouts 2, 5, 6, 10, 25, 39 (not 7)",
     }
     if abstract:
-        pantry = yaml.safe_load((REPO / "chefbot/libraries/chefbot_abstract/pantry.yaml").read_text())["items"]
+        pantry_file = yaml.safe_load((REPO / "chefbot/libraries/chefbot_abstract/pantry.yaml").read_text())
+        pantry = pantry_file["items"]
         out["mode"] = "abstract"
         out["library"] = lib
         out["abstract"] = {
@@ -176,6 +191,7 @@ def main():
                     "action is as in chefbot_robocasa. Labelled abstract in the job, the UI and the trace.",
             "actions": ABSTRACT_ACTIONS,
             "pantry": pantry,
+            "liquids": pantry_file.get("liquids") or {},
         }
         out["not_possible"] = {k: v for k, v in NOT_POSSIBLE.items() if k not in ("cut", "season / garnish")}
         out["not_possible"]["cut (physical)"] = "no knife skill and no pieces: cut is ABSTRACT here (state only)"

@@ -51,6 +51,8 @@ EQUIPMENT = {  # recipe equipment word -> (RoboCasa thing, is it a stand-in)
     "oven": ("oven", False), "microwave": ("microwave", False), "toaster": ("toaster", False), "fridge": ("fridge", False),
     "pan": ("pan", False), "skillet": ("pan", False), "frying pan": ("pan", False), "nonstick pan": ("pan", False),
     "saucepan": ("saucepan", False), "pot": ("saucepan", True), "large pot": ("saucepan", True),
+    "pasta pot": ("saucepan", True), "stockpot": ("saucepan", True), "sauce pan": ("pan", False),
+    "sauté pan": ("pan", False), "saute pan": ("pan", False), "wide sauté pan": ("pan", False),
     "bowl": ("bowl", False), "mixing bowl": ("bowl", False), "plate": ("plate", False), "serving plate": ("plate", False),
     "whisk": ("whisk", False), "fork": ("whisk", True), "wooden spoon": ("wooden_spoon", False),
     "spatula": ("wooden_spoon", True), "spoon": ("wooden_spoon", True),
@@ -80,6 +82,13 @@ EXTRA_ONLY = re.compile(r"\bplus (?:more|extra)\b|\bmore (?:if|to|for)\b|\bextra
 # as a pre-cut is; never a silent pass.
 PREP_VERBS = re.compile(r"\b(peel(?:ed)?|rinse[d]?|wash(?:ed)?|trim(?:med)?|pat(?:ted)? dry|core[d]?|stem(?:med)?|"
                         r"hull(?:ed)?|scrub(?:bed)?)\b", re.I)
+# abstract mode: an ingredient a container starts with ("salt for the pasta water (already in the pot)"): an initial
+# preparation assumption, never added by the robot
+STARTS_IN = re.compile(r"\balready in the (?:pot|pan|water)\b|\bpre-?(?:mixed|salted) (?:in|into) the (?:pot|water)\b", re.I)
+# abstract mode: the recipe serves the dish in its cooking pan (no plating)
+SERVE_IN = re.compile(r"\bserve (?:it |them )?(?:in|from|straight from) the (pan|skillet|pot)\b", re.I)
+WATER_POT = re.compile(r"\b(?:salted |pasta )?water\b.{0,60}\b(?:boil|simmer)\w*|\b(?:boil|bring)\w*\b.{0,60}\bwater\b", re.I)
+SIEVES = {"sieve", "mesh sieve", "long-handled mesh sieve", "colander", "strainer", "pasta sieve", "spider strainer"}
 HOLDING_VESSEL = re.compile(r"\b(ramekin|small dish|cup)\b", re.I)  # an egg cracked into these first, then slid in  # cheese grated over / into a dish: RoboCasa uses the piece whole (labelled)
 
 
@@ -115,12 +124,25 @@ def _pantry_item(name: str, pantry: dict) -> tuple[str | None, bool]:
     name that ends with the item (a variety of it: a labelled stand-in)."""
     low = " ".join(re.findall(r"[a-z'\-]+", (name or "").lower()))
     for item, it in pantry.items():
-        if low == item or low in [a.lower() for a in it.get("aliases") or []]:
+        names = [item] + [a.lower() for a in it.get("aliases") or []]
+        if low in names or low + "s" in names or low + "es" in names:
             return item, False
     for item in sorted(pantry, key=lambda i: -len(i)):
         if low.endswith(item) or low.endswith(item + "s"):
             return item, True
     return None, False
+
+
+def _pantry_phrase(line: str, kind: str, pantry: dict) -> str | None:
+    """A pantry item whose name (or alias) is a phrase in the ingredient line and contains the modelled food's word:
+    '400 g crushed tomatoes' is the pantry's canned crushed tomatoes, not a fresh tomato."""
+    low = (line or "").lower()
+    best = None
+    for item, it in pantry.items():
+        for n in [item] + [a.lower() for a in it.get("aliases") or []]:
+            if kind in n and n != kind and re.search(rf"\b{re.escape(n)}\b", low) and (best is None or len(n) > len(best[1])):
+                best = (item, n)
+    return best[0] if best else None
 
 
 def _mentions(text: str, words: list[str]) -> bool:
@@ -152,6 +174,7 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
     adds: list[dict] = []                    # abstract: {item, line, recipe_amount, unit, words}
     cuts: dict[str, str] = {}                # abstract: food kind -> style
     counts: dict[str, float] = {}            # kept kind -> the recipe's count (portion scaling)
+    starts: list[dict] = []                  # abstract: lines already in the pot at the start
 
     def adapt(kind, subject, change, why):
         adaptations.append({"kind": kind, "subject": subject, "change": change, "why": why})
@@ -163,6 +186,18 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
     for ing in reqs.get("ingredients") or []:
         name, line = ing.get("name") or "", ing.get("source_line") or ing.get("name") or ""
         kind, stand_in = _food_kind(name, foods)
+        phrase = _pantry_phrase(line, kind, pantry) if abstract and kind else None
+        also = []
+        if phrase:               # crushed tomatoes (canned, a pantry item) is not a stand-in for a fresh tomato
+            also, kind, name = [kind], None, phrase
+        elif abstract and kind and _pantry_item(name, pantry) != (None, False) and not _pantry_item(name, pantry)[1]:
+            kind = None          # an exact pantry item is not a stand-in for a modelled food
+        if abstract and STARTS_IN.search(line):
+            starts.append({"line": line, "name": name, "amount": ing.get("amount"), "unit": ing.get("unit")})
+            adapt("prep_assumption", line, "in the pot's water at the start, not added by the robot",
+                  "initial preparation assumption: the recipe line says it is already there")
+            mapping.append({"line": line, "kind": None, "how": "start"})
+            continue
         if kind:
             kept.setdefault(kind, []).append(line)
             how = "stand_in" if stand_in else "exact"
@@ -196,7 +231,7 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                 adapt("required", line, f"the stated amount of {item} is required; only the extra is optional",
                       "the line says 'plus more', not that the item is optional")
             adds.append({"item": item, "line": line, "amount": ing.get("amount"), "unit": ing.get("unit"),
-                         "words": [name, item] + [a for a in pantry[item].get("aliases") or []],
+                         "words": [name, item] + also + [a for a in pantry[item].get("aliases") or []],
                          "optional": optional})
             mapping.append({"line": line, "kind": None, "how": "abstract", "item": item})
             continue
@@ -227,7 +262,8 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
     for kind, lines in kept.items():
         if len(lines) > 1:
             adapt("merged", "; ".join(lines), f"{len(lines)} recipe lines -> one {kind}", "one object per kind")
-    if not kept:
+    abstract_foods = [a["item"] for a in adds if (pantry.get(a["item"]) or {}).get("cook")]
+    if not kept and not abstract_foods:
         block("ingredient", rec.get("title") or "recipe", "no ingredient of this recipe is in RoboCasa",
               "a recipe made of RoboCasa foods")
 
@@ -340,6 +376,9 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
             equipment.append(thing)
         elif name in CUT_TOOLS and abstract:
             adapt("tool", name, "not needed: cutting is abstract here", "abstract cut (no knife is simulated)")
+        elif name in SIEVES and abstract:
+            adapt("tool", name, "ABSTRACT: drain() stands in for lifting it out of the pot and tipping it into the pan",
+                  "no sieve or water is simulated; the drained state is")
         elif name in CUT_TOOLS:
             if cuts_kept:
                 adapt("tool", name, "not needed", "the food is used whole")
@@ -360,24 +399,36 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                         and s_["status"] not in ("omitted", "note", "blocked")]
         servings = (rec.get("servings") or None)
         main = max(counts.items(), key=lambda kv: kv[1]) if counts else None
-        if main and main[1] > 1:
+        if not kept:     # nothing modelled sets a portion: the whole recipe, as written
+            factor, why = 1.0, None
+            adapt("portion", "abstract amounts", "the whole recipe as written"
+                  + (f" ({float(servings):g} servings)" if servings else "") + ": no amount scaled",
+                  "every ingredient is an abstract pantry item, so nothing forces RoboCasa's one portion")
+        elif main and main[1] > 1:
             factor, why = 1 / main[1], f"{main[1]:g} {main[0]} -> 1 {main[0]}"
         elif servings and float(servings) > 1:
             factor, why = 1 / float(servings), f"the recipe serves {float(servings):g} -> 1 portion"
         else:
             factor, why = 1.0, "one portion as written"
-        req_add = []
+        req_add, cook_tables = [], {}
         for a in adds:
-            if a["optional"]:
+            if a["optional"] and kept:
                 adapt("omitted", a["line"], "left out (optional in the recipe)", "the recipe line says it is optional")
                 continue
+            if a["optional"]:
+                adapt("required", a["line"], "kept: optional in the recipe, and in the pantry",
+                      "the whole recipe is cooked as written")
+            sibling = next((n for n, x in pantry.items() if x.get("count_of") == a["item"]), None)
+            if a["unit"] == "count" and a["amount"] and pantry[a["item"]]["unit"] != "count" and sibling:
+                adapt("stand_in", a["line"], f"{a['item']} counted -> pantry '{sibling}'", "the recipe counts it")
+                a = dict(a, item=sibling, words=a["words"] + [sibling])
             it = pantry[a["item"]]
             unit = it["unit"]
             if a["amount"] is None:
                 need, how = PINCH.get(unit, 1.0), "to taste -> 1 pinch"
             elif a["unit"] == "count" and unit in PINCH:      # "1 pinch salt" parses as a count
                 need, how = PINCH[unit] * float(a["amount"]), f"{a['amount']:g} pinch"
-            elif a["unit"] == unit or (a["unit"] in (None, "count") and unit == "count"):
+            elif a["unit"] == unit or (a["unit"] in (None, "count", "clove", "piece") and unit == "count"):
                 need, how = float(a["amount"]) * factor, f"{a['amount']:g} {unit} x {factor:.3g}"
             else:
                 block("quantity", a["line"], f"measured in {a['unit']}; the pantry measures {a['item']} in {unit}",
@@ -391,6 +442,8 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
             first = next((i for i, s_ in enumerate(steps) if _mentions(s_["text"], a["words"])), None)
             cooked = first is not None and any(h >= first for h in heated_steps)
             req_add.append({"item": a["item"], "amount": need, "unit": unit, "cooked": cooked})
+            if it.get("cook"):
+                cook_tables[a["item"]] = dict(it["cook"])
             adapt("abstract", a["line"], f"ABSTRACT add: {need:g} {unit} of {a['item']} ({how})"
                   + (", cooked in" if cooked else ""), "an abstract pantry item: measured, taken from the finite pantry; "
                   "nothing is rendered")
@@ -401,6 +454,42 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
         for c in req_cut:
             adapt("abstract", c["food"], f"ABSTRACT cut: {c['style']}", "a cut state only; no knife, no pieces")
         abstract_req = {"add": req_add, "cut": req_cut}
+        if cook_tables:     # abstract foods with a SIMULATED cook stage (pantry `cook:`), maybe in a pot of water
+            liquids = (profile.get("abstract") or {}).get("liquids") or {}
+            boils = any(WATER_POT.search(s_["text"]) for s_ in steps)
+            drain_steps = [s_ for s_ in steps if "drain" in s_["operations"] and s_["status"] != "blocked"]
+            spoiled = set(profile.get("spoiled") or ["burnt", "overcooked"])
+            stage_req = []
+            for item, table in cook_tables.items():
+                good = [k for k, _ in sorted(((k, v) for k, v in table.items() if k != "in"), key=lambda kv: float(kv[1]))
+                        if k not in spoiled]
+                if good:
+                    stage_req.append({"item": item, "stage": good[-1],
+                                      **({"drained": True} if drain_steps and table.get("in") == "boiling water" else {})})
+            abstract_req["stage"] = stage_req
+            abstract_req["cook"] = cook_tables
+            if boils and "water" in liquids:
+                salted = "; ".join(x["line"] for x in starts)
+                abstract_req["cook"]["water"] = dict(liquids["water"]["cook"])
+                abstract_req["start"] = {"saucepan": {"water": {"amount": 0, "unit": "", "form": "the pot's water"
+                                                                + (f", pre-salted ({salted})" if salted else "")}}}
+                adapt("prep_assumption", "pasta water", "the pot starts with its water" + (", already salted" if salted else ""),
+                      "initial preparation assumption: water is not modelled as an amount; it heats and boils in the pot")
+            if drain_steps:
+                at = steps.index(drain_steps[0])
+                near = " ".join(s_["text"] for s_ in steps[at:at + 2])      # "...dump the pasta in. Stir about 1 min"
+                m = re.search(r"\bstir\w*\b[^.]*?(\d+)\s*min", near, re.I)
+                abstract_req["combine"] = {"stir_s": 60 * int(m.group(1)) if m else 30}
+            for item in cook_tables:
+                st_ = ", ".join(f"{k} {int(v) // 60}:{int(v) % 60:02d}" for k, v in cook_tables[item].items() if k != "in")
+                adapt("abstract", item, f"SIMULATED cook stages: {st_}"
+                      + (" (only while the water boils)" if cook_tables[item].get("in") == "boiling water" else ""),
+                      "seconds of heat in a container on a lit burner; a simulation stage, not a food-safety measurement")
+        serve = next((m.group(1) for s_ in steps if (m := SERVE_IN.search(s_["text"]))), None)
+        if serve and not kept:
+            abstract_req["serve_in"] = "pan"
+            adapt("serve", "serving", "served in the pan it was cooked in (no plate, no scooping)",
+                  "the recipe offers serving in the pan; scooping would need a skill RoboCasa has no state for")
     original_ok = not adaptations and not blockers and handoff.get("eligibility") not in ("blocked", "infeasible")
     adapted_ok = not blockers
     out = {
@@ -442,10 +531,17 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
     if heated and not cookware:
         cookware = ["pan"]
     utensils = [e for e in conv["equipment"] if e in ("whisk", "wooden_spoon")]
+    ab = conv.get("abstract")
+    serve_in = (ab or {}).get("serve_in")
+    if ab and ab.get("start") and "saucepan" not in cookware:
+        cookware.append("saucepan")                      # the pot of water the abstract food boils in
+    if ab and ab.get("combine") and "wooden_spoon" not in utensils:
+        utensils.append("wooden_spoon")                  # the final stir in the pan
     # crack goes straight into a pan, pot, saucepan or bowl (fixture_actuator.crack_egg); beating needs a bowl
     needs_bowl = "bowl" in conv["equipment"] or any("beat" in s["operations"] for s in conv["steps"] if s["status"] != "omitted")
     obj = lambda k: k.replace(" ", "_")  # noqa: E731
-    names = [obj(f) for f in served] + cookware + utensils + (["bowl"] if needs_bowl else []) + ["plate"]
+    names = [obj(f) for f in served] + cookware + utensils + (["bowl"] if needs_bowl and not serve_in else []) \
+        + ([] if serve_in else ["plate"])
     names = list(dict.fromkeys(names))
     missing = [n for n in names if n not in models]
     if missing:
@@ -454,11 +550,14 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
     require = [f"{pat(f)}: on plate" for f in served]
     if heated:
         require += [f"{pat(f)}: cook state = {_done_stage(f, profile)}" for f in served if _done_stage(f, profile)]
-    ab = conv.get("abstract")
     if ab:
         require += [rf"dish needs {re.escape(a['item']).replace(chr(92) + ' ', ' ')} {a['amount']:g} {a['unit']}{' cooked in' if a['cooked'] else ''}: met"
                     for a in ab["add"]]
         require += [rf"dish needs {re.escape(c['food']).replace(chr(92) + ' ', ' ')} cut \({c['style']}\): met" for c in ab["cut"]]
+        require += [rf"dish needs {re.escape(r['item']).replace(chr(92) + ' ', ' ')} {r['stage']}{', drained' if r.get('drained') else ''}: met"
+                    for r in ab.get("stage") or []]
+        if ab.get("combine"):
+            require += [rf"dish needs everything combined in the pan \(stirred {ab['combine']['stir_s']:g} s after the drain\): met"]
     success = {"require": require, "forbid": ["burner_\\w+: on", "burnt", "overcooked", "fridge: open"]}
     rec = conv["recipe"]
     lines = "\n".join(f"- {m['line']}" + ("" if m["kind"] else f"  [{m['how']}]") for m in conv["mapping"])
@@ -467,9 +566,11 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
                          "note": f"  [not an action: {s['note']}]", "abstract": f"  [{s['note']}]"}.get(s["status"], ""))
                       for s in conv["steps"])
     changes = "\n".join(f"- {a['kind']}: {a['subject']}: {a['change']}" for a in conv["adapted"]["adaptations"])
-    prompt = (f"Cook this recipe, one portion, with what this kitchen has.\n\n{rec['title']}\n\nIngredients\n{lines}\n\n"
+    prompt = (f"Cook this recipe, {'the whole recipe as written' if serve_in else 'one portion'}, with what this kitchen has."
+              f"\n\n{rec['title']}\n\nIngredients\n{lines}\n\n"
               f"Its steps, as extracted:\n{steps}\n\nADAPTED variant (reviewed in the recipe agent before this run):\n"
-              f"{changes or '- none'}\n\nOne of each food. Serve it on the plate.")
+              f"{changes or '- none'}\n\n" + ("Serve it in the pan it was cooked in (no plate)." if serve_in
+                                               else "One of each food. Serve it on the plate."))
     pantry = ((profile.get("abstract") or {}).get("pantry") or {}) if ab else {}
     if ab:
         stock = "\n".join(f"- {n}: {float(it['amount']):g} {it['unit']}" + (f" ({it['form']})" if it.get("form") else "")
@@ -477,14 +578,33 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
         needs = "\n".join([f"- add {a['amount']:g} {a['unit']} of {a['item']}" + (" to the food while it cooks" if a["cooked"]
                                                                                  else " (no heat needed)") for a in ab["add"]]
                           + [f"- cut the {c['food'].replace('_', ' ')} ({c['style']}) while it is raw" for c in ab["cut"]])
-        prompt += (f"\n\nABSTRACT actions (state only, nothing rendered): cut and add_ingredient.\nPANTRY (finite; "
-                   f"add_ingredient takes from it):\n{stock}\n\nThe served dish must show:\n{needs or '- nothing abstract'}")
+        if ab.get("stage"):
+            needs += "\n" + "\n".join(f"- the {r['item']} {r['stage']}" + (", drained into the pan" if r.get("drained") else "")
+                                      + " (simulated stage)" for r in ab["stage"])
+        if ab.get("combine"):
+            needs += f"\n- everything stirred together in the pan for {ab['combine']['stir_s']:g} s after the drain"
+        cook = "\n".join(f"- {item}: " + ", ".join(f"{k} after {int(v) // 60}:{int(v) % 60:02d} of heat" for k, v in t.items()
+                                                  if k != "in") + (" (only while the water boils)" if t.get("in") else "")
+                         for item, t in (ab.get("cook") or {}).items())
+        start = "\n".join(f"- the {box} starts with {', '.join(f'{k} ({v.get(chr(102) + chr(111) + chr(114) + chr(109)) or v})' for k, v in its.items())}"
+                          for box, its in (ab.get("start") or {}).items())
+        prompt += (f"\n\nABSTRACT actions (state only, nothing rendered): cut, add_ingredient"
+                   + (", drain" if ab.get("combine") or any(r.get("drained") for r in ab.get("stage") or []) else "")
+                   + f".\nPANTRY (finite; add_ingredient takes from it):\n{stock}\n\nThe served dish must show:\n"
+                   f"{needs or '- nothing abstract'}")
+        if cook:
+            prompt += (f"\n\nSIMULATED cook stages (seconds of heat in a container on a lit burner; simulated time, "
+                       f"not wall time; not a food-safety measure):\n{cook}")
+        if start:
+            prompt += f"\n\nAt the start (initial preparation assumptions):\n{start}"
     return {
         "name": conv["job_name"],
-        "goal": f"{rec['title']}, adapted for RoboCasa: one portion with {', '.join(served)}, served on the plate; "
-                "burners off, fridge closed",
+        "goal": (f"{rec['title']}, adapted for RoboCasa: the whole recipe, served in the pan; burners off, fridge closed"
+                 if serve_in else f"{rec['title']}, adapted for RoboCasa: one portion with {', '.join(served)}, served on "
+                 "the plate; burners off, fridge closed"),
         "prompt": prompt,
-        "user": "one portion, served on the plate; the adaptations listed were reviewed",
+        "user": ("served in the pan; the adaptations listed were reviewed" if serve_in
+                 else "one portion, served on the plate; the adaptations listed were reviewed"),
         "source": {"url": rec["url"], "title": rec["title"], "content_hash": rec["content_hash"],
                    "from": "recipe_agent UI selection", "session": rec["session"], "candidate_id": rec["candidate_id"],
                    "profile": f"{profile['name']}@{profile.get('version')}",
@@ -496,8 +616,13 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
         "robocasa": {"layout": 2, "style": 2, "success": success,
                      **({"abstract": {"pantry": {n: {k: v for k, v in it.items() if k in ("amount", "unit", "form")}
                                                  for n, it in pantry.items()},
-                                      "require": {"add": ab["add"], "cut": ab["cut"]}}} if ab else {}),
-                     "objects": [{"category": n, "model": models[n], "surface": "counter"} for n in names]},
+                                      "require": {"add": ab["add"], "cut": ab["cut"],
+                                                  **({"stage": ab["stage"]} if ab.get("stage") else {}),
+                                                  **({"combine": ab["combine"]} if ab.get("combine") else {})},
+                                      **{k: ab[k] for k in ("cook", "start", "serve_in") if ab.get(k)}}} if ab else {}),
+                     "objects": [{"category": n, "model": models[n], "surface": "counter",
+                                  **({"near": "stove"} if ab and ab.get("start") and n in ("pan", "saucepan") else {})}
+                                 for n in names]},
     }
 
 

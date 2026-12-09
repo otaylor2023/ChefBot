@@ -26,6 +26,8 @@ Macros:
   ("crack", egg, vessel)       pick up the egg (unless held), stand in front of the vessel holding it, crack it in
   ("cut", food, style)         ABSTRACT (chefbot_abstract library): stand at the food, gripper empty, cut it
   ("add", item, amt, unit, into)  ABSTRACT: stand at the container, gripper empty, add a measured pantry item
+  ("drain", pot[, into])       ABSTRACT: stand at the pot, gripper empty; into: tip the food in; none: lift it out, hold
+  ("burner", "on" | "off", obj)  two burners: the burner obj was put on
 """
 
 from __future__ import annotations
@@ -52,6 +54,29 @@ _STIR_FRY = lambda food, done, max_s, dest: [  # noqa: E731
     ("stir", "pan", 30), ("stir", "pan", 30), ("stir", "pan", 15), ("wait_for", done, max_s), ("burner", "off"),
     ("put_down", "counter"), ("pour", "pan", dest, tuple(food)),
 ]
+
+def _SHRIMP_PASTA(shrimp_wait=True, drain=True, pan_off=True):  # noqa: N802
+    return [
+        ("move", "saucepan", "burner"), ("burner", "on", "saucepan"), ("move", "pan", "burner"),
+        ("wait_for", r"saucepan: contains water .*boiling after", 420),
+        ("add", "pasta", 250, "g", "saucepan"),                                 # track 1: pasta in (9:00 to done)
+        ("burner", "on", "pan"),                                                # track 2: the sauce
+        ("add", "olive oil", 44.36, "ml", "pan"), ("add", "garlic", 3, "clove", "pan"),
+        ("add", "crushed red pepper", 1.23, "ml", "pan"),
+        ("wait_for", r"pan: contains garlic .*fragrant after", 120),
+        ("add", "crushed tomatoes", 400, "g", "pan"), ("add", "salt", 2.46, "ml", "pan"),
+        ("pick", "wooden_spoon"), ("stir", "pan", 15), ("put_down", "counter"),
+        ("wait_for", r"saucepan: contains pasta .*cooked after", 600),          # pasta first: lift it out, hold it
+        *([("drain", "saucepan")] if drain else []), ("burner", "off", "saucepan"),
+        ("wait_for", r"pan: contains crushed tomatoes .*simmered after", 480),
+        ("add", "shrimp", 250, "g", "pan"),
+        *([("wait_for", r"pan: contains shrimp .*cooked after", 240)] if shrimp_wait else []),
+        *([("drain", "saucepan", "pan")] if drain else []),                     # the join: pasta into the sauce
+        ("pick", "wooden_spoon"), ("stir", "pan", 60), ("put_down", "counter"),
+        *([("burner", "off", "pan")] if pan_off else []),
+        ("add", "basil leaves", 6, "count", "pan"), ("add", "parmesan", 30, "g", "pan"),
+    ]
+
 
 SCRIPTS: dict[str, list[tuple]] = {
     "fried_sausage": _FRY(["sausage"], r"sausage: cook state = cooked", 400),
@@ -116,6 +141,17 @@ SCRIPTS: dict[str, list[tuple]] = {
         ("pour", "pan", "plate", ("egg",)), ("add", "feta", 7.09, "g", "plate"),
         ("add", "crushed red pepper", 0.3, "ml", "plate"), ("add", "black pepper", 0.3, "ml", "plate"),
     ],
+    # The team's Shrimp Pasta al Pomodoro (recipe_planning/catalog_supplied/), served in the pan; every food abstract.
+    # Two tracks: the pot of water on one burner, the sauce pan on another. The pasta is done (9:00 in boiling water)
+    # before the sauce and shrimp are (garlic 1:00, tomatoes 7:00, shrimp 3:00, plus the arm's moves), and it
+    # overcooks from 13:00, so it is lifted out of the water and held (drain without a destination), as the plan says,
+    # then tipped into the pan once the shrimp is cooked. Simulated stages, not food-safety measurements.
+    "ui_abs_shrimp_pasta_al_pomodoro": _SHRIMP_PASTA(),
+    # Negatives: the shrimp combined (and the burners off) 30 s after it went in; no drain at all; the pan's burner
+    # left on. Each must fail the final check on the state, though every other step is the same.
+    "ui_abs_shrimp_pasta_raw_shrimp": _SHRIMP_PASTA(shrimp_wait=False),
+    "ui_abs_shrimp_pasta_no_drain": _SHRIMP_PASTA(drain=False),
+    "ui_abs_shrimp_pasta_burner_left_on": _SHRIMP_PASTA(pan_off=False),
     "fruit_plate": [("move", "banana", "plate"), ("move", "kiwi", "plate"), ("move", "strawberry", "plate")],
 }
 # Where a job's kitchens differ (the symbolic web job keeps the sausage in the fridge; RoboCasa's is on a counter).
@@ -135,6 +171,7 @@ class Driver:
         self.turn = 0
         self.calls: list[dict] = []
         self.burner: str | None = None
+        self.burner_of: dict[str, str] = {}   # cookware -> the burner it was put on (two burners at once)
         self.held: str | None = None
         self.names = {e.name for e in world.world_map.list()}
         self.in_pan: set[str] = set()
@@ -201,8 +238,9 @@ class Driver:
         # Driving to "stove" rather than to the pan parks where the arm can reach the pan's handle (the 6 Nov
         # fried_sausage run).
         ways = [(obj, obj)]
-        if self.burner and (obj == "pan" or obj in self.in_pan):
-            ways += [("stove", obj), ("stove", self.burner), (self.burner, obj)]
+        b = self.burner_of.get(obj, self.burner)
+        if b and (obj == "pan" or obj in self.in_pan or obj in self.burner_of):
+            ways += [("stove", obj), ("stove", b), (b, obj)]
         for _ in range(_TRIES):
             for where, stand in ways:
                 if self.look(where, obj, "burner") and self.call("align", id=stand).success \
@@ -235,13 +273,18 @@ class Driver:
         """An abstract cut / add: the gripper empty (put down what it holds), stand at the target, call the tool."""
         if self.held is not None:
             self.put_down("counter")
-        target = self.name(args[0] if op == "cut" else args[3])
+        target = self.name(args[0] if op in ("cut", "drain") else args[3])
+        into = self.name(args[1]) if op == "drain" and len(args) > 1 and args[1] else None
         for _ in range(_TRIES):
-            stands = [(target, target)] + ([("stove", target)] if target == "pan" and self.burner else [])
+            on_stove = target in self.burner_of or (target == "pan" and self.burner)
+            stands = [(target, target)] + ([("stove", target), ("stove", self.burner_of.get(target, self.burner))]
+                                           if on_stove else [])
             for where, stand in stands:
-                if not (self.look(where, target, "burner") and self.call("align", id=stand).success):
+                if not (self.look(where, target, *(["pan"] if into else []), "burner")
+                        and self.call("align", id=stand).success):
                     continue
                 r = (self.call("cut", id=target, style=args[1]) if op == "cut" else
+                     self.call("drain", id=target, **({"into": into} if into else {})) if op == "drain" else
                      self.call("add_ingredient", item=args[0], amount=args[1], unit=args[2], into=target))
                 if r.success:
                     return
@@ -276,18 +319,19 @@ class Driver:
                 continue
             burners = sorted({e.id for e in self.reg.tools.detections.all() if e.label == "burner"}) or \
                 [f"burner_{i}" for i in range(1, 7)]
-            for b in burners:
+            for b in [b for b in burners if b not in self.burner_of.values()]:   # a free burner
                 if self.call("align", id=b).success and self.call("place", id=b).success:
-                    self.burner, self.held = b, None
+                    self.burner_of[self.held], self.burner, self.held = b, b, None
                     return True
         raise Failure("no_placement", f"{self.held} -> burner")
 
-    def burner_power(self, on: bool) -> None:
+    def burner_power(self, on: bool, obj: str | None = None) -> None:
+        b = self.burner_of.get(self.name(obj), self.burner) if obj else self.burner
         for _ in range(_TRIES):
-            if self.look(self.burner, "burner") and self.call("align", id=self.burner).success \
-                    and self.call("turn_on" if on else "turn_off", id=self.burner).success:
+            if self.look(b, "burner") and self.call("align", id=b).success \
+                    and self.call("turn_on" if on else "turn_off", id=b).success:
                 return
-        raise Failure("no_power", self.burner)
+        raise Failure("no_power", b)
 
     def wait_for(self, pattern: str, max_s: float) -> None:
         waited = 0.0
@@ -312,7 +356,8 @@ class Driver:
 
     def stir(self, container: str, seconds: float) -> None:
         # From the pan, then from in front of the stove (to the pan, then to its burner), as pick does.
-        ways = [(container, container)] + ([("stove", container), ("stove", self.burner)] if self.burner else [])
+        b = self.burner_of.get(self.name(container), self.burner)
+        ways = [(container, container)] + ([("stove", container), ("stove", b)] if b else [])
         for _ in range(_TRIES):
             for where, stand in ways:
                 if self.look(where, container, "burner") and self.call("align", id=stand).success \
@@ -372,7 +417,7 @@ class Driver:
                     self.pick(args[0])
                 self.place_on(args[1])
             elif op == "burner":
-                self.burner_power(args[0] == "on")
+                self.burner_power(args[0] == "on", *args[1:])
             elif op == "wait_for":
                 self.wait_for(*args)
             elif op == "stir":
@@ -385,7 +430,7 @@ class Driver:
                 self.pour(*args)
             elif op == "door":
                 self.door(*args)
-            elif op in ("cut", "add"):
+            elif op in ("cut", "add", "drain"):
                 self.abstract(op, *args)
             elif op == "crack":
                 if self.held != self.name(args[0]):
@@ -417,7 +462,7 @@ def run_job(name: str, env: str, seed: int, out: Path, quiet: bool = False, vide
     # The agent's robot skills plus the chefbot library's crack (offered only where the env and library allow it).
     extra = [skills.load("crack/robotapi_v1")] if env == "robocasa" else []
     if env == "robocasa" and {"cut", "add_ingredient"} <= set(library.load().tools):  # chefbot_abstract
-        extra += [skills.load("cut/robotapi_v1"), skills.load("add_ingredient/robotapi_v1")]
+        extra += [skills.load("cut/robotapi_v1"), skills.load("add_ingredient/robotapi_v1"), skills.load("drain/robotapi_v1")]
     registry = ToolRegistry(world.robot, world.detector, world.world_map, AgentConfig.load(),
                             robot_skills=list(SKILLS.values()) + extra)
     run_dir = out / f"{name}_{env}_s{seed}"

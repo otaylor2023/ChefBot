@@ -11,14 +11,35 @@
 #
 # Sized for one portion of the dishes validated on 2026-12-08 (Tomato Salad, Scrambled Eggs with Spinach and Feta,
 # Caramelized Onions) with some slack. Extending it is a kitchen setup change: a new revision, not a silent default.
+#
+# Revision 2 (2026-12-08, the team's Shrimp Pasta al Pomodoro, served whole, 3 servings): + pasta, garlic, crushed
+# tomatoes, shrimp, parmesan, basil leaves; olive oil 30 -> 45 ml, crushed red pepper 1 -> 2 ml.
+# cook: a SIMULATED cook stage for an abstract food (stage -> seconds of heat while its container is on a lit burner;
+# `in: boiling water` = only while the water in its container boils). Not a food-safety measurement. Sources: shrimp
+# cooked 3 min / overcooked past 5 min, tomatoes simmered 7 min, garlic fragrant 1 min: the recipe's own times; pasta
+# cooked from 9 min (the recipe's ~10 min, with a minute of slack); pasta overcooked from 13 min: an assumption.
+# count_of: a counted form of another item (6 basil leaves), used when the recipe line counts it.
+# liquids: what a container can START with (an initial preparation assumption, never added from the pantry); water
+# boils after 5 min of heat (timing.yaml's water).
 items:
-  olive oil:        {amount: 30, unit: ml, aliases: [extra virgin olive oil, extra-virgin olive oil, evoo]}
+  olive oil:        {amount: 45, unit: ml, aliases: [extra virgin olive oil, extra-virgin olive oil, evoo]}
   butter:           {amount: 15, unit: ml, aliases: [unsalted butter, salted butter]}
   salt:             {amount: 5, unit: ml, aliases: [kosher salt, sea salt, flaky sea salt, table salt, fine salt]}
   black pepper:     {amount: 2, unit: ml, form: ground, aliases: [pepper, ground black pepper, cracked black pepper, freshly ground black pepper, freshly cracked black pepper]}
-  crushed red pepper: {amount: 1, unit: ml, aliases: [red pepper flakes, red pepper, chili flakes]}
+  crushed red pepper: {amount: 2, unit: ml, aliases: [red pepper flakes, red pepper, chili flakes]}
   red wine vinegar: {amount: 15, unit: ml}
   spinach:          {amount: 60, unit: g, form: washed, aliases: [fresh spinach, baby spinach]}
   feta:             {amount: 30, unit: g, form: crumbled, aliases: [feta cheese, crumbled feta]}
   basil:            {amount: 3, unit: g, form: leaves picked, aliases: [basil leaf, basil leaves, fresh basil, fresh basil leaves]}
   gremolata:        {amount: 30, unit: ml, form: "made before the run (parsley, lemon zest, garlic)", aliases: []}
+  pasta:            {amount: 250, unit: g, form: dry, aliases: [rigatoni, penne, rigatoni or penne, short pasta, dry pasta],
+                     cook: {cooking: 15, cooked: 540, overcooked: 780, in: boiling water}}
+  garlic:           {amount: 3, unit: count, form: minced, aliases: [garlic clove, garlic cloves, minced garlic], cook: {fragrant: 60}}
+  crushed tomatoes: {amount: 400, unit: g, form: "canned, opened", aliases: [canned crushed tomatoes, can crushed tomatoes],
+                     cook: {simmering: 30, simmered: 420}}
+  shrimp:           {amount: 250, unit: g, form: "peeled, deveined, thawed", aliases: [raw shrimp, prawns],
+                     cook: {cooking: 10, cooked: 180, overcooked: 300}}
+  parmesan:         {amount: 30, unit: g, form: grated, aliases: [grated parmesan, parmesan cheese, parmigiano, parmigiano reggiano]}
+  basil leaves:     {amount: 10, unit: count, form: picked, count_of: basil, aliases: []}
+liquids:
+  water:            {cook: {warm: 30, boiling: 300}}

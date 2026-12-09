@@ -150,7 +150,9 @@ class RoboCasaKitchen:
                         self._reported.add(name)
                         self.events.append(f"the {label} is {stage}")
         if self.abstract is not None:
-            self.abstract.update(self._abstract_view(where, lit, powered, stirring, covered))
+            self.abstract.update(self._abstract_view(where, lit, powered, stirring, covered, now=now))
+            self.events += self.abstract.events      # simulated stages ("the water in the pot is boiling") wake the agent
+            self.abstract.events = []
         for appliance in self._appliances:
             since = self._power_since.get(appliance.name)
             if appliance.kind != "toaster" or since is None:
@@ -179,13 +181,13 @@ class RoboCasaKitchen:
                     f"{burner.name} was on with nothing on it for {self.timing.empty_burner_s:.0f} s; the robot turned it off"
                 )
 
-    def _abstract_view(self, where, lit, powered, stirring, covered) -> abstract_ops.View:
+    def _abstract_view(self, where, lit, powered, stirring, covered, now: float | None = None) -> abstract_ops.View:
         """The kitchen as abstract_ops sees it: foods, where things are, cook stages, heating containers."""
         labels = {name: label for name, label, _ in self.objects}
         heat = lit | {p for p in powered if self._kind(p) != "toaster"}
         heating = {n for n, label in labels.items() if label in COOKWARE and where.get(n, ("", ""))[1] in heat}
         foods = {n: label for n, label in labels.items() if label in FOOD}
-        return abstract_ops.View(foods, dict(where), dict(self.stage), heating, stirring, set(covered), labels)
+        return abstract_ops.View(foods, dict(where), dict(self.stage), heating, stirring, set(covered), labels, now)
 
     def abstract_do(self, action: str, target, params: dict) -> str:
         """Run an abstract action on the object `target` (a Detection) names: the nearest object of its label.
@@ -215,7 +217,30 @@ class RoboCasaKitchen:
         if action == "add":
             return self.abstract.add(params.get("item", ""), params.get("amount"), params.get("unit", ""), name, view,
                                      self.now())
+        if action == "drain":   # target: the container drained; params: the destination's label and position
+            if not params.get("into_label"):                  # lift it out of the water and hold it over the pot
+                return self.abstract.drain(name, None, view, self.now())
+            into = self._nearest(params.get("into_label", ""), params.get("into_position"))
+            if into is None:
+                raise abstract_ops.AbstractError("not_visible", f"no {params.get('into_label')} where it was seen")
+            return self.abstract.drain(name, into, view, self.now())
         raise abstract_ops.AbstractError("unsupported", f"no abstract action {action!r}")
+
+    def _nearest(self, label: str, position) -> str | None:
+        """The object of `label` closest to `position` (within the look-match distance), or None."""
+        if position is None:
+            return None
+        p = np.asarray(position, dtype=float)
+        best, name = _LOOK_MATCH, None
+        with self.env.lock:
+            for n, lab, body in self.objects:
+                if lab != label:
+                    continue
+                pts = object_points(self.env, body)
+                d = float(np.linalg.norm((pts.min(axis=0) + pts.max(axis=0)) / 2 - p)) if len(pts) else np.inf
+                if d <= best:
+                    best, name = d, n
+        return name
 
     def _stirred_container(self, where: dict) -> str | None:
         """The container a held utensil is moving in right now, if any."""

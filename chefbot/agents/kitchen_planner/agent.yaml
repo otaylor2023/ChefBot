@@ -14,6 +14,7 @@ skills:                     # its registry: the name it calls each skill by -> o
   cover: cover/robotapi_v1          # cover, uncover, crack, check_doneness: offered with the chefbot library only
   crack: crack/robotapi_v1          # RoboCasa only (envs, needs: eggs)
   cut: cut/robotapi_v1              # ABSTRACT (needs: abstract, a job with an abstract: section)
+  drain: drain/robotapi_v1          # ABSTRACT: the sieve lift and dump (chefbot_abstract only)
   go_to: go_to/robotapi_v1
   lift_out: lift_out/robotapi_v1
   lower_into: lower_into/robotapi_v1

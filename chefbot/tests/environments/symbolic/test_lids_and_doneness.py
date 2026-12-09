@@ -65,7 +65,7 @@ def test_jack_runs_are_not_offered_the_chefbot_librarys_tools(tmp_path):
     sc = scenario(tmp_path, "{name: pan, on: burner_1}")
     offered = {s["function"]["name"] for s in registry(sc).schemas}
     assert not offered & NEW_TOOLS
-    assert library.gated_tools() == NEW_TOOLS | {"cut", "add_ingredient"}   # + the chefbot_abstract library's
+    assert library.gated_tools() == NEW_TOOLS | {"cut", "add_ingredient", "drain"}   # + the chefbot_abstract library's
 
 
 @pytest.mark.skipif(library.selected() == "chefbot", reason="what jack's runs are offered")
