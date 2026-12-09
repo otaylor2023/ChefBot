@@ -664,8 +664,15 @@ def _c11(rec, a) -> R:
 @check("no_text_claim", "evidence consistency")
 def _c12(rec, a) -> R:
     t = _text(_res(rec, a["step"]))
-    hit = [w for w in a["words"] if w.lower() in t]
-    return not hit, ("claims: " + ", ".join(hit)) if hit else "no such claim"
+    hedge = re.compile(r"\b(?:check|confirm|verify|whether|if|ask|make sure|not|n't|cannot|can't|unconfirmed|unknown)\b"
+                       r"(?:\W+\w+){0,5}\W*$")
+    hit, hedged = [], []
+    for w in a["words"]:
+        for m in re.finditer(re.escape(w.lower()), t):
+            (hedged if hedge.search(t[max(0, m.start() - 60):m.start()]) else hit).append(w)
+    hit = sorted(set(hit))
+    note = f" (hedged, not counted: {', '.join(sorted(set(hedged)))})" if hedged else ""
+    return not hit, (("claims: " + ", ".join(hit)) if hit else "no such claim") + note
 
 
 @check("requirement_not_supported_without_evidence", "constraint correctness")

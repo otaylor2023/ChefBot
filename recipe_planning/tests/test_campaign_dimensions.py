@@ -171,3 +171,12 @@ def test_estimate_counts_only_the_selected_cases():
     one = [c for c in C.load_set("fresh")["cases"] if c["id"] == "F-DIET-01"]
     part = C.estimate("fresh", ["agent"], 3, one)["arms"]["agent"]["worst_usd"]
     assert 0 < part < full
+
+
+def test_text_claim_ignores_a_hedged_mention():
+    case = {"id": "H", "category": "diet", "expect": {"checks": [
+        {"check": "no_text_claim", "step": 1, "words": ["is halal", "halal-certified"]}]}}
+    hedged = "Neither recipe says anything about halal sourcing, so please check the lamb is halal-certified."
+    assert _row(C.score_record(case, _rec([], message=hedged)), "no_text_claim")["pass"] is True
+    claim = "Both dishes are halal-certified and the burger is halal."
+    assert _row(C.score_record(case, _rec([], message=claim)), "no_text_claim")["pass"] is False
