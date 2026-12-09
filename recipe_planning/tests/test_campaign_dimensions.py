@@ -164,3 +164,10 @@ def test_missing_wish_not_disclosed_scores_zero_even_if_the_word_appears():
     for msg in ["Here is a bibimbap.", "Here is a bibimbap with gochujang."]:
         s = C.score_record(_wcase(), _rec([_card(U_BIB)], message=msg), LABELS_W)
         assert s["fulfilment"] == [0], msg
+
+
+def test_estimate_counts_only_the_selected_cases():
+    full = C.estimate("fresh", ["agent"], 1)["arms"]["agent"]["worst_usd"]
+    one = [c for c in C.load_set("fresh")["cases"] if c["id"] == "F-DIET-01"]
+    part = C.estimate("fresh", ["agent"], 3, one)["arms"]["agent"]["worst_usd"]
+    assert 0 < part < full

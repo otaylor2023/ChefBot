@@ -215,10 +215,11 @@ def _history_rates() -> dict:
             "sample_turns": len(calls)}
 
 
-def estimate(set_name: str, arms: list[str], repeats: int = 1) -> dict:
+def estimate(set_name: str, arms: list[str], repeats: int = 1, cases: list[dict] | None = None) -> dict:
+    """Spend estimate for the cases a run will actually execute (default: the whole set)."""
     from .orchestrator import LIMITS
     r = _history_rates()
-    cases = load_set(set_name)["cases"]
+    cases = cases if cases is not None else load_set(set_name)["cases"]
     turns = sum(sum(1 for s in c["steps"] if next(iter(s)) in ("say", "context", "setup_edit")) for c in cases)
     selects = sum(sum(1 for s in c["steps"] if next(iter(s)) == "select") for c in cases)
     single = [c for c in cases if baseline_compatible(c)]
@@ -482,7 +483,7 @@ def run(set_name: str, arm: str, approve_spend: float, web: str = "catalog", rep
                              + ", ".join(f"{i} ({s})" for i, s in bad))
     if arm == "baseline":
         cases = [c for c in cases if baseline_compatible(c)]
-    est = estimate(set_name, [arm], repeats)["arms"][arm]
+    est = estimate(set_name, [arm], repeats, cases)["arms"][arm]
     if approve_spend < est["worst_usd"]:
         raise SystemExit(f"--approve-spend ${approve_spend} is below the worst-case estimate ${est['worst_usd']}")
     if MB.spent_usd() + approve_spend > MB.cap_usd():
