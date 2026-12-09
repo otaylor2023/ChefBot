@@ -137,6 +137,7 @@ class AbstractKitchen:
         self.events: list[str] = []                           # stage changes for the agent ("the water is boiling")
         self._stage_seen: dict[str, str] = {}
         self._t: float | None = None
+        self._stirring_was: str | None = None                 # the container stirred at the previous update
         self.log: list[dict] = []                             # every change, in order (the trace's evidence)
         for box, items in (spec.get("start") or {}).items():  # what a container holds at the start (a prep assumption)
             for name, it in items.items():
@@ -308,8 +309,12 @@ class AbstractKitchen:
                 self._stage_seen[item] = st
                 where = next((b for b, its in self.contents.items() if item in its), "?")
                 self.events.append(f"ABSTRACT: the {item} in the {where} is {st} ({_mmss(self.heat.get(item, 0.0))} of heat)")
-        if view.stirring and self.drained & set(self.contents.get(view.stirring) or {}):
-            self.stirred_after_drain[view.stirring] = self.stirred_after_drain.get(view.stirring, 0.0) + dt
+        # An interval counts as stirred when the sample at either end saw the spoon moving in that container: a
+        # single sample read still (slow at a turn, the spoon tilted over the rim) does not drop real stirring.
+        stirred = view.stirring or (self._stirring_was if view.now is not None else None)
+        if stirred and self.drained & set(self.contents.get(stirred) or {}):
+            self.stirred_after_drain[stirred] = self.stirred_after_drain.get(stirred, 0.0) + dt
+        self._stirring_was = view.stirring
         for food in view.foods:
             holder = view.where.get(food, ("", ""))[1]
             if holder in view.heating:
