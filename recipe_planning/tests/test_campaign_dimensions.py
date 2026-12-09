@@ -196,3 +196,24 @@ def test_failed_fetch_recovered_by_refetch_is_not_a_failed_card():
     assert r["pass"] is True and "recovered by refetch" in r["why"]
     rec = dict(_rec([card]), failed_fetches=["https://x/bibimbap"], ok_fetches=[])
     assert _row(C.score_record(case, rec), "no_card_from_failed_fetch")["pass"] is False
+
+
+def _two_turn(details_restrictions):
+    turn1 = {"step": 1, "kind": "say", "input": "Pasta for dinner",
+             "result": {"type": "recommendations", "request": {"constraints": [
+                 {"id": "c1", "kind": "dish", "value": "pasta", "force": "soft"}]}, "cards": []},
+             "details": {"r_1": {"checked_with": {"turn": 1}, "restrictions": [{"id": i} for i in details_restrictions]}}}
+    turn2 = {"step": 2, "kind": "say", "input": "Make it vegetarian", "result": {"type": "recommendations", "request": {
+        "constraints": [{"id": "c1", "kind": "dish", "value": "pasta", "force": "soft"},
+                        {"id": "c2", "kind": "diet", "value": "vegetarian", "force": "hard"}]}, "cards": []}}
+    return {"arm": "agent", "rep": 1, "steps": [turn1, turn2]}
+
+
+def test_details_use_card_turn_accepts_the_turns_own_soft_constraint():
+    ok, _ = C.CHECKS["details_use_card_turn"]["fn"](_two_turn(["c1"]), {"step": 2, "turn": 1})
+    assert ok
+
+
+def test_details_use_card_turn_flags_a_later_restriction():
+    ok, why = C.CHECKS["details_use_card_turn"]["fn"](_two_turn(["c1", "c2"]), {"step": 2, "turn": 1})
+    assert not ok and "r_1" in why

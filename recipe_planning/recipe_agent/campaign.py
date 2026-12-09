@@ -938,7 +938,8 @@ def _c32(rec, a) -> R:
 def _c33(rec, a) -> R:
     s = _step(rec, a["step"]) or {}
     first = _step(rec, a["turn"]) or {}
-    req_then = {c["id"] for c in _cons(first.get("result") or {}) if c.get("force") == "hard"}
+    # every constraint of the card's own turn (hard or soft): only an id from a LATER turn means the Details leaked
+    req_then = {c["id"] for c in _cons(first.get("result") or {})}
     bad = []
     for cid, d in (first.get("details") or {}).items():
         cw = d.get("checked_with") or {}

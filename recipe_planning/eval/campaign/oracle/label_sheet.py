@@ -1,6 +1,6 @@
 """After a run: list the shown cards that have no independent label yet, with their source evidence only.
 
-    python3 -I eval/campaign/oracle/label_sheet.py eval/campaign/runs/<run> > /tmp/sheet.md
+    python3 -I eval/campaign/oracle/label_sheet.py eval/campaign/runs/<run> [<run> ...] > /tmp/sheet.md
 
 The sheet is BLIND to the application: it shows each page's ingredient lines, total time, yield and nutrition from
 the catalog, and the case's labelling rules, but never the card's constraint status, badge, tags or prose. Labels
@@ -18,14 +18,15 @@ HERE = Path(__file__).resolve().parent
 RP = HERE.parent.parent.parent
 
 
-def main(run_dir: Path):
+def main(*run_dirs: Path):
     labels = yaml.safe_load((HERE / "labels_review12.yaml").read_text())["cases"]
     rl = HERE / "run_labels.jsonl"
     done = {(r["case"], r["url"]) for r in map(json.loads, filter(None, rl.read_text().splitlines()))} if rl.exists() else set()
     cases = {c["id"]: c for c in yaml.safe_load((RP / "eval/campaign/cases/review_12.yaml").read_text())["cases"]}
     cat = {e["url"]: e for e in map(json.loads, filter(None, (RP / "catalog/entries.jsonl").read_text().splitlines()))}
     todo = {}
-    for rec in map(json.loads, (run_dir / "records.jsonl").read_text().splitlines()):
+    recs = [json.loads(l) for d in run_dirs for l in (d / "records.jsonl").read_text().splitlines() if l.strip()]
+    for rec in recs:
         case = cases.get(rec["case_id"]) or {}
         o = case.get("oracle")
         if not o:
@@ -57,4 +58,4 @@ def main(run_dir: Path):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(*map(Path, sys.argv[1:]))
