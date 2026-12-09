@@ -352,24 +352,26 @@ def fig_speed_cost(runs, out, facts):
     facts["speed_cost"] = {}
     for k, ax in enumerate(axes):
         for i, (lab, col, w, c) in enumerate(groups):
-            xs = w if k == 0 else [v * 100 for v in c]
+            xs = w if k == 0 else c
             med, lo, hi = statistics.median(xs), q(xs, .1), q(xs, .9)
             ax.barh(i, med, color=col, height=.6)
-            txt = (f"{med:.1f} s" if med >= 1 else "under 1 s") if k == 0 else ("free (no model calls)" if med == 0 else f"{med:.2f}¢")
-            ax.text(med + (.4 if k == 0 else .012), i, txt, va="center", fontsize=M["small"], fontweight="bold")
-            facts["speed_cost"][f"{lab.replace(chr(10), ' ')}: {'seconds' if k == 0 else 'cents'}"] = \
-                {"median": round(med, 3), "p10": round(lo, 3), "p90": round(hi, 3), "n": len(xs)}
-        ax.set_title(["Time per turn (seconds)", "Cost per turn (US cents)"][k], loc="left", fontsize=M["fs"], fontweight="bold")
+            txt = (f"{med:.1f} s" if med >= 1 else "under 1 s") if k == 0 else ("free (no model calls)" if med == 0 else f"${med:.4f}")
+            ax.text(med + (.4 if k == 0 else .00012), i, txt, va="center", fontsize=M["small"], fontweight="bold")
+            facts["speed_cost"][f"{lab.replace(chr(10), ' ')}: {'seconds' if k == 0 else 'usd'}"] = \
+                {"median": round(med, 5), "p10": round(lo, 5), "p90": round(hi, 5), "n": len(xs)}
+        ax.set_title(["Time per turn (seconds)", "Cost per turn (USD)"][k], loc="left", fontsize=M["fs"], fontweight="bold")
         ax.set_xlim(0, max(max(statistics.median(g[2]) for g in groups) * 1.35, 1) if k == 0 else
-                    max(max(statistics.median(g[3]) * 100 for g in groups) * 1.4, .1))
+                    max(max(statistics.median(g[3]) for g in groups) * 1.4, .001))
         for s in ("top", "right", "left"):
             ax.spines[s].set_visible(False)
+        if k == 1:
+            ax.xaxis.set_major_formatter(lambda v, _: f"${v:.3f}")
         ax.tick_params(length=0); ax.grid(axis="x", color=GRID, lw=.7); ax.set_axisbelow(True)
     axes[0].set_yticks(range(len(groups)), [g[0] for g in groups]); axes[0].invert_yaxis()
     f.subplots_adjust(wspace=.25)
     sc = facts["speed_cost"]
     pro(f, "Latency and Cost per Turn",
-        "Median: " + " · ".join(f"{g[0]} {sc[g[0] + ': seconds']['median']:.0f} s / {sc[g[0] + ': cents']['median']:.2f}¢"
+        "Median: " + " · ".join(f"{g[0]} {sc[g[0] + ': seconds']['median']:.0f} s / ${sc[g[0] + ': usd']['median']:.4f}"
                                for g in groups if g[1] in (AGENT, DEEP)) + " · Rule baseline under 1 s / no cost.",
         f"Median per turn. 90th percentile, Haiku agent: {q(a_w, .9):.0f} s. Developer sessions shown for reference.")
     save(f, out, "4_speed_cost")

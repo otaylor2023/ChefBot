@@ -166,28 +166,28 @@
    "p90": 36.7,
    "n": 97
   },
-  "Haiku agent: cents": {
-   "median": 0.416,
-   "p10": 0.12,
-   "p90": 0.694,
+  "Haiku agent: usd": {
+   "median": 0.00416,
+   "p10": 0.0012,
+   "p90": 0.00694,
    "n": 347
   },
-  "DeepSeek agent: cents": {
-   "median": 0.453,
-   "p10": 0.172,
-   "p90": 1.252,
+  "DeepSeek agent: usd": {
+   "median": 0.00453,
+   "p10": 0.00172,
+   "p90": 0.01252,
    "n": 303
   },
-  "Rule baseline: cents": {
+  "Rule baseline: usd": {
    "median": 0.0,
    "p10": 0.0,
    "p90": 0.0,
    "n": 10
   },
-  "Developer sessions (Haiku, unscripted): cents": {
-   "median": 0.365,
-   "p10": 0.154,
-   "p90": 1.033,
+  "Developer sessions (Haiku, unscripted): usd": {
+   "median": 0.00365,
+   "p10": 0.00154,
+   "p90": 0.01033,
    "n": 97
   }
  },

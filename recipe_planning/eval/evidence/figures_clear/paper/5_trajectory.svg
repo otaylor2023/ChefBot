@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-09T14:17:42.943058</dc:date>
+    <dc:date>2026-12-09T14:25:48.970009</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -43,7 +43,7 @@ L 243.226256 98.034643
 L 243.226256 113.525232 
 L 55.26 113.525232 
 z
-" clip-path="url(#p922542021d)" style="fill: #dbe8fb"/>
+" clip-path="url(#p4ea154c445)" style="fill: #dbe8fb"/>
    </g>
    <g id="patch_4">
     <path d="M 243.226256 98.034643 
@@ -51,7 +51,7 @@ L 348.454008 98.034643
 L 348.454008 113.525232 
 L 243.226256 113.525232 
 z
-" clip-path="url(#p922542021d)" style="fill: #fde9b8"/>
+" clip-path="url(#p4ea154c445)" style="fill: #fde9b8"/>
    </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
@@ -105,7 +105,7 @@ L 362.16 158.447937
    </g>
    <g id="PathCollection_1">
     <defs>
-     <path id="m622964ad96" d="M -2.09165 4.1833 
+     <path id="m41dd2b84de" d="M -2.09165 4.1833 
 L 0 2.09165 
 L 2.09165 4.1833 
 L 4.1833 2.09165 
@@ -120,8 +120,8 @@ L -4.1833 2.09165
 z
 " style="stroke: #ffffff; stroke-width: 1.2"/>
     </defs>
-    <g clip-path="url(#p922542021d)">
-     <use xlink:href="#m622964ad96" x="243.226256" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p4ea154c445)">
+     <use xlink:href="#m41dd2b84de" x="243.226256" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_9">
@@ -132,8 +132,8 @@ z
     <text style="font-weight: 700; font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #dc3c3d" x="243.226256" y="74.62157" transform="rotate(-0 243.226256 74.62157)">Correct rejection</text>
    </g>
    <g id="PathCollection_2">
-    <g clip-path="url(#p922542021d)">
-     <use xlink:href="#m622964ad96" x="279.056003" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p4ea154c445)">
+     <use xlink:href="#m41dd2b84de" x="279.056003" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_11">
@@ -144,8 +144,8 @@ z
     <text style="font-weight: 700; font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #dc3c3d" x="279.056003" y="140.634555" transform="rotate(-0 279.056003 140.634555)">False positive</text>
    </g>
    <g id="PathCollection_3">
-    <g clip-path="url(#p922542021d)">
-     <use xlink:href="#m622964ad96" x="315.422568" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p4ea154c445)">
+     <use xlink:href="#m41dd2b84de" x="315.422568" y="105.779937" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_13">
@@ -157,7 +157,7 @@ z
    </g>
    <g id="PathCollection_4">
     <defs>
-     <path id="ma239eff71b" d="M 0 4.1833 
+     <path id="m5122e4be24" d="M 0 4.1833 
 C 1.109424 4.1833 2.173559 3.742521 2.95804 2.95804 
 C 3.742521 2.173559 4.1833 1.109424 4.1833 0 
 C 4.1833 -1.109424 3.742521 -2.173559 2.95804 -2.95804 
@@ -169,8 +169,8 @@ C -2.173559 3.742521 -1.109424 4.1833 0 4.1833
 z
 " style="stroke: #ffffff; stroke-width: 1.2"/>
     </defs>
-    <g clip-path="url(#p922542021d)">
-     <use xlink:href="#ma239eff71b" x="348.442587" y="105.779937" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p4ea154c445)">
+     <use xlink:href="#m5122e4be24" x="348.442587" y="105.779937" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_15">
@@ -189,7 +189,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p922542021d">
+  <clipPath id="p4ea154c445">
    <rect x="55.26" y="53.111937" width="306.9" height="105.336"/>
   </clipPath>
  </defs>

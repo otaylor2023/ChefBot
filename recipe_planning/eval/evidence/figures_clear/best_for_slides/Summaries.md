@@ -20,7 +20,7 @@ Rejections from development sessions, each judged against the source recipe page
 
 ## Latency and Cost per Turn
 
-Median: Haiku agent 13 s / 0.42¢ · DeepSeek agent 26 s / 0.45¢ · Rule baseline under 1 s / no cost.
+Median: Haiku agent 13 s / $0.0042 · DeepSeek agent 26 s / $0.0045 · Rule baseline under 1 s / no cost.
 
 Median per turn. 90th percentile, Haiku agent: 30 s. Developer sessions shown for reference.
 
