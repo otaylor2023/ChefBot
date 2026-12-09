@@ -134,7 +134,7 @@ def chart_outcomes(pilot, out):
         ax.text(1.02, i, f"{p}/{n}", va="center", fontsize=9)
     ax.set_xlim(0, 1.18); ax.set_yticks(range(len(arms)), [names[a] for a in arms]); ax.invert_yaxis()
     ax.set_xticks([0, .5, 1], ["0%", "50%", "100%"])
-    ax.set_xlabel("consistency checks passed (app agrees with itself;\nNOT correctness)")
+    ax.set_xlabel("checks passed: app agrees\nwith itself (NOT correctness)")
     ax.set_title("Internal consistency", loc="left", fontweight="bold")
     _clean(ax)
 
@@ -144,9 +144,10 @@ def chart_outcomes(pilot, out):
     fig.suptitle(f"Agent vs one-pass baseline on the {ncase} comparable pilot cases "
                  f"(catalog-backed retrieval, not live web; {m.get('eval_revision')}, {m.get('git_head')})",
                  x=.01, ha="left", fontsize=12, fontweight="bold", y=1.04)
-    fig.text(.01, -.2, "Two systems differ in orchestration AND parsing (agent: model parse + tool loop; baseline: rule parser, "
+    fig.text(.01, -.42, "Two systems differ in orchestration AND parsing (agent: model parse + tool loop; baseline: rule parser, "
              "no model calls), so differences are not attributable to the loop alone. Small pilot, not a benchmark. "
-             + UNREVIEWED, fontsize=8, color=INK2, wrap=True)
+             + UNREVIEWED + "\nFulfilment n = graded case-steps (F-ORD-01 has no labelled requirements, so it has no grade). "
+             "Consistency counts only the checks that apply to each system.", fontsize=8, color=INK2)
     fig.subplots_adjust(wspace=.75)
     return _save(fig, out, "1_agent_vs_baseline")
 
@@ -196,7 +197,9 @@ def chart_latency_cost(pilot, out):
             fmt = (lambda v: f"{v:.1f} s") if k == 0 else (lambda v: f"${v:.4f}")
             ax.text(1.02, i, f"median {fmt(med)}\np90 {fmt(p90)}\nn={len(xs)}", va="center", fontsize=8.5,
                     transform=ax.get_yaxis_transform())
-        ax.set_yticks(range(len(groups)), [g[0] for g in groups]); ax.invert_yaxis()
+        ax.set_yticks(range(len(groups)), [g[0] for g in groups])
+        if k == 0:
+            ax.invert_yaxis()                    # shared y: invert once
         ax.set_title(title, loc="left", fontweight="bold"); ax.set_xlabel(xl)
         ax.set_xlim(left=0)
         _clean(ax)
@@ -214,7 +217,8 @@ def chart_latency_cost(pilot, out):
 
 def _pilot_label(pilot, arm):
     ms = [m for (a, _), v in pilot.items() if a == arm for m in v["manifests"]]
-    return f"{ms[0].get('eval_revision')}, {ms[0].get('git_head')}" if ms else ""
+    heads = sorted({m.get("git_head") for m in ms})
+    return f"{ms[0].get('eval_revision')}, {'/'.join(heads)}" if ms else ""
 
 
 # ------------------------------------------------------------------ chart 3

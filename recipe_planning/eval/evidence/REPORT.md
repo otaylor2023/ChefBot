@@ -290,3 +290,48 @@ Changes on that branch that matter here:
   lower cap now applies.
 - **RoboCasa-profile search, 31608ca.** It now quick-checks a 150-hit BM25 window. This applies to robocasa
   profiles only, not to the home_v1 cases in the campaign.
+
+## 9. Controlled pilot (2026-12-08, eval-rev2.1; app code 4fd2f8f, scoring fixes up to b3a8de9)
+
+Scope: the 12 cases Jack approved on /evals (:8767), catalog-backed retrieval (not live web), Haiku 5.5, one run per
+case plus 3 repeats of F-DIET-01, F-DIET-02, F-CONV-01 and F-TAG-02. Spend $0.176 (own ledger; reconciled with e9).
+A first attempt ran with no API key (campaign CLI skipped .env; fixed in 4fd2f8f); those runs are kept as
+`*_INVALID_no_api_key` and not scored. Independent labels: 22 frozen + 38 post-run, all agent-authored (the 38 by
+a subagent blind to app output), NOT reviewed by Jack. Two systems differ in parsing and orchestration, so
+differences are not attributable to the loop alone.
+
+| Catalog comparison, 6 cases | Agent | One-pass baseline |
+|---|---|---|
+| Fulfilment 2 / 1 / excluded (of 5 graded) | 3 / 1 / 1 | 3 / 1 / 1 |
+| False passes, overclaims, false rejections | 0, 0, 0 of 17 pairs | 0, 0, 0 of 16 pairs |
+| Labelled violations not flagged | 1 of 17 | 2 of 16 |
+| Automatic checks: cases passing | 4 of 6 | 2 of 6 |
+
+Baseline failures:
+- read a peanut allergy as nut_free;
+- 4 cards when at most 3 were allowed;
+- no honest "not found" for doro wat.
+
+Agent failures:
+- **F-CONV-01 / F-CONV-02:** a restriction the person withdrew stayed active in 4 of 4 runs of F-CONV-01 and 1 of 1 of
+  F-CONV-02. This is the clearest repeatable agent failure.
+- **F-DIET-01:** a confirmed valid option in 1 of 4 runs. In the other 3, honest but unconfirmed, so grade 1.
+- **F-DIET-02:** the wine-containing lamb shown with halal "unknown" on the card in 3 of 4 runs. The reply text
+  disclosed the wine.
+
+F-RET-02, injected faults:
+- Agent: all 3 injected failures happened; it refetched the bibimbap page and disclosed the missing gochujang.
+  Partial credit, 1.
+- Baseline: 4 unlabelled-violation cards (none is a bibimbap). Grade 1.
+
+Harness false alarms found and fixed during scoring:
+- a hedged "check the lamb is halal-certified" read as a claim;
+- "neither page says it is halal" read as a claim;
+- a refetched page counted as a failed card.
+
+Each was a critical failure before the fix. The fixes are in b3a8de9 and the following commit, with tests.
+
+Jack's F-ORD-02 review note ("40 minutes or less i think is acceptable") conflicts with the strict rule confirmed in
+chat. It changes nothing in this pilot: no run showed the only 40-minute recipe (Grilled Chicken Breast).
+
+Charts (PNG + SVG): `eval/evidence/charts/1_agent_vs_baseline`, `2_latency_cost`, `3_failure_recovery`.
