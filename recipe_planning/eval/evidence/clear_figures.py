@@ -471,6 +471,44 @@ def fig_allergy(out, facts):
     save(f, out, "7_allergy_diet")
 
 
+def fig_allergy_simple(out, facts):
+    """One bar per requirement, both agents pooled: safe for the user vs shown with an unflagged violation."""
+    p = HERE / "out" / "diet_pairs.json"
+    if not p.exists():
+        return
+    rows = [r for r in json.loads(p.read_text()) if r["system"] != "baseline"]
+    unsafe = ("shown_unflagged", "false_ok")
+    f, ax = figure(2.6)
+    if M["name"] == "slides":
+        f.set_size_inches(13.33, 6.2)
+    facts["allergy_simple"] = {}
+    for y, req in enumerate(REQS):
+        rs = [r for r in rows if r["requirement"] == req]
+        n = len(rs); bad = sum(r["outcome"] in unsafe for r in rs)
+        chk = sum(r["outcome"] in ("cautious", "honest_unsure") for r in rs)
+        facts["allergy_simple"][req] = {"n": n, "unflagged": bad, "asked_to_check": chk}
+        safe = (n - bad) / n
+        ax.barh(y, safe, color=OK, height=.66, edgecolor="white", lw=2)
+        ax.text(.015, y, f"{round(100 * safe)}% safe", ha="left", va="center", color="white",
+                fontsize=M["small"], fontweight="bold")
+        if bad:
+            ax.barh(y, 1 - safe, left=safe, color=BAD, height=.66, edgecolor="white", lw=2)
+            ax.text(1.015, y, f"{bad} unflagged", ha="left", va="center", color=INK, fontsize=M["small"] * .85,
+                    fontweight="bold")
+        ax.text(-.02, y, req, ha="right", va="center", fontsize=M["fs"], fontweight="bold", color=INK)
+        ax.text(1.015, y + (.28 if bad else 0), f"{n} recipes · {round(100 * chk / n)}% ask user to check",
+                ha="left", va="bottom" if bad else "center", fontsize=M["small"] * .75, color=INK2)
+    ax.set_xlim(0, 1); ax.set_ylim(len(REQS) - .5, -.5); ax.set_yticks([]); bare(ax)
+    n = len(rows); bad = sum(r["outcome"] in unsafe for r in rows)
+    pro(f, "Allergy and Dietary Safety",
+        f"{round(100 * (n - bad) / n)}% of {n} checks safe; no recipe was ever wrongly approved. "
+        f"Every peanut-allergy recipe was correct.",
+        "Safe = the card either confirmed compliance correctly or asked the user to check an ingredient; "
+        "unflagged = a rule-breaking recipe shown without a warning. Haiku and DeepSeek agents pooled. "
+        "Labels are agent-authored, pending review.")
+    save(f, out, "8_allergy_simple")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent-runs", required=True)
@@ -482,7 +520,7 @@ def main():
         mode(name)
         fig_scorecard(runs, out, facts); fig_failures(runs, out, facts); fig_guard(out, facts)
         fig_speed_cost(runs, out, facts); fig_trajectory(a.agent_runs, out, facts); fig_case_map(runs, out, facts)
-        fig_allergy(out, facts)
+        fig_allergy(out, facts); fig_allergy_simple(out, facts)
     (out / "facts.json").write_text(json.dumps(facts, indent=1, ensure_ascii=False))
     print(json.dumps(facts, indent=1, ensure_ascii=False))
 

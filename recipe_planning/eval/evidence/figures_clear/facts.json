@@ -511,5 +511,32 @@
   "missed": 15,
   "false": 0,
   "n": 324
+ },
+ "allergy_simple": {
+  "Peanut allergy": {
+   "n": 51,
+   "unflagged": 0,
+   "asked_to_check": 0
+  },
+  "Vegan": {
+   "n": 54,
+   "unflagged": 0,
+   "asked_to_check": 43
+  },
+  "Vegetarian": {
+   "n": 117,
+   "unflagged": 0,
+   "asked_to_check": 80
+  },
+  "Dairy-free": {
+   "n": 49,
+   "unflagged": 2,
+   "asked_to_check": 43
+  },
+  "Halal": {
+   "n": 53,
+   "unflagged": 13,
+   "asked_to_check": 34
+  }
  }
 }
