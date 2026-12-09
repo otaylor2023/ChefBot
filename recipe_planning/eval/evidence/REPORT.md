@@ -260,3 +260,33 @@ two unimplemented cut steps), scene and arm smoke checks (10 passed), and one fa
 (`test_shoulder_camera_rgbd_agrees_with_ground_truth`). What it supports: the recipe UI → RoboCasa path has
 completed end to end once (n = 1, seed 0, one recipe). What it does not: a success rate, robustness across seeds or
 recipes, or any claim about the recommendation agent.
+
+### 8b. RoboCasa abstract mode (2026-12-08; branch `robocasa-abstract-mode`, again a different revision)
+
+Reported by the RoboCasa session; not rerun here. I confirmed only that the commits and the tag exist locally:
+`robocasa-abstract-verified-2026-12-08` → cf724cf, plus 47f0d68, 0c3bd71, 0d01431, 85a6194, 5d52aad, 79fa7e3 and
+31608ca. The run folders are on the Batcomputer.
+
+| Evidence | Result as reported | Denominator |
+|---|---|---|
+| Scripted execution, final verification | 3 of 3 recipes pass (Caramelized Onions, Tomato Salad, Scrambled Eggs with Spinach and Feta) | 3 recipes |
+| LLM-driven execution, full UI journey, **first attempt** | **1 of 3** pass (Caramelized Onions) | 3 recipes |
+| LLM-driven, **after a fix** (separate after-fix runs) | 3 of 3 pass: Tomato Salad after 47f0d68 (cut tool lacked the recipe's word "wedge"; 45 calls, $0.38); Scrambled Eggs after 0c3bd71 (first run hit 250 turns, $2.50, 22 errors, repeated pantry adds; rerun 73 calls, $0.59) | 3 recipes |
+| Negative control (fat added late) | failed verification, as intended | 1 |
+
+Before-fix and after-fix results are kept apart, as for the agent campaign. Each recipe was run once per condition
+with one seed, so these are existence results, not rates. Known verifier gap: after serving, the pan was set down
+over the plate ("plate: inside pan"), and the verifier does not check for that.
+
+Changes on that branch that matter here:
+- **Mapping bug, fixed in 0d01431** (regression test 85a6194 fails on 0d01431^). The physical profile could omit the
+  ingredient causing a diet conflict (butter in a vegan request) and silently produce a different meal. Deployed on
+  :8766, **not** on the :8765 demo.
+- **Parser negation fixes 5d52aad and 79fa7e3.** "A no-cook tomato side" used to be parsed as "exclude tomato".
+  These commits are **not** on `recipe-eval-evidence`. The planned campaign therefore measures the recipe-agent
+  code as of 0fd8b62 plus the harness changes. Running it on the newer parser needs a rebase and a separate
+  label in the manifest.
+- **Cost cap, fixed in 0c3bd71.** A job's own `max_llm_cost_usd` (5.0) used to override the caller's $2 cap; the
+  lower cap now applies.
+- **RoboCasa-profile search, 31608ca.** It now quick-checks a 150-hit BM25 window. This applies to robocasa
+  profiles only, not to the home_v1 cases in the campaign.
