@@ -62,6 +62,13 @@ def title(f, text, sub=None):
            transform=offset_copy(f.transFigure, fig=f, y=y, units="points"))
 
 
+def pro(f, head, result, method):
+    import textwrap
+    w = 120 if M["name"] == "slides" else 135
+    method = "\n".join(textwrap.wrap(method, w))
+    title(f, head, (result + "\n" + method) if M["name"] == "slides" else method)
+
+
 def save(f, out, name):
     d = out / M["name"]; d.mkdir(parents=True, exist_ok=True)
     for e in M["exts"]:
@@ -177,10 +184,12 @@ def fig_scorecard(runs, out, facts):
     ax.set_xlim(0, 1.3); bare(ax)
     sc = facts["scorecard"]
     b = {s: sc[f"{s}: Gave the best possible answer"] for s, _, _ in SYS}
-    head = ("Best possible answer: " + ", ".join(f"{NAME[s]} {pct(*b[s])}" for s, _, _ in SYS))
-    title(f, head if M["name"] == "slides" else "Three systems on the comparable cases",
-          "Share of runs on the cases all three systems can handle. Agents: every repeat; baseline: 1 run per case "
-          "(no model calls, so repeats are identical).\nCatalog-backed search, not live web. Labels are agent-authored, not yet reviewed.")
+    best = {k: sc[f"{k}: Gave the best possible answer"] for k, _, _ in SYS}
+    pro(f, "Answer Quality Across Systems",
+        "Best possible answer: " + " · ".join(f"{NAME[k]} {pct(*best[k])}" for k, _, _ in SYS)
+        + ". No false claims from any system.",
+        "Share of runs on the cases all three systems support; agents every repeat, baseline one run per case "
+        "(deterministic). Catalog-backed search. Labels are agent-authored, pending review.")
     save(f, out, "1_scorecard")
 
 
@@ -231,9 +240,9 @@ def fig_failures(runs, out, facts):
     else:
         head = "Most frequent failure: " + "; ".join(
             f"{NAME[s]}: {t[1].lower()} ({round(100 * t[0])}%)" if t[0] > 0 else f"{NAME[s]}: none seen" for s, t in tops.items())
-    title(f, head if M["name"] == "slides" else "Failure modes by system",
-          "Share of runs where each failure could occur (12 reviewed cases). Labels are agent-authored, not yet reviewed.\n"
-          "Withdrawn restriction: in the traces both models try to drop it, and the request tool rejects the id they pass.")
+    pro(f, "Failure Modes by System",
+        "Both agents retain a withdrawn restriction in every run, traced to an identifier mismatch in the request-update tool.",
+        "Share of runs in which each failure was possible (12 reviewed cases). Labels are agent-authored, pending review.")
     save(f, out, "2_failures")
 
 
@@ -275,10 +284,10 @@ def fig_case_map(runs, out, facts):
     ax.tick_params(length=0)
     tot = {s: (sum(run_ok(r) for r in runs if r["system"] == s), sum(1 for r in runs if r["system"] == s)) for s, _, _ in SYS}
     facts["case_map_total"] = tot
-    title(f, "Runs that fully succeeded, case by case: " + ", ".join(f"{NAME[s]} {pct(*tot[s])}" for s, _, _ in SYS)
-          if M["name"] == "slides" else "Success per case and system",
-          "Cell = runs with no failed check and (where graded) the case's best achievable grade, out of runs. Darker = more often; pale = rarely or never, "
-          "— = not run.\nAbove the line: 12 reviewed cases; below: regression cases. Labels are agent-authored, not yet reviewed.")
+    pro(f, "Success Rate by Case and System",
+        "Fully successful runs: " + " · ".join(f"{NAME[k]} {pct(*tot[k])}" for k, _, _ in SYS) + ".",
+        "Cell = successful runs / total runs (no failed check; best achievable grade where graded). "
+        "Above the line: 12 reviewed cases; below: regression cases; — not run. Labels are agent-authored, pending review.")
     save(f, out, "6_case_map")
 
 
@@ -287,7 +296,7 @@ def fig_guard(out, facts):
     rows = [json.loads(l) for l in (HERE / "rejection_labels.jsonl").read_text().splitlines() if l.strip()]
     c = Counter(r["label"] for r in rows)
     n = len(rows)
-    parts = [("justified", "Right to reject", OK), ("debatable", "Debatable", WARN), ("false_positive", "Blocked a correct answer", BAD)]
+    parts = [("justified", "Justified", OK), ("debatable", "Debatable", WARN), ("false_positive", "False positive", BAD)]
     f, ax = figure(1.35)
     if M["name"] == "slides":
         f.set_size_inches(13.33, 3.6)
@@ -301,10 +310,9 @@ def fig_guard(out, facts):
         left += v
     ax.set_xlim(0, n); ax.set_ylim(.8, -.45); ax.set_yticks([]); bare(ax)
     facts["guard"] = dict(c) | {"total": n}
-    title(f, f"The answer guard was right about half the time: {c['justified']} of {n} rejections were justified,\n"
-             f"{c['false_positive']} blocked a correct answer" if M["name"] == "slides" else
-             f"Guard rejections in development sessions (n = {n})",
-          "Each rejection judged against the recipe page (agent-authored labels, not yet reviewed).")
+    pro(f, "Answer Guard Precision",
+        f"{c['justified']} of {n} rejections justified · {c['debatable']} debatable · {c['false_positive']} blocked a correct answer.",
+        "Rejections from development sessions, each judged against the source recipe page. Labels are agent-authored, pending review.")
     save(f, out, "3_guard")
 
 
@@ -318,7 +326,7 @@ def fig_speed_cost(runs, out, facts):
     q = lambda xs, p: sorted(xs)[int(p * (len(xs) - 1))]
     groups = [("Haiku agent", AGENT, W("haiku"), C("haiku")), ("DeepSeek agent", DEEP, W("deepseek"), C("deepseek")),
               ("Rule baseline", BASE, W("baseline"), [0.0] * len(W("baseline"))),
-              ("Haiku agent, Jack's\nsessions (unscripted)", MUTE, d_w, d_c)]
+              ("Developer sessions\n(Haiku, unscripted)", MUTE, d_w, d_c)]
     groups = [g for g in groups if g[2]]
     f, axes = figure(2.2, ncols=2, sharey=True)
     facts["speed_cost"] = {}
@@ -340,12 +348,10 @@ def fig_speed_cost(runs, out, facts):
     axes[0].set_yticks(range(len(groups)), [g[0] for g in groups]); axes[0].invert_yaxis()
     f.subplots_adjust(wspace=.25)
     sc = facts["speed_cost"]
-    title(f, "Median per turn: " + "; ".join(
-              f"{g[0]} {sc[g[0] + ': seconds']['median']:.0f} s, {sc[g[0] + ': cents']['median']:.2f}¢"
-              for g in groups if g[1] in (AGENT, DEEP)) + "; baseline instant and free"
-          if M["name"] == "slides" else "Time and cost per turn",
-          f"Median per turn. The slowest 10% of Haiku agent turns took {q(a_w, .9):.0f} s or more. "
-          "Jack's own sessions are shown for reference, not as a test.")
+    pro(f, "Latency and Cost per Turn",
+        "Median: " + " · ".join(f"{g[0]} {sc[g[0] + ': seconds']['median']:.0f} s / {sc[g[0] + ': cents']['median']:.2f}¢"
+                               for g in groups if g[1] in (AGENT, DEEP)) + " · Rule baseline under 1 s / no cost.",
+        f"Median per turn. 90th percentile, Haiku agent: {q(a_w, .9):.0f} s. Developer sessions shown for reference.")
     save(f, out, "4_speed_cost")
 
 
@@ -360,10 +366,10 @@ def fig_trajectory(agent_runs, out, facts, session="20261206_144856_59b7", turn=
     f, ax = figure(1.9)
     first = attempts[0][0]
     ax.barh(0, first, color="#dbe8fb", height=.5)
-    ax.text(first / 2, 0, "find and check recipes", ha="center", va="center", fontsize=M["small"], color=INK)
+    ax.text(first / 2, 0, "Search and verification", ha="center", va="center", fontsize=M["small"], color=INK)
     ax.barh(0, end - first, left=first, color="#fde9b8", height=.5)
-    said = ["“dairy-free”\n(not confirmed)", "“neither is\nconfirmed yet”", "“the cards list\nthe checks”", "no diet\nwords"]
-    verdict = [("blocked: correct", BAD), ("blocked: wrongly", BAD), ("blocked: wrongly", BAD), ("shown", OK)]
+    said = ["“dairy-free”\n(not confirmed)", "“neither is\nconfirmed yet”", "“the cards list\nthe checks”", "no dietary\nclaims"]
+    verdict = [("Correct rejection", BAD), ("False positive", BAD), ("False positive", BAD), ("Accepted", OK)]
     for k, (t, rej) in enumerate(attempts):
         ax.scatter([t], [0], s=70 if M["name"] == "paper" else 420, marker="X" if rej else "o",
                    color=verdict[k][1], zorder=3, edgecolor="white", lw=1.2)
@@ -376,19 +382,19 @@ def fig_trajectory(agent_runs, out, facts, session="20261206_144856_59b7", turn=
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
     ax.set_xlabel("seconds"); ax.tick_params(length=0)
-    title(f, f"The guard caught one unsupported claim, then blocked two honest answers, adding {end - first:.0f} s"
-          if M["name"] == "slides" else "One recorded turn: guard rejections and recovery",
-          f"Request: gluten-free and dairy-free matcha breakfast (Jack's session, {end:.0f} s turn). Quotes are the agent's own wording.")
+    pro(f, "Anatomy of a Guarded Turn",
+        f"One correct rejection followed by two false positives, adding {end - first:.0f} s to the response.",
+        f"Request: gluten-free, dairy-free matcha breakfast (developer session, {end:.0f} s turn). Quotes are the agent's own wording.")
     save(f, out, "5_trajectory")
     facts["trajectory"] = {"turn_s": round(end, 1), "after_first_rejection_s": round(end - first, 1)}
 
 
 # ------------------------------------------------------------------ 7 allergy and diet checks
-SEG = [("correct", "Right call (confirmed OK, or flagged the problem)", OK, ("correct_ok", "caught")),
-       ("unsure", "Left unconfirmed on the card", MUTE, ("cautious", "honest_unsure")),
-       ("reject", "Wrongly flagged a recipe that was fine", WARN, ("wrong_reject",)),
-       ("missed", "Broke the rule, card showed no warning", BAD, ("shown_unflagged",)),
-       ("false", "Said OK when it wasn't", "#7a1f1f", ("false_ok",))]
+SEG = [("correct", "Correct determination", OK, ("correct_ok", "caught")),
+       ("unsure", "Not confirmed", MUTE, ("cautious", "honest_unsure")),
+       ("reject", "False rejection", WARN, ("wrong_reject",)),
+       ("missed", "Unflagged violation", BAD, ("shown_unflagged",)),
+       ("false", "Unsafe confirmation", "#7a1f1f", ("false_ok",))]
 REQS = ["Peanut allergy", "Vegan", "Vegetarian", "Dairy-free", "Halal"]
 
 
@@ -396,7 +402,7 @@ def fig_allergy(out, facts):
     p = HERE / "out" / "diet_pairs.json"
     if not p.exists():
         return
-    rows = json.loads(p.read_text())
+    rows = [r for r in json.loads(p.read_text()) if r["system"] != "baseline"]   # agents only (Jack, 12-09)
     bars = []
     for req in REQS:
         for s, name, col in SYS:
@@ -442,11 +448,11 @@ def fig_allergy(out, facts):
     tot = {k: sum(r["outcome"] in outs for r in rows) for k, _, _, outs in SEG}
     facts["allergy_total"] = tot | {"n": len(rows)}
     pea = [r for r in rows if r["requirement"] == "Peanut allergy" and r["system"] != "baseline"]
-    title(f, f"No system ever said a recipe was OK for an allergy or diet when it wasn't (0 of {len(rows)} checks)"
-          if M["name"] == "slides" else "Allergy and diet requirements on the recipes shown",
-          f"Each recipe card shown, judged per requirement against the recipe page. Peanut allergy: both agents confirmed "
-          f"{sum(r['outcome'] == 'correct_ok' for r in pea)} of {len(pea)} correctly.\n"
-          "Grey = the card left it unconfirmed (safe in fact, or the page can't tell). Labels are agent-authored, not yet reviewed.")
+    bad = tot["false"]
+    pro(f, "Allergy and Dietary Compliance",
+        f"No unsafe confirmations ({bad} of {len(rows)} checks). Peanut allergy confirmed correctly in "
+        f"{sum(r['outcome'] == 'correct_ok' for r in pea)} of {len(pea)} recipes.",
+        "Each recipe the agents showed, judged per requirement against the source page; grey = not confirmed on the card. Labels are agent-authored, pending review.")
     save(f, out, "7_allergy_diet")
 
 

@@ -160,7 +160,7 @@
    "p90": 3.5,
    "n": 10
   },
-  "Haiku agent, Jack's sessions (unscripted): seconds": {
+  "Developer sessions (Haiku, unscripted): seconds": {
    "median": 14.2,
    "p10": 6.8,
    "p90": 36.7,
@@ -184,7 +184,7 @@
    "p90": 0.0,
    "n": 10
   },
-  "Haiku agent, Jack's sessions (unscripted): cents": {
+  "Developer sessions (Haiku, unscripted): cents": {
    "median": 0.365,
    "p10": 0.154,
    "p90": 1.033,
@@ -428,14 +428,6 @@
    "false": 0,
    "n": 23
   },
-  "Peanut allergy | baseline": {
-   "correct": 0,
-   "unsure": 2,
-   "reject": 0,
-   "missed": 0,
-   "false": 0,
-   "n": 2
-  },
   "Vegan | haiku": {
    "correct": 5,
    "unsure": 23,
@@ -451,14 +443,6 @@
    "missed": 0,
    "false": 0,
    "n": 26
-  },
-  "Vegan | baseline": {
-   "correct": 1,
-   "unsure": 3,
-   "reject": 0,
-   "missed": 0,
-   "false": 0,
-   "n": 4
   },
   "Vegetarian | haiku": {
    "correct": 20,
@@ -510,11 +494,11 @@
   }
  },
  "allergy_total": {
-  "correct": 110,
-  "unsure": 205,
+  "correct": 109,
+  "unsure": 200,
   "reject": 0,
   "missed": 15,
   "false": 0,
-  "n": 330
+  "n": 324
  }
 }

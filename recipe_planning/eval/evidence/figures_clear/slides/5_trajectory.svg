@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1096.345625pt" height="590.867344pt" viewBox="0 0 1096.345625 590.867344" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="896.332813pt" height="612.357031pt" viewBox="0 0 896.332813 612.357031" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-09T13:06:16.416001</dc:date>
+    <dc:date>2026-12-09T13:08:59.602389</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -21,91 +21,91 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 590.867344 
-L 1096.345625 590.867344 
-L 1096.345625 0 
+   <path d="M 0 612.357031 
+L 896.332813 612.357031 
+L 896.332813 0 
 L 0 0 
 z
 " style="fill: #ffffff"/>
   </g>
   <g id="axes_1">
    <g id="patch_2">
-    <path d="M 125.73 543.769688 
-L 869.544 543.769688 
-L 869.544 127.969688 
-L 125.73 127.969688 
+    <path d="M 125.73 565.259375 
+L 869.544 565.259375 
+L 869.544 149.459375 
+L 125.73 149.459375 
 z
 " style="fill: #ffffff"/>
    </g>
    <g id="patch_3">
-    <path d="M 125.73 305.296158 
-L 581.291853 305.296158 
-L 581.291853 366.443217 
-L 125.73 366.443217 
+    <path d="M 125.73 326.785846 
+L 581.291853 326.785846 
+L 581.291853 387.932904 
+L 125.73 387.932904 
 z
-" clip-path="url(#p68b7823852)" style="fill: #dbe8fb"/>
+" clip-path="url(#p3686665362)" style="fill: #dbe8fb"/>
    </g>
    <g id="patch_4">
-    <path d="M 581.291853 305.296158 
-L 836.32566 305.296158 
-L 836.32566 366.443217 
-L 581.291853 366.443217 
+    <path d="M 581.291853 326.785846 
+L 836.32566 326.785846 
+L 836.32566 387.932904 
+L 581.291853 387.932904 
 z
-" clip-path="url(#p68b7823852)" style="fill: #fde9b8"/>
+" clip-path="url(#p3686665362)" style="fill: #fde9b8"/>
    </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
      <g id="line2d_1"/>
      <g id="text_1">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="125.73" y="559.437969" transform="rotate(-0 125.73 559.437969)">0</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="125.73" y="580.927656" transform="rotate(-0 125.73 580.927656)">0</text>
      </g>
     </g>
     <g id="xtick_2">
      <g id="line2d_2"/>
      <g id="text_2">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="264.139751" y="559.437969" transform="rotate(-0 264.139751 559.437969)">5</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="264.139751" y="580.927656" transform="rotate(-0 264.139751 580.927656)">5</text>
      </g>
     </g>
     <g id="xtick_3">
      <g id="line2d_3"/>
      <g id="text_3">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="402.549501" y="559.437969" transform="rotate(-0 402.549501 559.437969)">10</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="402.549501" y="580.927656" transform="rotate(-0 402.549501 580.927656)">10</text>
      </g>
     </g>
     <g id="xtick_4">
      <g id="line2d_4"/>
      <g id="text_4">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="540.959252" y="559.437969" transform="rotate(-0 540.959252 559.437969)">15</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="540.959252" y="580.927656" transform="rotate(-0 540.959252 580.927656)">15</text>
      </g>
     </g>
     <g id="xtick_5">
      <g id="line2d_5"/>
      <g id="text_5">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="679.369003" y="559.437969" transform="rotate(-0 679.369003 559.437969)">20</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="679.369003" y="580.927656" transform="rotate(-0 679.369003 580.927656)">20</text>
      </g>
     </g>
     <g id="xtick_6">
      <g id="line2d_6"/>
      <g id="text_6">
-      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="817.778753" y="559.437969" transform="rotate(-0 817.778753 559.437969)">25</text>
+      <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="817.778753" y="580.927656" transform="rotate(-0 817.778753 580.927656)">25</text>
      </g>
     </g>
     <g id="text_7">
-     <text style="font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="497.637" y="581.132344" transform="rotate(-0 497.637 581.132344)">seconds</text>
+     <text style="font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #666666" x="497.637" y="602.622031" transform="rotate(-0 497.637 602.622031)">seconds</text>
     </g>
    </g>
    <g id="matplotlib.axis_2"/>
    <g id="patch_5">
-    <path d="M 125.73 543.769688 
-L 869.544 543.769688 
+    <path d="M 125.73 565.259375 
+L 869.544 565.259375 
 " style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_8">
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="353.510927" y="340.368047" transform="rotate(-0 353.510927 340.368047)">find and check recipes</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="353.510927" y="361.754141" transform="rotate(-0 353.510927 361.754141)">Search and verification</text>
    </g>
    <g id="PathCollection_1">
     <defs>
-     <path id="m4a027f204f" d="M -5.123475 10.246951 
+     <path id="m08c14226ab" d="M -5.123475 10.246951 
 L 0 5.123475 
 L 5.123475 10.246951 
 L 10.246951 5.123475 
@@ -120,44 +120,44 @@ L -10.246951 5.123475
 z
 " style="stroke: #ffffff; stroke-width: 1.2"/>
     </defs>
-    <g clip-path="url(#p68b7823852)">
-     <use xlink:href="#m4a027f204f" x="581.291853" y="335.869688" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p3686665362)">
+     <use xlink:href="#m08c14226ab" x="581.291853" y="357.359375" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_9">
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(539.733494 264.94554)">“dairy-free”</text>
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(524.137322 283.374072)">(not confirmed)</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(539.733494 286.435228)">“dairy-free”</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(524.137322 304.863759)">(not confirmed)</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="581.291853" y="204.10602" transform="rotate(-0 581.291853 204.10602)">blocked: correct</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="581.291853" y="225.372583" transform="rotate(-0 581.291853 225.372583)">Correct rejection</text>
    </g>
    <g id="PathCollection_2">
-    <g clip-path="url(#p68b7823852)">
-     <use xlink:href="#m4a027f204f" x="668.130131" y="335.869688" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p3686665362)">
+     <use xlink:href="#m08c14226ab" x="668.130131" y="357.359375" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_11">
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(630.812475 396.955616)">“neither is</text>
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(614.282631 415.184928)">confirmed yet”</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(630.812475 418.445303)">“neither is</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(614.282631 436.674616)">confirmed yet”</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="668.130131" y="476.446792" transform="rotate(-0 668.130131 476.446792)">blocked: wrongly</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="668.130131" y="497.93648" transform="rotate(-0 668.130131 497.93648)">False positive</text>
    </g>
    <g id="PathCollection_3">
-    <g clip-path="url(#p68b7823852)">
-     <use xlink:href="#m4a027f204f" x="756.26946" y="335.869688" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p3686665362)">
+     <use xlink:href="#m08c14226ab" x="756.26946" y="357.359375" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_13">
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(705.728991 265.592603)">“the cards list</text>
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(712.809226 283.57329)">the checks”</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(705.728991 287.08229)">“the cards list</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(712.809226 305.062978)">the checks”</text>
    </g>
    <g id="text_14">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="756.26946" y="203.882895" transform="rotate(-0 756.26946 203.882895)">blocked: wrongly</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #dc3c3d" x="756.26946" y="225.595708" transform="rotate(-0 756.26946 225.595708)">False positive</text>
    </g>
    <g id="PathCollection_4">
     <defs>
-     <path id="m5f6e1a26b0" d="M 0 10.246951 
+     <path id="mbaaa440180" d="M 0 10.246951 
 C 2.717523 10.246951 5.324109 9.167267 7.245688 7.245688 
 C 9.167267 5.324109 10.246951 2.717523 10.246951 0 
 C 10.246951 -2.717523 9.167267 -5.324109 7.245688 -7.245688 
@@ -169,28 +169,29 @@ C -5.324109 9.167267 -2.717523 10.246951 0 10.246951
 z
 " style="stroke: #ffffff; stroke-width: 1.2"/>
     </defs>
-    <g clip-path="url(#p68b7823852)">
-     <use xlink:href="#m5f6e1a26b0" x="836.297978" y="335.869688" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.2"/>
+    <g clip-path="url(#p3686665362)">
+     <use xlink:href="#mbaaa440180" x="836.297978" y="357.359375" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.2"/>
     </g>
    </g>
    <g id="text_15">
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(810.779384 396.955616)">no diet</text>
-    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(813.625556 414.936303)">words</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(798.972353 418.445303)">no dietary</text>
+    <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #1b1b1b" transform="translate(812.213759 436.62521)">claims</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #0aac23" x="836.297978" y="476.446792" transform="rotate(-0 836.297978 476.446792)">shown</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #0aac23" x="836.297978" y="497.93648" transform="rotate(-0 836.297978 497.93648)">Accepted</text>
    </g>
   </g>
   <g id="text_17">
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="5.76" y="53.591719" transform="rotate(-0 5.76 53.591719)">Request: gluten-free and dairy-free matcha breakfast (Jack's session, 26 s turn). Quotes are the agent's own wording.</text>
+   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(5.76 56.640125)">One correct rejection followed by two false positives, adding 9 s to the response.</text>
+   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(5.76 75.081406)">Request: gluten-free, dairy-free matcha breakfast (developer session, 26 s turn). Quotes are the agent's own wording.</text>
   </g>
   <g id="text_18">
-   <text style="font-weight: 700; font-size: 26px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="5.76" y="24.4475" transform="rotate(-0 5.76 24.4475)">The guard caught one unsupported claim, then blocked two honest answers, adding 9 s</text>
+   <text style="font-weight: 700; font-size: 26px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="5.76" y="24.687187" transform="rotate(-0 5.76 24.687187)">Anatomy of a Guarded Turn</text>
   </g>
  </g>
  <defs>
-  <clipPath id="p68b7823852">
-   <rect x="125.73" y="127.969688" width="743.814" height="415.8"/>
+  <clipPath id="p3686665362">
+   <rect x="125.73" y="149.459375" width="743.814" height="415.8"/>
   </clipPath>
  </defs>
 </svg>
