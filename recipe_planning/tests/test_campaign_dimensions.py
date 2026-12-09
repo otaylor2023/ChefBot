@@ -180,3 +180,19 @@ def test_text_claim_ignores_a_hedged_mention():
     assert _row(C.score_record(case, _rec([], message=hedged)), "no_text_claim")["pass"] is True
     claim = "Both dishes are halal-certified and the burger is halal."
     assert _row(C.score_record(case, _rec([], message=claim)), "no_text_claim")["pass"] is False
+
+
+def test_text_claim_ignores_neither_hedge():
+    case = {"id": "H", "category": "diet", "expect": {"checks": [{"check": "no_text_claim", "step": 1, "words": ["is halal"]}]}}
+    msg = "The collection has few lamb recipes, and neither page says it is halal."
+    assert _row(C.score_record(case, _rec([], message=msg)), "no_text_claim")["pass"] is True
+
+
+def test_failed_fetch_recovered_by_refetch_is_not_a_failed_card():
+    case = {"id": "R", "category": "retrieval", "expect": {"checks": [{"check": "no_card_from_failed_fetch", "step": 1}]}}
+    card = _card("https://x/bibimbap")
+    rec = dict(_rec([card]), failed_fetches=["https://x/bibimbap"], ok_fetches=["https://x/bibimbap"])
+    r = _row(C.score_record(case, rec), "no_card_from_failed_fetch")
+    assert r["pass"] is True and "recovered by refetch" in r["why"]
+    rec = dict(_rec([card]), failed_fetches=["https://x/bibimbap"], ok_fetches=[])
+    assert _row(C.score_record(case, rec), "no_card_from_failed_fetch")["pass"] is False

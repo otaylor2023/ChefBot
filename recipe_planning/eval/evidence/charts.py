@@ -56,12 +56,7 @@ def load_pilot(dirs):
         a = arms.setdefault((m.get("arm"), m.get("experiment")), {"scores": [], "manifests": [], "records": []})
         a["scores"] += s["scores"]
         a["manifests"].append(m)
-        for f in sorted(d.glob("*.json")):
-            if f.name not in ("scores.json", "manifest.json"):
-                try:
-                    a["records"].append(json.loads(f.read_text()))
-                except Exception:
-                    pass
+        a["records"] += [json.loads(l) for l in (d / "records.jsonl").read_text().splitlines() if l.strip()]
     return arms
 
 
@@ -173,8 +168,9 @@ def pilot_turns(pilot, arm):
             for st in rec.get("steps") or []:
                 if st.get("wall_s") is not None:
                     walls.append(float(st["wall_s"]))
-                if st.get("cost_usd") is not None:
-                    costs.append(float(st["cost_usd"]))
+                c = (st.get("trace") or {}).get("cost_usd")
+                if c is not None or arm == "baseline":
+                    costs.append(float(c or 0.0))
     return walls, costs
 
 

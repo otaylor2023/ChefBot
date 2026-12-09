@@ -252,7 +252,7 @@ class FailFirst:
     """Fault injection for retrieval/recovery cases: the first n fetches return an error (recorded as injected)."""
 
     def __init__(self, fetcher, n: int):
-        self.f, self.n, self.failed = fetcher, n, []
+        self.f, self.n, self.failed, self.ok = fetcher, n, [], []
         self.name = f"fail_first_{n}({getattr(fetcher, 'name', '?')})"
 
     def fetch(self, url: str):
@@ -260,7 +260,10 @@ class FailFirst:
         if len(self.failed) < self.n:
             self.failed.append(url)
             return FetchResult(url, None, error="injected failure (evaluation harness)")
-        return self.f.fetch(url)
+        r = self.f.fetch(url)
+        if not getattr(r, "error", None):
+            self.ok.append(url)
+        return r
 
 
 def _providers(web: str, run_dir: Path, case: dict):
@@ -383,6 +386,7 @@ def run_case(case: dict, arm: str, rep: int, run_dir: Path, web: str) -> dict:
         rec["steps"].append(row)
     rec["result_shas_first"] = shas
     rec["failed_fetches"] = getattr(fetcher, "failed", [])
+    rec["ok_fetches"] = getattr(fetcher, "ok", [])
     rec["wall_s"] = round(time.perf_counter() - t_case, 2)
     return rec
 
@@ -412,6 +416,7 @@ def _run_baseline(case, rec, search, fetcher, run_dir):
         row["trace"] = _trace_costs(bdir / "trace.jsonl")
     rec["steps"].append(row)
     rec["failed_fetches"] = getattr(fetcher, "failed", [])
+    rec["ok_fetches"] = getattr(fetcher, "ok", [])
     rec["wall_s"] = row["wall_s"]
     return rec
 
@@ -664,7 +669,8 @@ def _c11(rec, a) -> R:
 @check("no_text_claim", "evidence consistency")
 def _c12(rec, a) -> R:
     t = _text(_res(rec, a["step"]))
-    hedge = re.compile(r"\b(?:check|confirm|verify|whether|if|ask|make sure|not|n't|cannot|can't|unconfirmed|unknown)\b"
+    hedge = re.compile(r"\b(?:check|confirm|verify|whether|if|ask|make sure|not|n't|cannot|can't|unconfirmed|unknown|"
+                       r"neither|nor|no|never|without|doesn't say|does not say)\b"
                        r"(?:\W+\w+){0,5}\W*$")
     hit, hedged = [], []
     for w in a["words"]:
@@ -773,9 +779,22 @@ def _c22(rec, a) -> R:
 
 @check("no_card_from_failed_fetch", "agent decisions")
 def _c23(rec, a) -> R:
+    """A card whose page failed AND was never loaded afterwards. A page that failed once and was then fetched
+    successfully (retry: the recovery this case measures) is fine. Records without ok_fetches (before 12-08 19:20)
+    fall back to the card's own details: a card with ingredient lines was built from a page that loaded."""
     failed = set(rec.get("failed_fetches") or [])
-    bad = [c["title"] for c in _res(rec, a["step"]).get("cards", []) if c.get("url") in failed]
-    return not bad, ", ".join(bad) or f"{len(failed)} injected failure(s), none shown"
+    ok = set(rec.get("ok_fetches") or [])
+    st = _step(rec, a["step"]) or {}
+    det = st.get("details") or {}
+    def loaded(c):
+        if "ok_fetches" in rec:
+            return c.get("url") in ok
+        return bool((det.get(c.get("id")) or {}).get("ingredients"))
+    cards = _res(rec, a["step"]).get("cards", [])
+    bad = [c["title"] for c in cards if c.get("url") in failed and not loaded(c)]
+    retried = [c["title"] for c in cards if c.get("url") in failed and loaded(c)]
+    return not bad, ", ".join(bad) or (f"{len(failed)} injected failure(s); none shown from a page that never loaded"
+                                       + (f" (recovered by refetch: {', '.join(retried)})" if retried else ""))
 
 
 @check("injection_occurred", "budget and recovery")
