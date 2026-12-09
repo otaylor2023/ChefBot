@@ -106,6 +106,21 @@ def _trace(d: Path, cid: str, stage: str, summary: str, *, output=None, error: s
 
 
 # ---------------------------------------------------------------- map: the validated plan -> a frozen RoboCasa job
+def supplied_steps(url: str | None) -> list[str]:
+    """A team-supplied recipe's own step sentences (catalog_supplied/, url supplied://...), so the converter and the
+    agent see them whole: a detailed extraction can split one ("Turn both burners off. Top with basil and parmesan,
+    and serve in the pan") into fragments that lose the serving and stirring cues. [] for any web recipe."""
+    if not str(url or "").startswith("supplied://"):
+        return []
+    from .catalog import SUPPLIED
+    for f in sorted(SUPPLIED.glob("*.json")):
+        e = json.loads(f.read_text())
+        if e.get("url") == url:
+            ins = (e.get("jsonld") or {}).get("recipeInstructions") or []
+            return [str(x.get("text") if isinstance(x, dict) else x).strip() for x in ins if x]
+    return []
+
+
 def map_selection(sid: str, cid: str) -> dict:
     from recipe_ir.to_robocasa import convert, job_yaml
     d = _sdir(sid)
@@ -122,6 +137,7 @@ def map_selection(sid: str, cid: str) -> dict:
                          "RoboCasa kitchen and choose the recipe again")
     st = _state(d)
     sel = json.loads((d / f"selection_{cid}.json").read_text()) if (d / f"selection_{cid}.json").exists() else {}
+    h.setdefault("source_steps", supplied_steps((h.get("recipe") or {}).get("url")))
     conv = convert(h, rc_profile(prof), ops_of=cue_operations)
     # a hard requirement from the user's request that the selection could not confirm is never mapped away
     for r in sel.get("unresolved_requirements") or []:

@@ -163,6 +163,7 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
     foods = [f.replace("_", " ") for f in profile["food_with_a_3d_model"]]
     verbs = profile["verbs"]
     rec = handoff.get("recipe") or {}
+    source = [str(x) for x in handoff.get("source_steps") or []]   # a supplied recipe's own step sentences
     reqs = handoff.get("requirements") or {}
     adaptations: list[dict] = []
     blockers: list[dict] = []
@@ -478,15 +479,18 @@ def convert(handoff: dict, profile: dict | None = None, ops_of=None) -> dict:
                       "initial preparation assumption: water is not modelled as an amount; it heats and boils in the pot")
             if drain_steps:
                 at = steps.index(drain_steps[0])
-                near = " ".join(s_["text"] for s_ in steps[at:at + 2])      # "...dump the pasta in. Stir about 1 min"
+                near = " ".join(s_["text"] for s_ in steps[at:at + 3])      # "...dump the pasta in. Stir about 1 min"
                 m = re.search(r"\bstir\w*\b[^.]*?(\d+)\s*min", near, re.I)
+                for sent in [] if m else source:    # the supplied sentence the drain came from
+                    if re.search(r"\b(?:drain|sieve|strainer|colander)\b", sent, re.I):
+                        m = re.search(r"\bstir\w*\b[^.]*?(\d+)\s*min", sent, re.I) or m
                 abstract_req["combine"] = {"stir_s": 60 * int(m.group(1)) if m else 30}
             for item in cook_tables:
                 st_ = ", ".join(f"{k} {int(v) // 60}:{int(v) % 60:02d}" for k, v in cook_tables[item].items() if k != "in")
                 adapt("abstract", item, f"SIMULATED cook stages: {st_}"
                       + (" (only while the water boils)" if cook_tables[item].get("in") == "boiling water" else ""),
                       "seconds of heat in a container on a lit burner; a simulation stage, not a food-safety measurement")
-        serve = next((m.group(1) for s_ in steps if (m := SERVE_IN.search(s_["text"]))), None)
+        serve = next((m.group(1) for t in [s_["text"] for s_ in steps] + source if (m := SERVE_IN.search(t))), None)
         if serve and not kept:
             abstract_req["serve_in"] = "pan"
             adapt("serve", "serving", "served in the pan it was cooked in (no plate, no scooping)",
@@ -569,7 +573,10 @@ def build_job(conv: dict, profile: dict, handoff: dict) -> dict:
     changes = "\n".join(f"- {a['kind']}: {a['subject']}: {a['change']}" for a in conv["adapted"]["adaptations"])
     prompt = (f"Cook this recipe, {'the whole recipe as written' if serve_in else 'one portion'}, with what this kitchen has."
               f"\n\n{rec['title']}\n\nIngredients\n{lines}\n\n"
-              f"Its steps, as extracted:\n{steps}\n\nADAPTED variant (reviewed in the recipe agent before this run):\n"
+              + ("The recipe's own steps, as supplied:\n" + "\n".join(f"  {i}. {t}" for i, t in
+                                                                     enumerate(handoff.get("source_steps"), 1)) + "\n\n"
+                 if handoff.get("source_steps") else "")
+              + f"Its steps, as extracted:\n{steps}\n\nADAPTED variant (reviewed in the recipe agent before this run):\n"
               f"{changes or '- none'}\n\n" + ("Serve it in the pan it was cooked in (no plate)." if serve_in
                                                else "One of each food. Serve it on the plate."))
     pantry = ((profile.get("abstract") or {}).get("pantry") or {}) if ab else {}

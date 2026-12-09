@@ -169,6 +169,34 @@ def test_shrimp_pasta_keeps_the_whole_recipe_abstract_and_served_in_the_pan():
     assert "turn_off" in steps["s7"]["operations"]                         # "Turn both burners off. ..."
 
 
+def test_a_fragmented_extraction_still_serves_in_the_pan_with_the_supplied_sentences():
+    """The UI's detailed extraction split the steps into fragments ("let it drip over the pot", "dump the pasta into
+    the sauce pan", "Stir about 1 min to coat", "Top with basil and parmesan"): the serve cue was lost, and the stir
+    was two steps after the drain. The bridge passes a supplied recipe's own sentences as source_steps."""
+    import copy
+
+    from recipe_agent.robocasa_bridge import supplied_steps
+
+    frag = ["Bring the salted water in the pasta pot to a boil", "Add the pasta to the sieve", "Cook about 10 min",
+            "heat the pan over medium", "cook about 1 min, until fragrant, not brown", "Add the tomatoes and salt",
+            "Simmer about 7 min", "Add the shrimp", "Cook 3-4 min, until pink", "Lift the sieve out, let it drip over the pot",
+            "add the pasta to the sauce pan", "Stir about 1 min to coat", "Turn both burners off",
+            "Top with basil and parmesan"]
+    h = handoff("Shrimp Pasta al Pomodoro", [], frag, equipment=["stovetop", "pot", "sieve", "sauté pan"])
+    h["requirements"] = copy.deepcopy(SHRIMP_PASTA["requirements"])
+    h["recipe"] = dict(SHRIMP_PASTA["recipe"])
+    bare = convert(h, ABS, ops_of)["abstract"]
+    assert "serve_in" not in bare                                   # the fragments alone lose the serving cue
+    h["source_steps"] = supplied_steps(_SUPPLIED["url"])
+    assert len(h["source_steps"]) == 7 and supplied_steps("https://example.com/r") == []
+    c = convert(h, ABS, ops_of)
+    assert c["abstract"]["serve_in"] == "pan" and c["abstract"]["combine"] == {"stir_s": 60}
+    job = c["job"]
+    assert [o["category"] for o in job["robocasa"]["objects"]] == ["pan", "saucepan", "wooden_spoon"]
+    assert job["prompt"].startswith("Cook this recipe, the whole recipe as written")
+    assert "The recipe's own steps, as supplied:" in job["prompt"] and "serve in the pan" in job["prompt"]
+
+
 def test_crushed_tomatoes_is_never_a_fresh_tomato_stand_in_but_a_fresh_tomato_still_is():
     c = convert(SHRIMP_PASTA, ABS, ops_of)
     assert next(m for m in c["mapping"] if "crushed tomatoes" in m["line"])["how"] == "abstract"
