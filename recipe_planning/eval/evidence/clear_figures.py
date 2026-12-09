@@ -62,11 +62,17 @@ def title(f, text, sub=None):
            transform=offset_copy(f.transFigure, fig=f, y=y, units="points"))
 
 
+SUMMARY = {}   # slide title -> (result, method); written to figures_clear/slides/summaries.md
+
+
 def pro(f, head, result, method):
+    # Slides: title only (summaries go to a separate page, Jack 12-09). Paper: method-only subtitle.
     import textwrap
-    w = 120 if M["name"] == "slides" else 135
-    method = "\n".join(textwrap.wrap(method, w))
-    title(f, head, (result + "\n" + method) if M["name"] == "slides" else method)
+    if M["name"] == "slides":
+        SUMMARY[head] = (result, method)
+        title(f, head)
+        return
+    title(f, head, "\n".join(textwrap.wrap(method, 135)))
 
 
 def save(f, out, name):
@@ -521,6 +527,8 @@ def main():
         fig_scorecard(runs, out, facts); fig_failures(runs, out, facts); fig_guard(out, facts)
         fig_speed_cost(runs, out, facts); fig_trajectory(a.agent_runs, out, facts); fig_case_map(runs, out, facts)
         fig_allergy(out, facts); fig_allergy_simple(out, facts)
+    (out / "slides" / "summaries.md").write_text("# Figure summaries\n\n" + "\n".join(
+        f"## {h}\n\n{r}\n\n{m}\n" for h, (r, m) in SUMMARY.items()))
     (out / "facts.json").write_text(json.dumps(facts, indent=1, ensure_ascii=False))
     print(json.dumps(facts, indent=1, ensure_ascii=False))
 

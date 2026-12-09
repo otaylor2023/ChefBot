@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1122.642646pt" height="508.965375pt" viewBox="0 0 1122.642646 508.965375" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1122.642646pt" height="439.215375pt" viewBox="0 0 1122.642646 439.215375" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-09T14:14:32.390366</dc:date>
+    <dc:date>2026-12-09T14:17:41.688996</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -21,8 +21,8 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 508.965375 
-L 1122.642646 508.965375 
+   <path d="M 0 439.215375 
+L 1122.642646 439.215375 
 L 1122.642646 0 
 L 0 0 
 z
@@ -30,135 +30,130 @@ z
   </g>
   <g id="axes_1">
    <g id="patch_2">
-    <path d="M 157.345655 503.205375 
-L 901.159655 503.205375 
-L 901.159655 159.477375 
-L 157.345655 159.477375 
+    <path d="M 157.345655 433.455375 
+L 901.159655 433.455375 
+L 901.159655 89.727375 
+L 157.345655 89.727375 
 z
 " style="fill: #ffffff"/>
    </g>
    <g id="patch_3">
-    <path d="M 157.345655 171.164127 
-L 901.159655 171.164127 
-L 901.159655 216.536223 
-L 157.345655 216.536223 
+    <path d="M 157.345655 101.414127 
+L 901.159655 101.414127 
+L 901.159655 146.786223 
+L 157.345655 146.786223 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
-    <path d="M 157.345655 239.909727 
-L 901.159655 239.909727 
-L 901.159655 285.281823 
-L 157.345655 285.281823 
+    <path d="M 157.345655 170.159727 
+L 901.159655 170.159727 
+L 901.159655 215.531823 
+L 157.345655 215.531823 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
-    <path d="M 157.345655 308.655327 
-L 901.159655 308.655327 
-L 901.159655 354.027423 
-L 157.345655 354.027423 
+    <path d="M 157.345655 238.905327 
+L 901.159655 238.905327 
+L 901.159655 284.277423 
+L 157.345655 284.277423 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
-    <path d="M 157.345655 377.400927 
-L 870.7999 377.400927 
-L 870.7999 422.773023 
-L 157.345655 422.773023 
+    <path d="M 157.345655 307.650927 
+L 870.7999 307.650927 
+L 870.7999 353.023023 
+L 157.345655 353.023023 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
-    <path d="M 870.7999 377.400927 
-L 901.159655 377.400927 
-L 901.159655 422.773023 
-L 870.7999 422.773023 
+    <path d="M 870.7999 307.650927 
+L 901.159655 307.650927 
+L 901.159655 353.023023 
+L 870.7999 353.023023 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
-    <path d="M 157.345655 446.146527 
-L 718.714712 446.146527 
-L 718.714712 491.518623 
-L 157.345655 491.518623 
+    <path d="M 157.345655 376.396527 
+L 718.714712 376.396527 
+L 718.714712 421.768623 
+L 157.345655 421.768623 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="patch_9">
-    <path d="M 718.714712 446.146527 
-L 901.159655 446.146527 
-L 901.159655 491.518623 
-L 718.714712 491.518623 
+    <path d="M 718.714712 376.396527 
+L 901.159655 376.396527 
+L 901.159655 421.768623 
+L 718.714712 421.768623 
 z
-" clip-path="url(#p6be6e4c164)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+" clip-path="url(#pe7224ae85a)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
    </g>
    <g id="matplotlib.axis_1"/>
    <g id="matplotlib.axis_2"/>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="198.256894" transform="rotate(-0 168.502865 198.256894)">100% safe</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="128.506894" transform="rotate(-0 168.502865 128.506894)">100% safe</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="198.9033" transform="rotate(-0 142.469375 198.9033)">Peanut allergy</text>
+    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="129.1533" transform="rotate(-0 142.469375 129.1533)">Peanut allergy</text>
    </g>
    <g id="text_3">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="197.223945" transform="rotate(-0 912.316865 197.223945)">51 recipes · 0% ask user to check</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="127.473945" transform="rotate(-0 912.316865 127.473945)">51 recipes · 0% ask user to check</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="267.002494" transform="rotate(-0 168.502865 267.002494)">100% safe</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="197.252494" transform="rotate(-0 168.502865 197.252494)">100% safe</text>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="267.6489" transform="rotate(-0 142.469375 267.6489)">Vegan</text>
+    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="197.8989" transform="rotate(-0 142.469375 197.8989)">Vegan</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="265.969545" transform="rotate(-0 912.316865 265.969545)">54 recipes · 80% ask user to check</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="196.219545" transform="rotate(-0 912.316865 196.219545)">54 recipes · 80% ask user to check</text>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="335.748094" transform="rotate(-0 168.502865 335.748094)">100% safe</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="265.998094" transform="rotate(-0 168.502865 265.998094)">100% safe</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="336.3945" transform="rotate(-0 142.469375 336.3945)">Vegetarian</text>
+    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="266.6445" transform="rotate(-0 142.469375 266.6445)">Vegetarian</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="334.715145" transform="rotate(-0 912.316865 334.715145)">117 recipes · 68% ask user to check</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="264.965145" transform="rotate(-0 912.316865 264.965145)">117 recipes · 68% ask user to check</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="404.493694" transform="rotate(-0 168.502865 404.493694)">96% safe</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="334.743694" transform="rotate(-0 168.502865 334.743694)">96% safe</text>
    </g>
    <g id="text_11">
-    <text style="font-weight: 700; font-size: 14.45px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="912.316865" y="403.825913" transform="rotate(-0 912.316865 403.825913)">2 unflagged</text>
+    <text style="font-weight: 700; font-size: 14.45px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="912.316865" y="334.075913" transform="rotate(-0 912.316865 334.075913)">2 unflagged</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="405.261975" transform="rotate(-0 142.469375 405.261975)">Dairy-free</text>
+    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="335.511975" transform="rotate(-0 142.469375 335.511975)">Dairy-free</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="416.801681" transform="rotate(-0 912.316865 416.801681)">49 recipes · 88% ask user to check</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="347.051681" transform="rotate(-0 912.316865 347.051681)">49 recipes · 88% ask user to check</text>
    </g>
    <g id="text_14">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="473.239294" transform="rotate(-0 168.502865 473.239294)">75% safe</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #ffffff" x="168.502865" y="403.489294" transform="rotate(-0 168.502865 403.489294)">75% safe</text>
    </g>
    <g id="text_15">
-    <text style="font-weight: 700; font-size: 14.45px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="912.316865" y="472.571513" transform="rotate(-0 912.316865 472.571513)">13 unflagged</text>
+    <text style="font-weight: 700; font-size: 14.45px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="912.316865" y="402.821513" transform="rotate(-0 912.316865 402.821513)">13 unflagged</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="474.01695" transform="rotate(-0 142.469375 474.01695)">Halal</text>
+    <text style="font-weight: 700; font-size: 20px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="142.469375" y="404.26695" transform="rotate(-0 142.469375 404.26695)">Halal</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="485.547281" transform="rotate(-0 912.316865 485.547281)">53 recipes · 64% ask user to check</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="912.316865" y="415.797281" transform="rotate(-0 912.316865 415.797281)">53 recipes · 64% ask user to check</text>
    </g>
   </g>
   <g id="text_18">
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(37.375655 59.474344)">95% of 324 checks safe; no recipe was ever wrongly approved. Every peanut-allergy recipe was correct.</text>
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(37.375655 77.902875)">Safe = the card either confirmed compliance correctly or asked the user to check an ingredient; unflagged = a rule-</text>
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(37.375655 96.331406)">breaking recipe shown without a warning. Haiku and DeepSeek agents pooled. Labels are agent-authored, pending review.</text>
-  </g>
-  <g id="text_19">
    <text style="font-weight: 700; font-size: 26px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="37.375655" y="24.687187" transform="rotate(-0 37.375655 24.687187)">Allergy and Dietary Safety</text>
   </g>
  </g>
  <defs>
-  <clipPath id="p6be6e4c164">
-   <rect x="157.345655" y="159.477375" width="743.814" height="343.728"/>
+  <clipPath id="pe7224ae85a">
+   <rect x="157.345655" y="89.727375" width="743.814" height="343.728"/>
   </clipPath>
  </defs>
 </svg>

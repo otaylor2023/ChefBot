@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
   "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1145.550173pt" height="709.639375pt" viewBox="0 0 1145.550173 709.639375" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1145.550173pt" height="618.639375pt" viewBox="0 0 1145.550173 618.639375" xmlns="http://www.w3.org/2000/svg" version="1.1">
  <metadata>
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-09T14:14:32.302826</dc:date>
+    <dc:date>2026-12-09T14:17:41.625169</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -21,398 +21,392 @@
  </defs>
  <g id="figure_1">
   <g id="patch_1">
-   <path d="M 0 709.639375 
-L 1145.550173 709.639375 
-L 1145.550173 0 
-L 0 0 
+   <path d="M 0 618.639375 
+L 1145.550173 618.639375 
+L 1145.550173 -0 
+L 0 -0 
 z
 " style="fill: #ffffff"/>
   </g>
   <g id="axes_1">
    <g id="patch_2">
-    <path d="M 285.602049 703.879375 
-L 1029.416049 703.879375 
-L 1029.416049 204.919375 
-L 285.602049 204.919375 
+    <path d="M 285.602049 612.879375 
+L 1029.416049 612.879375 
+L 1029.416049 113.919375 
+L 285.602049 113.919375 
 z
 " style="fill: #ffffff"/>
    </g>
    <g id="patch_3">
-    <path d="M 285.602049 214.423375 
-L 1029.416049 214.423375 
-L 1029.416049 242.935375 
-L 285.602049 242.935375 
+    <path d="M 285.602049 123.423375 
+L 1029.416049 123.423375 
+L 1029.416049 151.935375 
+L 285.602049 151.935375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
-    <path d="M 285.602049 254.023375 
-L 1029.416049 254.023375 
-L 1029.416049 282.535375 
-L 285.602049 282.535375 
+    <path d="M 285.602049 163.023375 
+L 1029.416049 163.023375 
+L 1029.416049 191.535375 
+L 285.602049 191.535375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
-    <path d="M 285.602049 317.383375 
-L 418.425977 317.383375 
-L 418.425977 345.895375 
-L 285.602049 345.895375 
+    <path d="M 285.602049 226.383375 
+L 418.425977 226.383375 
+L 418.425977 254.895375 
+L 285.602049 254.895375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
-    <path d="M 418.425977 317.383375 
-L 1029.416049 317.383375 
-L 1029.416049 345.895375 
-L 418.425977 345.895375 
+    <path d="M 418.425977 226.383375 
+L 1029.416049 226.383375 
+L 1029.416049 254.895375 
+L 418.425977 254.895375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
-    <path d="M 285.602049 356.983375 
-L 457.251433 356.983375 
-L 457.251433 385.495375 
-L 285.602049 385.495375 
+    <path d="M 285.602049 265.983375 
+L 457.251433 265.983375 
+L 457.251433 294.495375 
+L 285.602049 294.495375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
-    <path d="M 457.251433 356.983375 
-L 914.983126 356.983375 
-L 914.983126 385.495375 
-L 457.251433 385.495375 
+    <path d="M 457.251433 265.983375 
+L 914.983126 265.983375 
+L 914.983126 294.495375 
+L 457.251433 294.495375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_9">
-    <path d="M 914.983126 356.983375 
-L 1029.416049 356.983375 
-L 1029.416049 385.495375 
-L 914.983126 385.495375 
+    <path d="M 914.983126 265.983375 
+L 1029.416049 265.983375 
+L 1029.416049 294.495375 
+L 914.983126 294.495375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_10">
-    <path d="M 285.602049 420.343375 
-L 542.089635 420.343375 
-L 542.089635 448.855375 
-L 285.602049 448.855375 
+    <path d="M 285.602049 329.343375 
+L 542.089635 329.343375 
+L 542.089635 357.855375 
+L 285.602049 357.855375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_11">
-    <path d="M 542.089635 420.343375 
-L 1029.416049 420.343375 
-L 1029.416049 448.855375 
-L 542.089635 448.855375 
+    <path d="M 542.089635 329.343375 
+L 1029.416049 329.343375 
+L 1029.416049 357.855375 
+L 542.089635 357.855375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_12">
-    <path d="M 285.602049 459.943375 
-L 499.921337 459.943375 
-L 499.921337 488.455375 
-L 285.602049 488.455375 
+    <path d="M 285.602049 368.943375 
+L 499.921337 368.943375 
+L 499.921337 397.455375 
+L 285.602049 397.455375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_13">
-    <path d="M 499.921337 459.943375 
-L 1029.416049 459.943375 
-L 1029.416049 488.455375 
-L 499.921337 488.455375 
+    <path d="M 499.921337 368.943375 
+L 1029.416049 368.943375 
+L 1029.416049 397.455375 
+L 499.921337 397.455375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_14">
-    <path d="M 285.602049 523.303375 
-L 319.411776 523.303375 
-L 319.411776 551.815375 
-L 285.602049 551.815375 
+    <path d="M 285.602049 432.303375 
+L 319.411776 432.303375 
+L 319.411776 460.815375 
+L 285.602049 460.815375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_15">
-    <path d="M 319.411776 523.303375 
-L 1029.416049 523.303375 
-L 1029.416049 551.815375 
-L 319.411776 551.815375 
+    <path d="M 319.411776 432.303375 
+L 1029.416049 432.303375 
+L 1029.416049 460.815375 
+L 319.411776 460.815375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_16">
-    <path d="M 285.602049 562.903375 
-L 368.248049 562.903375 
-L 368.248049 591.415375 
-L 285.602049 591.415375 
+    <path d="M 285.602049 471.903375 
+L 368.248049 471.903375 
+L 368.248049 500.415375 
+L 285.602049 500.415375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_17">
-    <path d="M 368.248049 562.903375 
-L 974.318715 562.903375 
-L 974.318715 591.415375 
-L 368.248049 591.415375 
+    <path d="M 368.248049 471.903375 
+L 974.318715 471.903375 
+L 974.318715 500.415375 
+L 368.248049 500.415375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #a6dcae; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_18">
-    <path d="M 974.318715 562.903375 
-L 1029.416049 562.903375 
-L 1029.416049 591.415375 
-L 974.318715 591.415375 
+    <path d="M 974.318715 471.903375 
+L 1029.416049 471.903375 
+L 1029.416049 500.415375 
+L 974.318715 500.415375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_19">
-    <path d="M 285.602049 626.263375 
-L 371.426741 626.263375 
-L 371.426741 654.775375 
-L 285.602049 654.775375 
+    <path d="M 285.602049 535.263375 
+L 371.426741 535.263375 
+L 371.426741 563.775375 
+L 285.602049 563.775375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_20">
-    <path d="M 371.426741 626.263375 
-L 743.333741 626.263375 
-L 743.333741 654.775375 
-L 371.426741 654.775375 
+    <path d="M 371.426741 535.263375 
+L 743.333741 535.263375 
+L 743.333741 563.775375 
+L 371.426741 563.775375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_21">
-    <path d="M 743.333741 626.263375 
-L 1029.416049 626.263375 
-L 1029.416049 654.775375 
-L 743.333741 654.775375 
+    <path d="M 743.333741 535.263375 
+L 1029.416049 535.263375 
+L 1029.416049 563.775375 
+L 743.333741 563.775375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_22">
-    <path d="M 285.602049 665.863375 
-L 368.248049 665.863375 
-L 368.248049 694.375375 
-L 285.602049 694.375375 
+    <path d="M 285.602049 574.863375 
+L 368.248049 574.863375 
+L 368.248049 603.375375 
+L 285.602049 603.375375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_23">
-    <path d="M 368.248049 665.863375 
-L 946.770049 665.863375 
-L 946.770049 694.375375 
-L 368.248049 694.375375 
+    <path d="M 368.248049 574.863375 
+L 946.770049 574.863375 
+L 946.770049 603.375375 
+L 368.248049 603.375375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #c9c9c9; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="patch_24">
-    <path d="M 946.770049 665.863375 
-L 1029.416049 665.863375 
-L 1029.416049 694.375375 
-L 946.770049 694.375375 
+    <path d="M 946.770049 574.863375 
+L 1029.416049 574.863375 
+L 1029.416049 603.375375 
+L 946.770049 603.375375 
 z
-" clip-path="url(#p9104238aba)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
+" clip-path="url(#p0fdd2adcec)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: miter"/>
    </g>
    <g id="matplotlib.axis_1"/>
    <g id="matplotlib.axis_2"/>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="657.509049" y="232.20475" transform="rotate(-0 657.509049 232.20475)">100%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="657.509049" y="141.20475" transform="rotate(-0 657.509049 141.20475)">100%</text>
    </g>
    <g id="text_2">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="231.994375" transform="rotate(-0 1040.573259 231.994375)">28 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="140.994375" transform="rotate(-0 1040.573259 140.994375)">28 recipes shown</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="232.1155" transform="rotate(-0 276.676281 232.1155)">Haiku agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="141.1155" transform="rotate(-0 276.676281 141.1155)">Haiku agent</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="657.509049" y="271.80475" transform="rotate(-0 657.509049 271.80475)">100%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="657.509049" y="180.80475" transform="rotate(-0 657.509049 180.80475)">100%</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="271.594375" transform="rotate(-0 1040.573259 271.594375)">23 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="180.594375" transform="rotate(-0 1040.573259 180.594375)">23 recipes shown</text>
    </g>
    <g id="text_6">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="271.798375" transform="rotate(-0 276.676281 271.798375)">DeepSeek agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="180.798375" transform="rotate(-0 276.676281 180.798375)">DeepSeek agent</text>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="352.014013" y="335.16475" transform="rotate(-0 352.014013 335.16475)">18%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="352.014013" y="244.16475" transform="rotate(-0 352.014013 244.16475)">18%</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="723.921013" y="335.16475" transform="rotate(-0 723.921013 335.16475)">82%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="723.921013" y="244.16475" transform="rotate(-0 723.921013 244.16475)">82%</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="334.954375" transform="rotate(-0 1040.573259 334.954375)">28 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="243.954375" transform="rotate(-0 1040.573259 243.954375)">28 recipes shown</text>
    </g>
    <g id="text_10">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="335.0755" transform="rotate(-0 276.676281 335.0755)">Haiku agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="244.0755" transform="rotate(-0 276.676281 244.0755)">Haiku agent</text>
    </g>
    <g id="text_11">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="371.426741" y="374.76475" transform="rotate(-0 371.426741 374.76475)">23%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="371.426741" y="283.76475" transform="rotate(-0 371.426741 283.76475)">23%</text>
    </g>
    <g id="text_12">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="686.11728" y="374.76475" transform="rotate(-0 686.11728 374.76475)">62%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="686.11728" y="283.76475" transform="rotate(-0 686.11728 283.76475)">62%</text>
    </g>
    <g id="text_13">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="972.199587" y="374.76475" transform="rotate(-0 972.199587 374.76475)">15%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="972.199587" y="283.76475" transform="rotate(-0 972.199587 283.76475)">15%</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="374.554375" transform="rotate(-0 1040.573259 374.554375)">26 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="283.554375" transform="rotate(-0 1040.573259 283.554375)">26 recipes shown</text>
    </g>
    <g id="text_15">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="374.758375" transform="rotate(-0 276.676281 374.758375)">DeepSeek agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="283.758375" transform="rotate(-0 276.676281 283.758375)">DeepSeek agent</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="413.845842" y="438.12475" transform="rotate(-0 413.845842 438.12475)">34%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="413.845842" y="347.12475" transform="rotate(-0 413.845842 347.12475)">34%</text>
    </g>
    <g id="text_17">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="785.752842" y="438.12475" transform="rotate(-0 785.752842 438.12475)">66%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="785.752842" y="347.12475" transform="rotate(-0 785.752842 347.12475)">66%</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="437.914375" transform="rotate(-0 1040.573259 437.914375)">58 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="346.914375" transform="rotate(-0 1040.573259 346.914375)">58 recipes shown</text>
    </g>
    <g id="text_19">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="438.0355" transform="rotate(-0 276.676281 438.0355)">Haiku agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="347.0355" transform="rotate(-0 276.676281 347.0355)">Haiku agent</text>
    </g>
    <g id="text_20">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="392.761693" y="477.72475" transform="rotate(-0 392.761693 477.72475)">29%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="392.761693" y="386.72475" transform="rotate(-0 392.761693 386.72475)">29%</text>
    </g>
    <g id="text_21">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="764.668693" y="477.72475" transform="rotate(-0 764.668693 477.72475)">71%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="764.668693" y="386.72475" transform="rotate(-0 764.668693 386.72475)">71%</text>
    </g>
    <g id="text_22">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="477.514375" transform="rotate(-0 1040.573259 477.514375)">59 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="386.514375" transform="rotate(-0 1040.573259 386.514375)">59 recipes shown</text>
    </g>
    <g id="text_23">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="477.718375" transform="rotate(-0 276.676281 477.718375)">DeepSeek agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="386.718375" transform="rotate(-0 276.676281 386.718375)">DeepSeek agent</text>
    </g>
    <g id="text_24">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="674.413912" y="541.08475" transform="rotate(-0 674.413912 541.08475)">95%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="674.413912" y="450.08475" transform="rotate(-0 674.413912 450.08475)">95%</text>
    </g>
    <g id="text_25">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="540.874375" transform="rotate(-0 1040.573259 540.874375)">22 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="449.874375" transform="rotate(-0 1040.573259 449.874375)">22 recipes shown</text>
    </g>
    <g id="text_26">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="540.9955" transform="rotate(-0 276.676281 540.9955)">Haiku agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="449.9955" transform="rotate(-0 276.676281 449.9955)">Haiku agent</text>
    </g>
    <g id="text_27">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="326.925049" y="580.68475" transform="rotate(-0 326.925049 580.68475)">11%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="326.925049" y="489.68475" transform="rotate(-0 326.925049 489.68475)">11%</text>
    </g>
    <g id="text_28">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="671.283382" y="580.68475" transform="rotate(-0 671.283382 580.68475)">81%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="671.283382" y="489.68475" transform="rotate(-0 671.283382 489.68475)">81%</text>
    </g>
    <g id="text_29">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="1001.867382" y="580.68475" transform="rotate(-0 1001.867382 580.68475)">7%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="1001.867382" y="489.68475" transform="rotate(-0 1001.867382 489.68475)">7%</text>
    </g>
    <g id="text_30">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="580.474375" transform="rotate(-0 1040.573259 580.474375)">27 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="489.474375" transform="rotate(-0 1040.573259 489.474375)">27 recipes shown</text>
    </g>
    <g id="text_31">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="580.678375" transform="rotate(-0 276.676281 580.678375)">DeepSeek agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="489.678375" transform="rotate(-0 276.676281 489.678375)">DeepSeek agent</text>
    </g>
    <g id="text_32">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="328.514395" y="644.04475" transform="rotate(-0 328.514395 644.04475)">12%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="328.514395" y="553.04475" transform="rotate(-0 328.514395 553.04475)">12%</text>
    </g>
    <g id="text_33">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="557.380241" y="644.04475" transform="rotate(-0 557.380241 644.04475)">50%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="557.380241" y="553.04475" transform="rotate(-0 557.380241 553.04475)">50%</text>
    </g>
    <g id="text_34">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="886.374895" y="644.04475" transform="rotate(-0 886.374895 644.04475)">38%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="886.374895" y="553.04475" transform="rotate(-0 886.374895 553.04475)">38%</text>
    </g>
    <g id="text_35">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="643.834375" transform="rotate(-0 1040.573259 643.834375)">26 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="552.834375" transform="rotate(-0 1040.573259 552.834375)">26 recipes shown</text>
    </g>
    <g id="text_36">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="643.9555" transform="rotate(-0 276.676281 643.9555)">Haiku agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #257de0" x="276.676281" y="552.9555" transform="rotate(-0 276.676281 552.9555)">Haiku agent</text>
    </g>
    <g id="text_37">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="326.925049" y="683.64475" transform="rotate(-0 326.925049 683.64475)">11%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="326.925049" y="592.64475" transform="rotate(-0 326.925049 592.64475)">11%</text>
    </g>
    <g id="text_38">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="657.509049" y="683.64475" transform="rotate(-0 657.509049 683.64475)">78%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #1b1b1b" x="657.509049" y="592.64475" transform="rotate(-0 657.509049 592.64475)">78%</text>
    </g>
    <g id="text_39">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="988.093049" y="683.64475" transform="rotate(-0 988.093049 683.64475)">11%</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="988.093049" y="592.64475" transform="rotate(-0 988.093049 592.64475)">11%</text>
    </g>
    <g id="text_40">
-    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="683.434375" transform="rotate(-0 1040.573259 683.434375)">27 recipes shown</text>
+    <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #666666" x="1040.573259" y="592.434375" transform="rotate(-0 1040.573259 592.434375)">27 recipes shown</text>
    </g>
    <g id="text_41">
-    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="683.638375" transform="rotate(-0 276.676281 683.638375)">DeepSeek agent</text>
+    <text style="font-weight: 700; font-size: 13.6px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #6a4ce2" x="276.676281" y="592.638375" transform="rotate(-0 276.676281 592.638375)">DeepSeek agent</text>
    </g>
    <g id="text_42">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="240.847656" transform="rotate(-0 121.962969 240.847656)">Peanut allergy</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="149.847656" transform="rotate(-0 121.962969 149.847656)">Peanut allergy</text>
    </g>
    <g id="text_43">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="343.807656" transform="rotate(-0 121.962969 343.807656)">Vegan</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="252.807656" transform="rotate(-0 121.962969 252.807656)">Vegan</text>
    </g>
    <g id="text_44">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="446.767656" transform="rotate(-0 121.962969 446.767656)">Vegetarian</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="355.767656" transform="rotate(-0 121.962969 355.767656)">Vegetarian</text>
    </g>
    <g id="text_45">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="549.934844" transform="rotate(-0 121.962969 549.934844)">Dairy-free</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="458.934844" transform="rotate(-0 121.962969 458.934844)">Dairy-free</text>
    </g>
    <g id="text_46">
-    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="652.687656" transform="rotate(-0 121.962969 652.687656)">Halal</text>
+    <text style="font-weight: 700; font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1b1b1b" x="121.962969" y="561.687656" transform="rotate(-0 121.962969 561.687656)">Halal</text>
    </g>
    <g id="legend_1">
     <g id="patch_25">
-     <path d="M 294.527049 193.310898 
-L 309.827049 193.310898 
-L 309.827049 184.385898 
-L 294.527049 184.385898 
+     <path d="M 294.527049 102.310898 
+L 309.827049 102.310898 
+L 309.827049 93.385898 
+L 294.527049 93.385898 
 z
 " style="fill: #0aac23; stroke: #0aac23; stroke-linejoin: miter"/>
     </g>
     <g id="text_47">
-     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="320.027049" y="193.310898" transform="rotate(-0 320.027049 193.310898)">Correct determination</text>
+     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="320.027049" y="102.310898" transform="rotate(-0 320.027049 102.310898)">Correct determination</text>
     </g>
     <g id="patch_26">
-     <path d="M 463.012322 193.310898 
-L 478.312322 193.310898 
-L 478.312322 184.385898 
-L 463.012322 184.385898 
+     <path d="M 463.012322 102.310898 
+L 478.312322 102.310898 
+L 478.312322 93.385898 
+L 463.012322 93.385898 
 z
 " style="fill: #a6dcae; stroke: #a6dcae; stroke-linejoin: miter"/>
     </g>
     <g id="text_48">
-     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="488.512322" y="193.310898" transform="rotate(-0 488.512322 193.310898)">Compliant, flagged to double-check</text>
+     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="488.512322" y="102.310898" transform="rotate(-0 488.512322 102.310898)">Compliant, flagged to double-check</text>
     </g>
     <g id="patch_27">
-     <path d="M 708.770564 193.310898 
-L 724.070564 193.310898 
-L 724.070564 184.385898 
-L 708.770564 184.385898 
+     <path d="M 708.770564 102.310898 
+L 724.070564 102.310898 
+L 724.070564 93.385898 
+L 708.770564 93.385898 
 z
 " style="fill: #c9c9c9; stroke: #c9c9c9; stroke-linejoin: miter"/>
     </g>
     <g id="text_49">
-     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="734.270564" y="193.310898" transform="rotate(-0 734.270564 193.310898)">Not determinable from the page</text>
+     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="734.270564" y="102.310898" transform="rotate(-0 734.270564 102.310898)">Not determinable from the page</text>
     </g>
     <g id="patch_28">
-     <path d="M 933.965447 193.310898 
-L 949.265447 193.310898 
-L 949.265447 184.385898 
-L 933.965447 184.385898 
+     <path d="M 933.965447 102.310898 
+L 949.265447 102.310898 
+L 949.265447 93.385898 
+L 933.965447 93.385898 
 z
 " style="fill: #dc3c3d; stroke: #dc3c3d; stroke-linejoin: miter"/>
     </g>
     <g id="text_50">
-     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="959.465447" y="193.310898" transform="rotate(-0 959.465447 193.310898)">Unflagged violation</text>
+     <text style="font-size: 12.75px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="959.465447" y="102.310898" transform="rotate(-0 959.465447 102.310898)">Unflagged violation</text>
     </g>
    </g>
   </g>
   <g id="text_51">
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(165.632049 62.793062)">No unsafe confirmations (0 of 324 checks). Peanut allergy confirmed correctly in 51 of 51 recipes.</text>
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(165.632049 80.972969)">Each recipe the agents showed, judged per requirement against the source page; light green = compliant but the card</text>
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(165.632049 99.4015)">asked the user to check an ingredient; grey = the page does not say (e.g. halal meat sourcing). Labels are agent-</text>
-   <text style="font-size: 17px; font-family: 'Arial', 'DejaVu Sans', sans-serif; fill: #666666" transform="translate(165.632049 117.581406)">authored, pending review.</text>
-  </g>
-  <g id="text_52">
    <text style="font-weight: 700; font-size: 26px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1b1b1b" x="165.632049" y="24.687187" transform="rotate(-0 165.632049 24.687187)">Allergy and Dietary Compliance</text>
   </g>
  </g>
  <defs>
-  <clipPath id="p9104238aba">
-   <rect x="285.602049" y="204.919375" width="743.814" height="498.96"/>
+  <clipPath id="p0fdd2adcec">
+   <rect x="285.602049" y="113.919375" width="743.814" height="498.96"/>
   </clipPath>
  </defs>
 </svg>
