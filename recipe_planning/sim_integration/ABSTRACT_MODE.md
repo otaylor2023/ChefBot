@@ -80,6 +80,17 @@ value is our assumption. Garlic is fragrant at 60. Tomatoes simmer at 30 and are
 - The UI's detailed extraction split the steps into fragments, which lost the serve cue and the 60 s stir. For a supplied recipe the bridge now
   passes its own sentences (`source_steps`), and they appear verbatim in the agent's prompt. The three earlier recipes convert identically.
 
+**Agent loop through the UI** ("Shrimp pasta al pomodoro" → Choose → Prepare → review 26 changes → Start, $2 cap, job
+`ui_abs_shrimp_pasta_al_pomodoro_a249af8e`). Neither run has passed yet:
+- Run `2026-12-08_174458_…`: FAILED at the $2.00 cap (152 calls). Two bugs on our side caused it:
+  - `check_doneness` said "no food" for abstract contents, so the agent timed things by hand. It drained the pasta at 8:57 of heat (cooked is 9:00) and added the shrimp before the tomatoes had simmered.
+  - Its pan on the neighbouring burner pushed the saucepan off. The empty-burner safety then switched that burner off three times.
+  - Fixed in 9492249: `check_doneness` reports ABSTRACT stages and heat, the empty-burner event names where the pot went, and the prompt says to use non-neighbouring burners.
+- Run `2026-12-08_180617_…`: FAILED on one requirement, $1.95, 159 calls, 1149 s simulated.
+  - The order was right: water first; pasta at the boil (6:51); the sauce while the pasta cooked, with both burners lit together for 11:29; shrimp after "tomatoes simmered" (15:18); the drain-join at 18:20; both burners off; basil and parmesan.
+  - 12 of 13 requirements met, nothing forbidden.
+  - Missing: the 60 s stir after the join. After the drain the wooden spoon could not be picked up (`grasp_failed`, then `unreachable` five times). The agent's summary said so. The check does not count a stir that did not happen.
+
 ## Known limits
 - In the eggs run the pan was set down over the plate after serving, so the world state reads "plate: inside pan". The final check does not test it.
 - In abstract mode, cards still show "Problem: Needs knife / cutting board" even though the converter treats cutting as abstract.
