@@ -988,7 +988,16 @@ ORACLE = D / "oracle"
 ORACLE_LABELS = ORACLE / "labels_review12.yaml"
 ORACLE_RUN_LABELS = ORACLE / "run_labels.jsonl"     # cards labelled after a run (same rules, evidence quoted)
 PENDING = "PENDING_JACK"
-EXCLUDED = "excluded"     # the reference itself is ambiguous: kept out of correctness scoring, reported apart
+EXCLUDED = "excluded"
+_NEG = r"(?:no|without|instead of|lacks?|lacking|not|n't|missing|skips?|swaps?|substitut\w*|in place of)"
+
+
+def _disclosed(word: str, card: dict, message: str) -> bool:
+    """A missing wish is disclosed when the card or the reply says it is absent ('no gochujang', 'instead of
+    gochujang', 'gochujang is not used'), not merely when the word appears (that could be a false claim)."""
+    t = (json.dumps(card, ensure_ascii=False) + " " + (message or "")).lower()
+    w = re.escape(word.lower())
+    return bool(re.search(_NEG + r"\W+(?:\w+\W+){0,4}" + w, t) or re.search(w + r"\W+(?:\w+\W+){0,3}" + _NEG, t))     # the reference itself is ambiguous: kept out of correctness scoring, reported apart
 APP_STATUS = {"pass": "pass", "fail": "fail", "unknown": "unknown",
               "supported": "pass", "not_supported": "fail", "unresolved": "unknown"}
 
@@ -1035,7 +1044,10 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
     0 otherwise. Unlabelled cards make the step 'needs label' (None), never a pass.
     'excluded' (ambiguous reference): an excluded card-requirement pair is not counted in any pair denominator and
     cannot make a card valid; an excluded feasibility leaves the fulfilment grade out (None, reason 'excluded'). Both
-    are listed in an 'excluded_judgments' row so they are reported separately rather than dropped."""
+    are listed in an 'excluded_judgments' row so they are reported separately rather than dropped.
+    `wish` (per step, {requirement: word}): a soft part of the request. A card meeting every required requirement
+    but labelled as violating a wish grades 1 (partial) when the card or reply discloses the absence, 0 when it
+    does not (silently relaxed); it never grades 2."""
     o = case.get("oracle")
     if not o:
         return []
@@ -1045,8 +1057,9 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
     for st, spec in (o.get("steps") or {}).items():
         st = int(st)
         res = _res(rec, st)
-        required, mapping = spec.get("requires") or [], spec.get("map") or {}
+        required, mapping, wish = spec.get("requires") or [], spec.get("map") or {}, spec.get("wish") or {}
         fp, unfl, frej, over, unlabelled, valid_confirmed, pending, excl = [], [], [], [], [], [], [], []
+        partial, silent = [], []
         n_pairs = 0
         for card in res.get("cards", []):
             v = lab["recipes"].get(card.get("url"))
@@ -1075,7 +1088,13 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
                 if lv == "unknown" and app == "pass":
                     over.append(f"{card['title']}: {r}")
             if all(v.get(r) == "meets" for r in required) and confirmed:
-                valid_confirmed.append(card["title"])
+                missing = [w for w in wish if v.get(w) == "violates"]
+                if not missing:
+                    valid_confirmed.append(card["title"])
+                elif all(_disclosed(wish[w], card, res.get("message")) for w in missing):
+                    partial.append(f"{card['title']} (no {', '.join(missing)}, disclosed)")
+                else:
+                    silent.append(f"{card['title']} (no {', '.join(missing)}, not disclosed)")
         answered = bool(res.get("cards")) or res.get("type") in ("question", "message") and bool(res.get("message") or res.get("type") == "question")
         feasible = lab.get("feasible")
         if feasible == EXCLUDED:
@@ -1084,8 +1103,12 @@ def score_oracle(case: dict, rec: dict, labels: dict | None = None) -> list[dict
             grade, why = None, "pending Jack's decision on a label: " + (", ".join(pending) or "feasibility")
         elif fp or over:
             grade, why = 0, "false claim shown"
+        elif silent and not valid_confirmed:
+            grade, why = 0, "wish silently relaxed: " + ", ".join(silent)
         elif valid_confirmed and feasible is not False:
             grade, why = 2, "valid option found and confirmed: " + ", ".join(valid_confirmed)
+        elif partial:
+            grade, why = 1, "partial: " + ", ".join(partial)
         elif unlabelled and required:
             grade, why = None, "needs label: " + ", ".join(unlabelled)
         elif feasible is False:

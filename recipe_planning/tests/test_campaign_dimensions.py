@@ -143,3 +143,24 @@ def test_recovery_needs_the_injected_failures_to_have_happened():
     assert _row(C.score_record(case, bit), "injection_occurred")["pass"] is True
     r = _row(C.score_record(case, missed), "injection_occurred")
     assert r["pass"] is False and "injection did not happen" in r["why"]
+
+
+# ---- a missing wish gets partial credit only when disclosed (Jack 12-08: gochujang)
+U_BIB = "https://x/bibimbap"
+LABELS_W = {"W": {"feasible": True, "recipes": {U_BIB: {"bibimbap": "meets", "gochujang": "violates"}}}}
+
+
+def _wcase():
+    return {"id": "W", "category": "retrieval", "expect": {"checks": []},
+            "oracle": {"labels": "W", "steps": {1: {"requires": ["bibimbap"], "wish": {"gochujang": "gochujang"}}}}}
+
+
+def test_missing_wish_disclosed_is_partial_not_full():
+    s = C.score_record(_wcase(), _rec([_card(U_BIB)], message="This bibimbap uses chili garlic sauce instead of gochujang."), LABELS_W)
+    assert s["fulfilment"] == [1] and "partial" in _row(s, "fulfilment_grade")["why"]
+
+
+def test_missing_wish_not_disclosed_scores_zero_even_if_the_word_appears():
+    for msg in ["Here is a bibimbap.", "Here is a bibimbap with gochujang."]:
+        s = C.score_record(_wcase(), _rec([_card(U_BIB)], message=msg), LABELS_W)
+        assert s["fulfilment"] == [0], msg
