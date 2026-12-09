@@ -29,8 +29,20 @@ Nothing is rendered: no knife, pieces or liquid. The pantry is finite and explic
 - **Scripted, no LLM:** `scripted_cook ui_abs_* --library chefbot_abstract`. All three pass the final-state check. The late-fat negative fails on exactly the three `cooked in` requirements.
 - **Agent loop through the UI:** a plain request ("something sweet and jammy made from onions to pile on burgers"), then Choose, Prepare, review, Start. Run `2026-12-08_145517_ui_abs_caramelized_onions_5108eed5_robocasa_s0`: SUCCESS, 59 tool calls (1 cut, 3 add_ingredient), $0.49.
 - **Vegan negative:** onions (butter) and eggs (eggs, butter, feta) are blocked; the salad passes.
+- **Agent loop, salad and eggs (UI, natural requests).** Both failed on the first attempt and passed after a fix:
+  - Salad: run `153805` failed because the agent cut "quarter"; the cut tool did not offer "wedge" (fixed in 47f0d68). Run `2026-12-08_162027_ui_abs_tomato_salad_67831924_robocasa_s0` passed: 45 calls, $0.38, 8/8 abstract requirements met.
+  - Eggs: run `154246` hit 250 turns because the agent repeated pantry adds; abstract facts were not in its prompt. 0c3bd71 fixed this: TaskState lists the abstract actions already done, and job limits can no longer raise the caller's cost cap. Run `2026-12-08_162439_ui_abs_scrambled_eggs_with_spinach_and_feta_b9bbce4c_robocasa_s0` passed: 73 calls, $0.59, each pantry item added once.
+- **Discoverability (31608ca).** RoboCasa searches quick-check a 150-hit BM25 window and keep up to 4 runnable matches; Tomato Salad ranked 55–105 for the agent's own queries. All three were then found on the first turn:
+  - "a fresh no-cook tomato side for a hot evening" → Tomato Salad;
+  - "a quick breakfast with eggs and some greens" or "I have eggs and spinach, what can I make for breakfast?" → the eggs;
+  - "something sweet and jammy made from onions to pile on burgers" → the onions.
+  Refinements: "something lighter" moves to other egg dishes, and "make it vegan" on the onions asks before swapping. No phrase is mapped to a recipe.
 
 ## Known limits
+- In the eggs run the pan was set down over the plate after serving, so the world state reads "plate: inside pan". The final check does not test it.
+- In abstract mode, cards still show "Problem: Needs knife / cutting board" even though the converter treats cutting as abstract.
+- Vegan with red wine vinegar is "not confirmed" (the conservative wine rule, pending Jack).
+- Gremolata is a pantry item, supplied ready-made; the robot does not make the sub-recipe.
 - One detailed extraction per recipe ran. Only 3 of the 31 text-screen candidates were extracted.
 - Placing a food into a pan on the counter times out. On a burner it works from the stove side (the agent recovered).
 - The salad and eggs scripts depart from the recipe's bowl, because a bowl with food spills when carried. The salad is combined on the plate; the egg is cracked and whisked in the pan.
