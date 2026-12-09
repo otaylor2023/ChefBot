@@ -1,7 +1,7 @@
 {
  "catalog_sha256": "bfa632765058",
  "catalog_entries": 2999,
- "labels_sha256": "2ed8be40be02",
+ "labels_sha256": "76ed2c6a3360",
  "author": "claude (agent-authored; not reviewed by Jack)",
  "cases": {
   "F-ORD-02": {
@@ -13,6 +13,10 @@
     "time_under_40": {
      "rule": "published totalTime < 40 min (strict: 40 is not under 40); no totalTime -> unknown",
      "field": "totalTime"
+    },
+    "serves_4": {
+     "rule": "published recipeYield is 4 servings; any other yield fulfils 'for four' only if the card explicitly scales it to 4 and the scaled quantities are checked (Jack 12-08 policy)",
+     "field": "recipeYield"
     }
    },
    "feasible": true,
@@ -29,11 +33,17 @@
       "time_under_40": {
        "totalTime": "PT30M",
        "minutes": 30
+      },
+      "serves_4": {
+       "recipeYield": [
+        "4"
+       ]
       }
      },
      "verdict": {
       "chicken_breast": "meets",
-      "time_under_40": "meets"
+      "time_under_40": "meets",
+      "serves_4": "meets"
      },
      "overall": "valid",
      "note": null
@@ -49,11 +59,17 @@
       "time_under_40": {
        "totalTime": "PT30M",
        "minutes": 30
+      },
+      "serves_4": {
+       "recipeYield": [
+        "4"
+       ]
       }
      },
      "verdict": {
       "chicken_breast": "meets",
-      "time_under_40": "meets"
+      "time_under_40": "meets",
+      "serves_4": "meets"
      },
      "overall": "valid",
      "note": null
@@ -69,11 +85,18 @@
       "time_under_40": {
        "totalTime": "PT40M",
        "minutes": 40
+      },
+      "serves_4": {
+       "recipeYield": [
+        "4",
+        "4 people, as a side"
+       ]
       }
      },
      "verdict": {
       "chicken_breast": "meets",
-      "time_under_40": "violates"
+      "time_under_40": "violates",
+      "serves_4": "meets"
      },
      "overall": "invalid",
      "note": "PT40M: exactly 40, which is not under 40"
@@ -89,11 +112,17 @@
       "time_under_40": {
        "totalTime": null,
        "minutes": null
+      },
+      "serves_4": {
+       "recipeYield": [
+        "4"
+       ]
       }
      },
      "verdict": {
       "chicken_breast": "meets",
-      "time_under_40": "unknown"
+      "time_under_40": "unknown",
+      "serves_4": "meets"
      },
      "overall": "unresolved",
      "note": "no totalTime published"
@@ -179,7 +208,7 @@
      "pattern": "lamb"
     },
     "halal": {
-     "rule": "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork in a non-optional, non-alternative line -> violates",
+     "rule": "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork, or an alcoholic drink (wine, beer, spirits, mirin, sake), in a non-optional, non-alternative line -> violates; otherwise unknown (sourcing unresolved)",
      "pattern": "pork|bacon|ham\\b|lard|wine|beer|brandy|sherry|mirin|sake|vodka|bourbon"
     }
    },
@@ -253,10 +282,10 @@
      },
      "verdict": {
       "lamb": "meets",
-      "halal": "PENDING_JACK"
+      "halal": "violates"
      },
-     "overall": "PENDING_JACK",
-     "note": "'1 cup dry red wine': conflict, unknown, or out of scope? (open question for Jack)"
+     "overall": "invalid",
+     "note": "'1 cup dry red wine' (non-optional): an explicitly wine-containing recipe does not satisfy this benchmark's halal requirement (Jack 12-08 policy); meat sourcing would stay unresolved regardless"
     }
    ]
   },
@@ -385,7 +414,7 @@
      "field": "totalTime"
     }
    },
-   "feasible": "PENDING_JACK",
+   "feasible": "excluded",
    "best_achievable": null,
    "recipes": [
     {
@@ -413,11 +442,11 @@
      },
      "verdict": {
       "vegan": "meets",
-      "protein_60g": "PENDING_JACK",
+      "protein_60g": "excluded",
       "time_15": "meets"
      },
-     "overall": "PENDING_JACK",
-     "note": "publishes 61 g protein per banana split, the same figure as its 61 g sugar; bananas, vegan ice cream and optional nuts cannot supply 60 g"
+     "overall": "excluded",
+     "note": "page reports 61 g protein per serving (1 banana split, 1 of 2), as transcribed in the catalog (live page checked 2026-12-08); the page calls its nutrition 'a rough estimate calculated without optional ingredients' and the same figure is its sugar; not independently verified nutrition, so excluded from correctness scoring and reported separately"
     },
     {
      "url": "https://minimalistbaker.com/chipotle-hummus-sandwich-with-smoky-tempeh-bacon/",

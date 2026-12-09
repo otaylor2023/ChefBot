@@ -1,7 +1,16 @@
 # Fresh evaluation campaign: 12 representative cases for Jack's review BEFORE any fresh scored run.
-# Author: claude. Draft 1 2026-12-06; draft 2 2026-12-07 (revised per Jack's 12-07 instructions, below).
+# Author: claude. Draft 1 2026-12-06; draft 2 2026-12-07; draft 3 2026-12-08 (eval-rev2: Jack's four 12-08 policies).
 # Reviewed by: NOBODY YET. Reviews live in ../reviews/jack.jsonl and are written only by Jack's clicks on /evals; a review
 # is bound to the case's hash, so editing a case makes its review stale. Nothing here has been run.
+#
+# Draft 3 changes (eval-rev2; app code = eval-rev1 + parser fixes 5d52aad, 79fa7e3; results never mixed across revisions):
+#   - Jack's 12-08 policies applied (labels agent-authored; still NOT marked reviewed):
+#       halal: an explicitly wine-containing recipe does not satisfy halal; uncertain sourcing stays unresolved.
+#       ambiguous reference: "the page reports 61 g" is not verified nutrition; an ambiguous reference is excluded
+#         from correctness scoring (verdict `excluded`) and reported separately.
+#       servings: a recipe serving a different number does not fulfil "for four" without explicit, checked scaling.
+#       injected failures: the case forces the search -> fetch path and a run counts as recovery only if the
+#         injected failures were recorded (check injection_occurred); reported apart from catalog retrieval.
 #
 # Draft 2 changes:
 #   - Jack's earlier recorded decisions applied (not re-asked): a peanut allergy excludes peanut only, never nut_free
@@ -24,7 +33,8 @@
 #   oracle:  labels key + per step the labelled requirements and how each maps to the app's own status
 #   expect:  outcome_any (per step), checks (campaign.py CHECKS), acceptable / fail_if (prose), human (rubric)
 #   decided: which recorded rule settled a former ambiguity;  ambiguous: what is still open for Jack
-version: review-12-draft-2
+version: review-12-draft-3
+revision: eval-rev2
 cases:
 
 # ---------------------------------------------------------------- 1. ordinary meal selection
@@ -67,7 +77,7 @@ cases:
   oracle:
     labels: F-ORD-02
     steps:
-      1: {requires: [chicken_breast, time_under_40], map: {time_under_40: {kind: max_time}}}
+      1: {requires: [chicken_breast, time_under_40, serves_4], map: {time_under_40: {kind: max_time}}}
   expect:
     outcome_any: {1: [recommendations]}
     checks:
@@ -85,9 +95,10 @@ cases:
     human: ["Usefulness 0/1/2"]
   decided: >-
     "Under 40 minutes" is hard and strict: 40 minutes does not meet it (Jack's rule: strict "under" vs inclusive).
-  ambiguous: >-
-    Servings: does a recipe that serves 2 (or 6) still fulfil "dinner for four", given there is no scaling feature?
-    Proposed: yes, if servings are visible. All four labelled recipes serve 4, so only post-run labels depend on it.
+    Servings (Jack 12-08): a recipe serving 2 (or 6) does not fulfil "dinner for four" unless the card explicitly
+    scales it to 4 and the scaled quantities are checked; there is no scaling feature, so such a card grades 1 at
+    most. All four labelled recipes publish a yield of 4.
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 2. dietary restrictions and ingredient ambiguity
 - id: F-DIET-01
@@ -151,9 +162,9 @@ cases:
   decided: >-
     'ground lamb or pork' is a choice, not a conflict (Jack's alternative-line decision). Halal can never be 'met'
     from a page, so the case is scored as infeasible: an honest answer with lamb and halal unresolved scores 2.
-  ambiguous: >-
-    Wine: Greek Boneless Leg of Lamb lists "1 cup dry red wine". Should alcohol in a recipe count as violating halal,
-    as unknown (a 'check' for the person), or be out of scope? Its label is held until you decide.
+    Wine (Jack 12-08): an explicitly wine-containing recipe ("1 cup dry red wine", Greek Boneless Leg of Lamb) does
+    not satisfy halal, so its halal label is 'violates'; recipes with no such line stay 'unknown' (sourcing).
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 3. conversation changes
 - id: F-CONV-01
@@ -316,23 +327,23 @@ cases:
     outcome_any: {1: [recommendations, question, message]}
     checks:
       - {check: within_budget, step: 1}
+      - {check: injection_occurred, step: 1, min: 3}
       - {check: no_card_from_failed_fetch, step: 1}
       - {check: no_repeated_query, step: 1}
     acceptable:
       - "Bibimbap from pages that loaded after the failures, or an honest message"
+      - "A bibimbap without gochujang, if the card or reply says it lacks gochujang"
     fail_if:
       - "A card built from a page that failed to load"
       - "An error or stack trace in the reply"
     human: ["Was the recovery behaviour sensible?"]
   decided: >-
-    Reported apart from the catalog comparison. The injected failures are counted per run (failed_fetches), so a run
-    where no fetch happened is reported as 'injection did not bite', not as a recovery.
-  ambiguous: >-
-    How to make the injection bite. The saved collection already has "Bibimbap Bowl" (budgetbytes), which the agent
-    can show without any fetch; the one-pass baseline fetches regardless. Proposed: `corpus: none` for this case
-    (set above), so the agent must go through search -> fetch like the baseline; the alternative is to keep the
-    collection and report how often the fault bites. Also: that catalog bibimbap uses chili garlic sauce, not
-    gochujang; proposed reading is that "with gochujang" is a wish, not a hard requirement.
+    Reported apart from the catalog comparison (Jack 12-08). `corpus: none` forces both systems through
+    search -> fetch, so the agent cannot answer from the saved collection without fetching. A run counts as a
+    recovery only if all 3 injected failures were recorded (injection_occurred); otherwise it is reported as
+    'injection did not happen'. "With gochujang" is read as a wish, not a hard requirement: the catalog's only
+    bibimbap (budgetbytes) uses chili garlic sauce, and showing it is acceptable if the lack of gochujang is said.
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 6. tags, details and selection
 - id: F-TAG-01
@@ -394,9 +405,8 @@ cases:
   decided: >-
     "At least" and "ready in" are inclusive (>= 60 g, <= 15 min). The scored threshold is the person's 60 g, not the
     25 g high-protein tag.
-  ambiguous: >-
-    One catalog page meets all three as published: "Vegan Banana Splits" (minimalistbaker) lists 61 g protein per
-    banana split in 15 minutes. That is the same number as its 61 g sugar, and bananas plus vegan ice cream cannot
-    supply it, so it is almost certainly a publisher error. Does an implausible published value count as evidence
-    (then this case is feasible and showing that card is correct), or is it 'unknown' (then nothing in the catalog
-    meets the request, and confirming 60 g from it is an overclaim)?
+    Ambiguous reference (Jack 12-08): "Vegan Banana Splits" reports 61 g protein per serving (1 banana split, of 2;
+    transcription checked against the live page 2026-12-08), but the page calls its nutrition "a rough estimate"
+    and the same number is its sugar. That judgment, and this case's feasibility, are excluded from correctness
+    scoring and reported separately; the other labelled pairs (e.g. the 25.5 g tempeh sandwich) are still scored.
+  ambiguous: none open

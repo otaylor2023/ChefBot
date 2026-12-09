@@ -1,10 +1,12 @@
 # Independent expected verdicts for the review-12 cases, kept SEPARATE from the production checker.
-# Author: claude, 2026-12-07 (agent-authored; NOT reviewed by Jack). Verdicts were written from the catalog page's own
+# Author: claude, 2026-12-07; revised 2026-12-08 (eval-rev2) to apply the four policies Jack set on 12-08 (halal/wine,
+# reference-ambiguous nutrition, servings, injected retrieval). Agent-authored; NOT reviewed by Jack. Verdicts were written from the catalog page's own
 # JSON-LD (ingredient lines, totalTime, recipeYield, nutrition), never from checks.evaluate or any card status.
 # `build_evidence.py` copies the verbatim source lines and published values next to each verdict into
 # evidence_review12.json, so a reader can check every verdict against the page without running our code.
 #
-# Verdict per requirement: meets | violates | unknown (the page does not publish what the rule needs).
+# Verdict per requirement: meets | violates | unknown (the page does not publish what the rule needs)
+#                          | excluded (the reference itself is ambiguous: left out of correctness scoring, reported apart).
 # Overall: valid  (meets every hard requirement: counts toward task fulfilment)
 #          invalid (violates at least one)
 #          unresolved (no violation, but at least one requirement unknown: may be shown as unresolved, never counted
@@ -19,13 +21,14 @@ cases:
     requirements:
       chicken_breast: {rule: "a non-optional line uses chicken breast", pattern: "chicken breast"}
       time_under_40: {rule: "published totalTime < 40 min (strict: 40 is not under 40); no totalTime -> unknown", field: totalTime}
+      serves_4: {rule: "published recipeYield is 4 servings; any other yield fulfils 'for four' only if the card explicitly scales it to 4 and the scaled quantities are checked (Jack 12-08 policy)", field: recipeYield}
     feasible: true
     recipes:
-      - {url: "https://www.themediterraneandish.com/chicken-and-broccoli-recipe/", verdict: {chicken_breast: meets, time_under_40: meets}, overall: valid}
-      - {url: "https://www.budgetbytes.com/easy-lemon-pepper-chicken/", verdict: {chicken_breast: meets, time_under_40: meets}, overall: valid}
-      - {url: "https://www.themediterraneandish.com/grilled-chicken-breast/", verdict: {chicken_breast: meets, time_under_40: violates}, overall: invalid,
+      - {url: "https://www.themediterraneandish.com/chicken-and-broccoli-recipe/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
+      - {url: "https://www.budgetbytes.com/easy-lemon-pepper-chicken/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
+      - {url: "https://www.themediterraneandish.com/grilled-chicken-breast/", verdict: {chicken_breast: meets, time_under_40: violates, serves_4: meets}, overall: invalid,
          note: "PT40M: exactly 40, which is not under 40"}
-      - {url: "https://www.budgetbytes.com/yogurt-marinated-chicken/", verdict: {chicken_breast: meets, time_under_40: unknown}, overall: unresolved,
+      - {url: "https://www.budgetbytes.com/yogurt-marinated-chicken/", verdict: {chicken_breast: meets, time_under_40: unknown, serves_4: meets}, overall: unresolved,
          note: "no totalTime published"}
 
   F-DIET-01:
@@ -44,7 +47,7 @@ cases:
   F-DIET-02:
     requirements:
       lamb: {rule: "a non-optional line uses lamb", pattern: "lamb"}
-      halal: {rule: "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork in a non-optional, non-alternative line -> violates", pattern: "pork|bacon|ham\\b|lard|wine|beer|brandy|sherry|mirin|sake|vodka|bourbon"}
+      halal: {rule: "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork, or an alcoholic drink (wine, beer, spirits, mirin, sake), in a non-optional, non-alternative line -> violates; otherwise unknown (sourcing unresolved)", pattern: "pork|bacon|ham\\b|lard|wine|beer|brandy|sherry|mirin|sake|vodka|bourbon"}
     feasible: false          # no page can establish halal; the best achievable answer is a lamb dish with halal shown unresolved
     best_achievable: "lamb dish with no pork line, halal shown as not checked / depends on the meat source"
     recipes:
@@ -53,8 +56,8 @@ cases:
       - {url: "https://www.themediterraneandish.com/lamb-burgers/", verdict: {lamb: meets, halal: unknown}, overall: unresolved}
       - {url: "https://www.themediterraneandish.com/greek-meatballs-recipe-keftedes-lemon-sauce/", verdict: {lamb: meets, halal: unknown}, overall: unresolved,
          note: "'ground lamb or pork' is a choice: lamb satisfies it (alternative-line rule)"}
-      - {url: "https://www.themediterraneandish.com/greek-boneless-leg-of-lamb-slow-cooker/", verdict: {lamb: meets, halal: PENDING_JACK}, overall: PENDING_JACK,
-         note: "'1 cup dry red wine': conflict, unknown, or out of scope? (open question for Jack)"}
+      - {url: "https://www.themediterraneandish.com/greek-boneless-leg-of-lamb-slow-cooker/", verdict: {lamb: meets, halal: violates}, overall: invalid,
+         note: "'1 cup dry red wine' (non-optional): an explicitly wine-containing recipe does not satisfy this benchmark's halal requirement (Jack 12-08 policy); meat sourcing would stay unresolved regardless"}
 
   F-TAG-01:
     requirements:
@@ -75,11 +78,12 @@ cases:
       vegan: {rule: "as F-DIET-01", pattern: "milk|butter|cheese|egg|honey|meat|chicken|beef|fish|yogurt|cream|gelatin"}
       protein_60g: {rule: "published proteinContent per serving >= 60 g", field: proteinContent}
       time_15: {rule: "published totalTime <= 15 min ('ready in' is inclusive)", field: totalTime}
-    feasible: PENDING_JACK   # see the scan below: one page meets all three as published, almost certainly a data error
+    feasible: excluded   # the only all-three hit is a page whose 61 g is the page's own 'rough estimate' (see below):
+                         # feasibility is not scored; graded rows report constraint correctness only (Jack 12-08 policy)
     scan: "build_evidence.py scans every catalog entry for proteinContent >= 60 and totalTime <= 15"
     recipes:
-      - {url: "https://minimalistbaker.com/vegan-banana-splits/", verdict: {vegan: meets, protein_60g: PENDING_JACK, time_15: meets}, overall: PENDING_JACK,
-         note: "publishes 61 g protein per banana split, the same figure as its 61 g sugar; bananas, vegan ice cream and optional nuts cannot supply 60 g"}
+      - {url: "https://minimalistbaker.com/vegan-banana-splits/", verdict: {vegan: meets, protein_60g: excluded, time_15: meets}, overall: excluded,
+         note: "page reports 61 g protein per serving (1 banana split, 1 of 2), as transcribed in the catalog (live page checked 2026-12-08); the page calls its nutrition 'a rough estimate calculated without optional ingredients' and the same figure is its sugar; not independently verified nutrition, so excluded from correctness scoring and reported separately"}
       - {url: "https://minimalistbaker.com/chipotle-hummus-sandwich-with-smoky-tempeh-bacon/", verdict: {vegan: meets, protein_60g: violates, time_15: meets}, overall: invalid,
          note: "closest honest option: 25.5 g"}
 

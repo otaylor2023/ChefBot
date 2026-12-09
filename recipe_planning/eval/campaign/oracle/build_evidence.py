@@ -37,6 +37,8 @@ def published(e, field):
     j = e["jsonld"]
     if field == "totalTime":
         return {"totalTime": j.get("totalTime"), "minutes": _dur(j.get("totalTime"))}
+    if field == "recipeYield":
+        return {"recipeYield": j.get("recipeYield")}
     if field == "recipeCategory":
         return {"recipeCategory": j.get("recipeCategory"), "title": e["title"]}
     n = j.get("nutrition") or {}
