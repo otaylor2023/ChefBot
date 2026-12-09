@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="367.92pt" height="128.963938pt" viewBox="0 0 367.92 128.963938" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-08T19:23:03.571449</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.3, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 128.963938 
+L 367.92 128.963938 
+L 367.92 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 55.26 123.203938 
+L 362.16 123.203938 
+L 362.16 48.359938 
+L 55.26 48.359938 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 55.26 54.347458 
+L 208.71 54.347458 
+L 208.71 96.260098 
+L 55.26 96.260098 
+z
+" clip-path="url(#p384276db8f)" style="fill: #0aac23; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 208.71 54.347458 
+L 277.497931 54.347458 
+L 277.497931 96.260098 
+L 208.71 96.260098 
+z
+" clip-path="url(#p384276db8f)" style="fill: #fbb315; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 277.497931 54.347458 
+L 362.16 54.347458 
+L 362.16 96.260098 
+L 277.497931 96.260098 
+z
+" clip-path="url(#p384276db8f)" style="fill: #dc3c3d; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_1"/>
+   <g id="matplotlib.axis_2"/>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #ffffff" x="131.985" y="77.545184" transform="rotate(-0 131.985 77.545184)">29</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #1b1b1b" x="131.985" y="104.712632" transform="rotate(-0 131.985 104.712632)">Right to reject</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #1b1b1b" x="243.103966" y="77.545184" transform="rotate(-0 243.103966 77.545184)">13</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #1b1b1b" x="243.103966" y="104.727632" transform="rotate(-0 243.103966 104.727632)">Debatable</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 10px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #ffffff" x="319.828966" y="77.545184" transform="rotate(-0 319.828966 77.545184)">16</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: middle; fill: #1b1b1b" x="319.828966" y="104.727632" transform="rotate(-0 319.828966 104.727632)">Blocked a correct answer</text>
+   </g>
+  </g>
+  <g id="text_7">
+   <text style="font-size: 8px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: start; fill: #666666" x="5.76" y="28.969688" transform="rotate(-0 5.76 28.969688)">Each rejection judged against the recipe page (agent-authored labels, not yet reviewed).</text>
+  </g>
+  <g id="text_8">
+   <text style="font-weight: 700; font-size: 10px; font-family: 'Times New Roman', 'DejaVu Sans', serif; text-anchor: start; fill: #1b1b1b" x="5.76" y="12.538125" transform="rotate(-0 5.76 12.538125)">Guard rejections in development sessions (n = 58)</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p384276db8f">
+   <rect x="55.26" y="48.359938" width="306.9" height="74.844"/>
+  </clipPath>
+ </defs>
+</svg>

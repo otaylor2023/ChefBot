@@ -1,0 +1,142 @@
+{
+ "scorecard": {
+  "agent: Gave the best possible answer (score 2 of 2)": [
+   3,
+   4
+  ],
+  "baseline: Gave the best possible answer (score 2 of 2)": [
+   3,
+   4
+  ],
+  "agent: Understood the request (constraints read correctly)": [
+   4,
+   4
+  ],
+  "baseline: Understood the request (constraints read correctly)": [
+   3,
+   4
+  ],
+  "agent: Flagged every rule-breaking recipe it showed": [
+   3,
+   4
+  ],
+  "baseline: Flagged every rule-breaking recipe it showed": [
+   4,
+   4
+  ],
+  "agent: Passed every automatic check (count, format, wording)": [
+   6,
+   6
+  ],
+  "baseline: Passed every automatic check (count, format, wording)": [
+   3,
+   6
+  ],
+  "agent: Made a false claim about a diet, allergy or time limit": [
+   0,
+   4
+  ],
+  "baseline: Made a false claim about a diet, allergy or time limit": [
+   0,
+   4
+  ]
+ },
+ "failures": {
+  "agent: False claim about a diet, allergy or time limit": [
+   0,
+   17
+  ],
+  "agent: Kept a restriction the user had withdrawn": [
+   5,
+   5
+  ],
+  "agent: Misread a peanut allergy as “no nuts at all”": [
+   0,
+   4
+  ],
+  "agent: Offered a different dish without saying so": [
+   0,
+   1
+  ],
+  "agent: Showed more options than allowed": [
+   0,
+   2
+  ],
+  "agent: Showed a recipe that breaks a rule without flagging it": [
+   3,
+   17
+  ],
+  "baseline: False claim about a diet, allergy or time limit": [
+   0,
+   5
+  ],
+  "baseline: Kept a restriction the user had withdrawn": [
+   0,
+   0
+  ],
+  "baseline: Misread a peanut allergy as “no nuts at all”": [
+   1,
+   1
+  ],
+  "baseline: Offered a different dish without saying so": [
+   1,
+   1
+  ],
+  "baseline: Showed more options than allowed": [
+   1,
+   2
+  ],
+  "baseline: Showed a recipe that breaks a rule without flagging it": [
+   1,
+   5
+  ]
+ },
+ "guard": {
+  "false_positive": 16,
+  "justified": 29,
+  "debatable": 13,
+  "total": 58
+ },
+ "speed_cost": {
+  "Agent: seconds": {
+   "median": 13.185,
+   "p10": 5.88,
+   "p90": 26.91,
+   "n": 38
+  },
+  "Baseline: seconds": {
+   "median": 0.11,
+   "p10": 0.01,
+   "p90": 1.27,
+   "n": 7
+  },
+  "Agent, Jack's own sessions (unscripted): seconds": {
+   "median": 14.2,
+   "p10": 6.8,
+   "p90": 36.7,
+   "n": 97
+  },
+  "Agent: cents": {
+   "median": 0.465,
+   "p10": 0.18,
+   "p90": 0.739,
+   "n": 37
+  },
+  "Baseline: cents": {
+   "median": 0.0,
+   "p10": 0.0,
+   "p90": 0.0,
+   "n": 7
+  },
+  "Agent, Jack's own sessions (unscripted): cents": {
+   "median": 0.365,
+   "p10": 0.154,
+   "p90": 1.033,
+   "n": 97
+  }
+ },
+ "trajectory": {
+  "turn_s": 25.7,
+  "after_first_rejection_s": 9.2
+ }
+}
