@@ -127,24 +127,24 @@ tr.wrong td{color:var(--red);font-weight:600}
 .res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
 .badge{display:inline-block;font-size:28px;font-weight:800;padding:6px 16px;border-radius:10px;letter-spacing:.02em}
 .badge.ok{background:#DCFCE7;color:#14532D}.badge.no{background:#FEE2E2;color:#7F1D1D}
-.trk{position:relative;margin-top:6px}
-.trk .ln{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;min-height:30px;border-top:1px solid var(--line)}
-.trk .ln>b{font-size:12.5px;color:var(--ink);font-weight:700}.trk .ln>b span{display:block;font-weight:400;color:var(--faint);font-size:11.5px}
-.trk .bar{position:relative;height:30px}
-.trk .heat{position:absolute;top:9px;height:12px;background:#FDBA74;border-radius:6px;opacity:.75}
-.trk .heat.on{background:repeating-linear-gradient(45deg,#F97316 0 6px,#FDBA74 6px 12px)}
-.trk .dot{position:absolute;top:10px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
-.trk .dot.stage{border-color:#B45309;background:#FEF3C7}.trk .dot.drain{border-color:var(--blue)}
-.trk .dot.join{border-color:var(--blue);background:var(--blue);width:12px;height:12px;margin-left:-6px;top:9px}
-.trk .act{position:absolute;top:11px;height:8px;min-width:2px;background:#9CA3AF;border-radius:2px}.trk .act.wait{background:#E5E7EB}
-.trk .act.bad{background:var(--red)}
-.trk .joinl{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--blue);pointer-events:none}
-.trk .joinl i{position:absolute;top:-16px;left:4px;font-size:11px;font-style:normal;color:var(--blue);white-space:nowrap;font-weight:700}
-.trk .axis{display:grid;grid-template-columns:120px minmax(0,1fr);font-size:11px;color:var(--faint)}.trk .axis div{display:flex;justify-content:space-between}
+.trk{position:relative;margin-top:20px}.trk .tkbar{position:relative;height:30px;width:100%}
+.trk .tkln{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;min-height:30px;border-top:1px solid var(--line)}
+.trk .tkln>b{font-size:12.5px;color:var(--ink);font-weight:700}.trk .tkln>b span{display:block;font-weight:400;color:var(--faint);font-size:11.5px}
+.trk .tkbar{position:relative;height:30px}
+.trk .tkheat{position:absolute;top:9px;height:12px;background:#FDBA74;border-radius:6px;opacity:.75}
+.trk .tkheat.tkon{background:repeating-linear-gradient(45deg,#F97316 0 6px,#FDBA74 6px 12px)}
+.trk .tkdot{position:absolute;top:10px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.trk .tkdot.tkstage{border-color:#B45309;background:#FEF3C7}.trk .tkdot.tkdrain{border-color:var(--blue)}
+.trk .tkdot.tkjoin{border-color:var(--blue);background:var(--blue);width:12px;height:12px;margin-left:-6px;top:9px}
+.trk .tkact{position:absolute;top:11px;height:8px;min-width:2px;background:#9CA3AF;border-radius:2px}.trk .tkact.tkwait{background:#E5E7EB}
+.trk .tkact.tkbad{background:var(--red)}
+.trk .tkjl{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--blue);pointer-events:none}.trk .tkjl i.l{left:auto;right:4px}
+.trk .tkjl i{position:absolute;top:-14px;left:4px;font-size:11px;font-style:normal;color:var(--blue);white-space:nowrap;font-weight:700}
+.trk .tkaxis{display:grid;grid-template-columns:120px minmax(0,1fr);font-size:11px;color:var(--faint)}.trk .tkaxis div{display:flex;justify-content:space-between}
 .tlog{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 18px;margin-top:10px;font-size:12.5px}
 .tlog h4{margin:6px 0 2px;font-size:12px;color:var(--faint)}.tlog ol{margin:0;padding:0;list-style:none}
 .tlog li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px}.tlog li i{font-style:normal;color:var(--faint);font-variant-numeric:tabular-nums}
-.tlog li.join{color:var(--blue);font-weight:700}.tlog li.stage{color:#92400E}
+.tlog li.tkjoin{color:var(--blue);font-weight:700}.tlog li.tkstage{color:#92400E}
 .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:14.5px}
 .checks li::before{content:"✓";color:#16A34A;font-weight:800;margin-right:8px}
 .checks li.no::before{content:"✗";color:var(--red)}
@@ -441,15 +441,15 @@ function tracksHtml(T){
   if(!T||!T.lanes||!T.lanes.length) return '';
   const a=T.t0||0, span=Math.max(1,(T.t1||0)-a), x=t=>(100*((t-a)/span)).toFixed(2)+'%', wdt=(t0,t1)=>(100*Math.max(0,t1-t0)/span).toFixed(2)+'%';
   let both=0; if(T.lanes.length>1){const [p,q]=T.lanes; for(const h of p.heat) for(const k of q.heat) both+=Math.max(0,Math.min(h[1],k[1])-Math.max(h[0],k[0]))}
-  const lane=L=>`<div class="ln"><b>${esc(L.name)}<span>${L.heat.length?'burner lit '+L.heat.map(h=>mmss(h[0]-a)+'–'+mmss(h[1]-a)+(h[2]?' (still on)':'')).join(', '):'never heated'}</span></b><div class="bar">
-    ${L.heat.map(h=>`<div class="heat ${h[2]?'on':''}" style="left:${x(h[0])};width:${wdt(h[0],h[1])}" title="burner lit"></div>`).join('')}
-    ${L.marks.map(m=>`<div class="dot ${m.kind}" style="left:${x(m.t)}" title="${mmss(m.t-a)} ${esc(m.text)}"></div>`).join('')}</div></div>`;
-  const arm=`<div class="ln"><b>the one arm<span>${T.arm.length} actions, one at a time</span></b><div class="bar">${T.arm.map(s=>`<div class="act ${/^wait/.test(s.label)?'wait':''} ${s.ok?'':'bad'}" style="left:${x(s.t0)};width:${wdt(s.t0,s.t1)}" title="${mmss(s.t0-a)}–${mmss(s.t1-a)} ${esc(s.label)}${s.ok?'':' (failed)'}"></div>`).join('')}</div></div>`;
-  const joins=(T.joins||[]).map(j=>`<div class="joinl" style="left:calc(120px + (100% - 120px) * ${((j.t-a)/span).toFixed(4)})"><i>join ${mmss(j.t-a)}: ${esc(j.from)} → ${esc(j.to)}</i></div>`).join('');
-  const log=T.lanes.map(L=>`<div><h4>${esc(L.name)}</h4><ol>${L.marks.map(m=>`<li class="${m.kind}"><i>${mmss(m.t-a)}</i><span>${esc(m.text)}</span></li>`).join('')}</ol></div>`).join('');
+  const jl=(i)=>(T.joins||[]).map(j=>`<div class="tkjl" style="left:${x(j.t)}">${i===0?`<i class="${(j.t-a)/span>.6?'l':''}">join ${mmss(j.t-a)}: ${esc(j.from)} → ${esc(j.to)}</i>`:''}</div>`).join('');
+  const lane=(L,i)=>`<div class="tkln"><b>${esc(L.name)}<span>${L.heat.length?'burner lit '+L.heat.map(h=>mmss(h[0]-a)+'–'+mmss(h[1]-a)+(h[2]?' (still on)':'')).join(', '):'never heated'}</span></b><div class="tkbar">
+    ${L.heat.map(h=>`<div class="tkheat ${h[2]?'tkon':''}" style="left:${x(h[0])};width:${wdt(h[0],h[1])}" title="burner lit"></div>`).join('')}
+    ${jl(i)}${L.marks.map(m=>`<div class="tkdot tk${m.kind}" style="left:${x(m.t)}" title="${mmss(m.t-a)} ${esc(m.text)}"></div>`).join('')}</div></div>`;
+  const arm=`<div class="tkln"><b>the one arm<span>${T.arm.length} actions, one at a time</span></b><div class="tkbar">${jl(9)}${T.arm.map(s=>`<div class="tkact ${/^wait/.test(s.label)?'tkwait':''} ${s.ok?'':'tkbad'}" style="left:${x(s.t0)};width:${wdt(s.t0,s.t1)}" title="${mmss(s.t0-a)}–${mmss(s.t1-a)} ${esc(s.label)}${s.ok?'':' (failed)'}"></div>`).join('')}</div></div>`;
+  const log=T.lanes.map(L=>`<div><h4>${esc(L.name)}</h4><ol>${L.marks.map(m=>`<li class="tk${m.kind}"><i>${mmss(m.t-a)}</i><span>${esc(m.text)}</span></li>`).join('')}</ol></div>`).join('');
   return `<div class="card" id="trkCard"><h3>Two cooking tracks, one arm <b>${T.lanes.length} containers${both?' · both burners lit together for '+mmss(both):''}${T.joins&&T.joins.length?' · joined at '+mmss(T.joins[0].t-a):''}</b></h3>
     <div class="rmeta">ABSTRACT cooking: contents, heat and stages are simulated bookkeeping (no fluid or food physics), and a stage is not a food-safety measurement. Clock: ${esc(T.clock)}.</div>
-    <div class="trk">${T.lanes.map(lane).join('')}${arm}${joins}<div class="axis"><span></span><div><span>${mmss(0)}</span><span>${mmss(span/2)}</span><span>${mmss(span)} sim</span></div></div></div>
+    <div class="trk">${T.lanes.map(lane).join('')}${arm}<div class="tkaxis"><span></span><div><span>${mmss(0)}</span><span>${mmss(span/2)}</span><span>${mmss(span)} sim</span></div></div></div>
     <div class="tlog">${log}</div></div>`;
 }
 function resultHtml(st){
