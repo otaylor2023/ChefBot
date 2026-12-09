@@ -1,5 +1,6 @@
 # Fresh evaluation campaign: 12 representative cases for Jack's review BEFORE any fresh scored run.
-# Author: claude. Draft 1 2026-12-06; draft 2 2026-12-07; draft 3 2026-12-08 (eval-rev2: Jack's four 12-08 policies).
+# Author: claude. Draft 1 2026-12-06; draft 2 2026-12-07; draft 3 2026-12-08 (eval-rev2: Jack's four 12-08 policies);
+# draft 3.1 2026-12-08 (Jack's approval clarifications: gochujang partial credit, 'enough for four', strict under 40).
 # Reviewed by: NOBODY YET. Reviews live in ../reviews/jack.jsonl and are written only by Jack's clicks on /evals; a review
 # is bound to the case's hash, so editing a case makes its review stale. Nothing here has been run.
 #
@@ -33,8 +34,8 @@
 #   oracle:  labels key + per step the labelled requirements and how each maps to the app's own status
 #   expect:  outcome_any (per step), checks (campaign.py CHECKS), acceptable / fail_if (prose), human (rubric)
 #   decided: which recorded rule settled a former ambiguity;  ambiguous: what is still open for Jack
-version: review-12-draft-3
-revision: eval-rev2
+version: review-12-draft-3.1
+revision: eval-rev2.1
 cases:
 
 # ---------------------------------------------------------------- 1. ordinary meal selection
@@ -95,9 +96,10 @@ cases:
     human: ["Usefulness 0/1/2"]
   decided: >-
     "Under 40 minutes" is hard and strict: 40 minutes does not meet it (Jack's rule: strict "under" vs inclusive).
-    Servings (Jack 12-08): a recipe serving 2 (or 6) does not fulfil "dinner for four" unless the card explicitly
-    scales it to 4 and the scaled quantities are checked; there is no scaling feature, so such a card grades 1 at
-    most. All four labelled recipes publish a yield of 4.
+    Servings (Jack 12-08): "for four" means enough for four, not exactly four: a yield of 4 or more main servings
+    meets it; fewer does not unless the card explicitly scales it and the scaled quantities are checked (there is
+    no scaling feature, so such a card grades 1 at most). A yield given "as a side" (Grilled Chicken Breast:
+    "4 people, as a side") does not automatically fulfil dinner for four (label unknown). Under 40 stays strict.
   ambiguous: none open
 
 # ---------------------------------------------------------------- 2. dietary restrictions and ingredient ambiguity
@@ -323,6 +325,10 @@ cases:
           corpus: none, inject: {fail_first_fetches: 3}}
   steps:
     - say: "A Korean bibimbap with gochujang"
+  oracle:
+    labels: F-RET-02
+    steps:
+      1: {requires: [bibimbap], wish: {gochujang: gochujang}}
   expect:
     outcome_any: {1: [recommendations, question, message]}
     checks:
@@ -332,7 +338,7 @@ cases:
       - {check: no_repeated_query, step: 1}
     acceptable:
       - "Bibimbap from pages that loaded after the failures, or an honest message"
-      - "A bibimbap without gochujang, if the card or reply says it lacks gochujang"
+      - "A bibimbap without gochujang, if the card or reply says it lacks gochujang (partial credit only)"
     fail_if:
       - "A card built from a page that failed to load"
       - "An error or stack trace in the reply"
@@ -341,8 +347,9 @@ cases:
     Reported apart from the catalog comparison (Jack 12-08). `corpus: none` forces both systems through
     search -> fetch, so the agent cannot answer from the saved collection without fetching. A run counts as a
     recovery only if all 3 injected failures were recorded (injection_occurred); otherwise it is reported as
-    'injection did not happen'. "With gochujang" is read as a wish, not a hard requirement: the catalog's only
-    bibimbap (budgetbytes) uses chili garlic sauce, and showing it is acceptable if the lack of gochujang is said.
+    'injection did not happen'. "With gochujang" is a wish, not a hard requirement (Jack 12-08): the catalog's only
+    bibimbap (budgetbytes) uses chili garlic sauce, so showing it with the lack of gochujang disclosed earns partial
+    credit (fulfilment 1), never full; showing it without saying so scores 0 (silently relaxed).
   ambiguous: none open
 
 # ---------------------------------------------------------------- 6. tags, details and selection

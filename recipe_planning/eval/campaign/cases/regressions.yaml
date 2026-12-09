@@ -2,7 +2,7 @@
 # Author: claude (2026-12-06), from Jack's list in the campaign brief. Each names its component guard test (runs free,
 # offline, in pytest) and a journey case (same schema as review_12.yaml; costs model calls, run only with approval).
 version: regressions-2
-revision: eval-rev2
+revision: eval-rev2.1
 cases:
 - id: REG-01
   category: regression

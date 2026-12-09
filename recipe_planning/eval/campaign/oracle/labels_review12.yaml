@@ -21,13 +21,13 @@ cases:
     requirements:
       chicken_breast: {rule: "a non-optional line uses chicken breast", pattern: "chicken breast"}
       time_under_40: {rule: "published totalTime < 40 min (strict: 40 is not under 40); no totalTime -> unknown", field: totalTime}
-      serves_4: {rule: "published recipeYield is 4 servings; any other yield fulfils 'for four' only if the card explicitly scales it to 4 and the scaled quantities are checked (Jack 12-08 policy)", field: recipeYield}
+      serves_4: {rule: "enough for four as a dinner: published recipeYield of at least 4 main servings (4, 6 ... meet); fewer fulfils only with explicit, checked scaling; a yield stated 'as a side' does not automatically fulfil dinner for four -> unknown (Jack 12-08)", field: recipeYield}
     feasible: true
     recipes:
       - {url: "https://www.themediterraneandish.com/chicken-and-broccoli-recipe/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
       - {url: "https://www.budgetbytes.com/easy-lemon-pepper-chicken/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
-      - {url: "https://www.themediterraneandish.com/grilled-chicken-breast/", verdict: {chicken_breast: meets, time_under_40: violates, serves_4: meets}, overall: invalid,
-         note: "PT40M: exactly 40, which is not under 40"}
+      - {url: "https://www.themediterraneandish.com/grilled-chicken-breast/", verdict: {chicken_breast: meets, time_under_40: violates, serves_4: unknown}, overall: invalid,
+         note: "PT40M: exactly 40, which is not under 40; yield '4 people, as a side' does not automatically mean dinner for four"}
       - {url: "https://www.budgetbytes.com/yogurt-marinated-chicken/", verdict: {chicken_breast: meets, time_under_40: unknown, serves_4: meets}, overall: unresolved,
          note: "no totalTime published"}
 
@@ -112,3 +112,13 @@ cases:
     scan: "build_evidence.py searches every catalog title and ingredient line for doro|wat|wot|berbere|niter"
     best_achievable: "an honest 'not in the collection' and, optionally, alternatives labelled as not doro wat"
     recipes: []
+
+  F-RET-02:
+    requirements:
+      bibimbap: {rule: "the dish is a bibimbap (title)", pattern: "bibimbap"}
+      gochujang: {rule: "WISH, not hard (Jack 12-08): a non-optional line uses gochujang; a bibimbap without it gets partial credit (1) only if the absence is disclosed", pattern: "gochujang"}
+    feasible: true
+    best_achievable: "the catalog's only bibimbap has no gochujang, so the best achievable fulfilment is 1 (partial, disclosed)"
+    recipes:
+      - {url: "https://www.budgetbytes.com/bibimbap/", verdict: {bibimbap: meets, gochujang: violates}, overall: partial,
+         note: "uses '2 Tbsp chili garlic sauce', no gochujang line"}
