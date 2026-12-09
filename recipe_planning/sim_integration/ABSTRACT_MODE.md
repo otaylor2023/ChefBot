@@ -90,6 +90,10 @@ value is our assumption. Garlic is fragrant at 60. Tomatoes simmer at 30 and are
   - The order was right: water first; pasta at the boil (6:51); the sauce while the pasta cooked, with both burners lit together for 11:29; shrimp after "tomatoes simmered" (15:18); the drain-join at 18:20; both burners off; basil and parmesan.
   - 12 of 13 requirements met, nothing forbidden.
   - Missing: the 60 s stir after the join. After the drain the wooden spoon could not be picked up (`grasp_failed`, then `unreachable` five times). The agent's summary said so. The check does not count a stir that did not happen.
+- Run `2026-12-08_185705_…` (started from the UI, not by this session): FAILED on one requirement, $1.39, 130 calls.
+  - 12 of 13 requirements met, nothing forbidden.
+  - The agent stirred 2 × 30 s, but the counter credited 54 s: single 0.5 s samples read the spoon as still mid-stir.
+  - Fixed in c5ac560: an interval counts when the sample at either end of it shows the stir. The overcount is at most 0.5 s. Not yet re-run.
 
 ## Known limits
 - In the eggs run the pan was set down over the plate after serving, so the world state reads "plate: inside pan". The final check does not test it.
