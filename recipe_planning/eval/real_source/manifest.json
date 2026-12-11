@@ -1,0 +1,197 @@
+{
+ "note": "Page bodies are kept locally in captures/ (git-ignored). Review them before sharing.",
+ "pages": [
+  {
+   "url": "https://www.budgetbytes.com/homemade-hummus/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:23Z",
+   "sha256": "fd26cfa7664793eda5b525f16baf28f038e9ffef2d3ddb56fa9b6ff75c02d15d",
+   "bytes": 672902
+  },
+  {
+   "url": "https://www.justonecookbook.com/quick-and-easy-tamagoyaki/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:24Z",
+   "sha256": "31217add47ad7930389ab9ac30b3d1f168590b016d9a5a1592772d7626707cad",
+   "bytes": 528297
+  },
+  {
+   "url": "https://www.themediterraneandish.com/tabouli-salad/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:25Z",
+   "sha256": "993a0340876f598d1e38d6e1fe441a6afce6dac5a1811992ac5f4d89053085f3",
+   "bytes": 545173
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/easy-self-rising-blueberry-muffins-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:27Z",
+   "sha256": "0b6370c8249bbcf358aa82350d9abeb7ddb109e436da1a8c40967a473d43e73b",
+   "bytes": 327345
+  },
+  {
+   "url": "https://www.budgetbytes.com/vegetable-fried-rice/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:28Z",
+   "sha256": "cd35204d9bf2eb6614658073272cce5e5fc8b2b53325ad6cf73b9f14e79158ce",
+   "bytes": 689052
+  },
+  {
+   "url": "https://www.budgetbytes.com/snap-challenge-one-pot-chili-pasta/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:29Z",
+   "sha256": "5687cb3e2d65e32e256b6a5485fe78e348f545ac4ae14bcf02285bba7a235efb",
+   "bytes": 673539
+  },
+  {
+   "url": "https://www.themediterraneandish.com/shakshuka-recipe/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:30Z",
+   "sha256": "704ee9772b965f4672844362730df36f5e893bcd8049693a882731290a588629",
+   "bytes": 583420
+  },
+  {
+   "url": "https://cookieandkate.com/best-lentil-soup-recipe/",
+   "http_status": 403,
+   "error": "HTTP 403",
+   "retrieved_at": "2026-12-06T01:17:31Z",
+   "sha256": null,
+   "bytes": 0
+  },
+  {
+   "url": "https://www.justonecookbook.com/tamagoyaki/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:32Z",
+   "sha256": "2277dc31958f92ec9e74ed7cea582ec15e3f46f7cb651205627fcea7f6f63cb3",
+   "bytes": 610905
+  },
+  {
+   "url": "https://www.justonecookbook.com/onigiri-rice-balls/",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:34Z",
+   "sha256": "0d194a1d39d48ab4263c3fc741e421943285dff1c3e02652eb53bc997341c33c",
+   "bytes": 684836
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/blueberry-muffins-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:35Z",
+   "sha256": "3e8b749a8408cde8f95d9268fc0cedf27605c25af3ae56d31e20148b3b7adf09",
+   "bytes": 340129
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/gluten-free-blueberry-muffins-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:36Z",
+   "sha256": "8254343540fb37fcff8431ef5d00442a86fa501679c004dc49b6c8c80fde3060",
+   "bytes": 330214
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/whole-wheat-blueberry-muffins-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:37Z",
+   "sha256": "991d2c78848a65be17304fb45d308c79b49bf2eefaa272b1d891c6a2f2120a08",
+   "bytes": 346576
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/gluten-free-blueberry-muffins-made-with-baking-mix-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:38Z",
+   "sha256": "9ab21775b9ebe3e51a73ce07caed74aa7e60a57eb7f77605459d8e47a2999ab4",
+   "bytes": 329308
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/pizza-crust-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:39Z",
+   "sha256": "bfccd7e4c7ffdab395f43de99c0d9673877498931f283bf0d2a9837fbd441826",
+   "bytes": 347109
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/crisp-pizza-crust-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:40Z",
+   "sha256": "e54499c75ee801ffd1372b3967a41bea00d16a2ae9c60eeb2341265c9caa3fc8",
+   "bytes": 325720
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/ultra-thin-pizza-crust-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:42Z",
+   "sha256": "1e102c10f0ea80fa48131b92eeac0640f987622cb0d8297ff05520ee2221a950",
+   "bytes": 331315
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:44Z",
+   "sha256": "816d08e3a5caa5187a7c552951ece70a611f696c4b8e021286e10d441bbf6f31",
+   "bytes": 338488
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/hot-buttered-soft-pretzels-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:45Z",
+   "sha256": "506cf2ad67dcf26d49c2cdb05434f109b0db7f27a0a5be4af867f6573b667fcf",
+   "bytes": 336937
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/classic-pretzels-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:46Z",
+   "sha256": "9432f58dcb3ca506cba7c0c97fecd189d58ef977cde087f352287ecc5a30d9aa",
+   "bytes": 331292
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/gluten-free-soft-pretzels-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:48Z",
+   "sha256": "6d1b8256b6c5fbb19f2d5c17ba1dd7f9b4e0ccab72b9adef5eaa25ec0daaacf0",
+   "bytes": 334386
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/big-and-bubbly-cinnamon-roll-focaccia-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:49Z",
+   "sha256": "29799347cf817014aee2acd88688258d1c017888d3a422748e4ef19fc09e4d98",
+   "bytes": 356261
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/sourdough-discard-blueberry-muffins-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:50Z",
+   "sha256": "fc9a1179c7f470f6baa9410f42c1a4662d0423454c6f2eaab4117a482f94ecdd",
+   "bytes": 341431
+  },
+  {
+   "url": "https://www.kingarthurbaking.com/recipes/now-or-later-pizza-crust-recipe",
+   "http_status": 200,
+   "error": null,
+   "retrieved_at": "2026-12-06T01:17:52Z",
+   "sha256": "9a92886cdce4527ef27efa875ef6e7276b80ea1d3e0542924beb12bf38fef046",
+   "bytes": 336024
+  }
+ ]
+}

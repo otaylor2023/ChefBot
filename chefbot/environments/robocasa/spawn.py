@@ -147,11 +147,18 @@ def object_names(specs) -> list[str]:
 
 
 def place_objects(env: "RoboCasaEnv") -> None:
-    """Set every configured object down on (`surface`) or inside (`inside`) its fixture."""
+    """Set every configured object down on (`surface`) or inside (`inside`) its fixture.
+
+    `surface` / `inside` name a map fixture (counter_2) or a label (counter: the first one with room). `inside: cabinet`
+    also takes RoboCasa's door cabinets, which are not on the map. `near: <label or name>` (stove) puts the object on
+    the fixture of that kind closest to it, and on that fixture the free spot closest to it: the same semantic place
+    (the counter by the stove) on any layout. Without `near` the fixtures are tried in map order, as before.
+    Where each object went is left in env.spawn_report (scripts/bench.py's dry run reads it)."""
     from chefbot.environments.robocasa.detector import named_fixtures
     from chefbot.environments.robocasa.objects import object_points
 
     specs = env.config.objects
+    env.spawn_report = []
     if not specs:
         return
     fixtures = named_fixtures(env)
@@ -165,13 +172,18 @@ def place_objects(env: "RoboCasaEnv") -> None:
             radius = float(min(obj.size[0], obj.size[1])) / 2.0
             height = float(obj.size[2])
             spot = None
-            for fixture in (f for f in fixtures if where in (f.name, f.label)):
-                find = _shelf_spot if inside else _surface_spot
-                spot = find(env, fixture, radius, height, placed)
+            candidates, anchors = spawn_candidates(env, fixtures, where, inside, spec.get("near"))
+            for fixture in candidates:
+                spot = (_shelf_spot(env, fixture, radius, height, placed) if inside
+                        else _surface_spot(env, fixture, radius, height, placed, anchors))  # fmt: skip
                 if spot is not None:
                     break
             if spot is None:
-                raise RuntimeError(f"no room to spawn {name} {'in' if inside else 'on'} {where}")
+                tried = ", ".join(f.name for f in candidates) or "no such fixture in this kitchen"
+                raise RuntimeError(f"no room to spawn {name} {'in' if inside else 'on'} {where} (tried: {tried})")
+            env.spawn_report.append({"object": name, "category": spec["category"], "where": where, "inside": inside,
+                                     "fixture": fixture.name, "label": fixture.label,
+                                     "xyz": [round(float(c), 3) for c in spot]})  # fmt: skip
             start, end = env.suite.sim.model.get_joint_qpos_addr(obj.joints[0])
             env.data.qpos[start : start + 3] = [spot[0], spot[1], spot[2] - obj.bottom_offset[2] + _DROP]
             env.data.qpos[start + 3 : end] = [1.0, 0.0, 0.0, 0.0]
@@ -247,8 +259,46 @@ def _lattice(length: float, margin: float) -> np.ndarray:
     return np.linspace(margin, length - margin, count) / length
 
 
-def _surface_spot(env, fixture, radius: float, height: float, placed) -> np.ndarray | None:
-    """A flat, free spot on the fixture's top, near its front edge."""
+def spawn_candidates(env, fixtures, where: str, inside: bool, near: str | None = None):
+    """(fixtures to try in order, anchor xy points or None) for an object to go on or in `where`."""
+    found = [f for f in fixtures if where in (f.name, f.label)]
+    if not found and inside and where == "cabinet":
+        found = cabinet_fixtures(env)
+    anchors = None
+    if near:
+        anchors = [f.box.center[:2] for f in fixtures if near in (f.name, f.label)] or None
+    if anchors:
+        found = sorted(found, key=lambda f: min(_box_gap(f.box, a) for a in anchors))
+    return found, anchors
+
+
+def cabinet_fixtures(env) -> list:
+    """RoboCasa's cabinets with a door (not on the map, named by their sim names), highest first: a wall cabinet's
+    shelf is closer to where the arm reaches in level than a base cabinet's."""
+    from chefbot.environments.robocasa.detector import NamedFixture, fixture_box
+
+    out = []
+    for sim_name, fixture in env.suite.fixtures.items():
+        kinds = {cls.__name__ for cls in type(fixture).__mro__}
+        if not kinds & {"HingeCabinet", "SingleCabinet"}:
+            continue
+        box = fixture_box(fixture)
+        if box is not None:
+            out.append(NamedFixture(sim_name, sim_name, "cabinet", box))
+    return sorted(out, key=lambda f: abs(f.box.center[2] - _SHELF_BEST_HEIGHT))
+
+
+def _box_gap(box, xy) -> float:
+    """Horizontal distance from `xy` to the nearest point of the box's footprint (0 inside it)."""
+    rel = np.asarray(xy, dtype=float)[:2] - box.origin[:2]
+    w, d = box.width[:2], box.depth[:2]
+    u = float(np.clip(rel @ w / (w @ w), 0.0, 1.0))
+    v = float(np.clip(rel @ d / (d @ d), 0.0, 1.0))
+    return float(np.linalg.norm(rel - u * w - v * d))
+
+
+def _surface_spot(env, fixture, radius: float, height: float, placed, anchors=None) -> np.ndarray | None:
+    """A flat, free spot on the fixture's top, near its front edge (and, with `anchors`, the one closest to them)."""
     cfg, box = env.config, fixture.box
     width, depth = float(np.linalg.norm(box.width)), float(np.linalg.norm(box.depth))
     # Near the front edge: further back, a wall cabinet is in the way of an arm coming down from above.
@@ -256,7 +306,11 @@ def _surface_spot(env, fixture, radius: float, height: float, placed) -> np.ndar
     best, best_cost = None, math.inf
     for u in _lattice(width, radius + 0.03):
         for v in _lattice(depth, radius + 0.03):
-            cost = (abs(v * depth - inset), u)
+            along = u
+            if anchors:
+                point = box.point(u, v, 1.0)[:2]
+                along = min(float(np.linalg.norm(point - a)) for a in anchors)
+            cost = (abs(v * depth - inset), along)
             if cost >= (best_cost if best is not None else (math.inf, math.inf)):
                 continue
             point = box.point(u, v, 1.0)
@@ -265,8 +319,40 @@ def _surface_spot(env, fixture, radius: float, height: float, placed) -> np.ndar
             z = _flat_height(env, fixture, point[0], point[1], radius, box.top + 0.25)
             if z is None or abs(z - box.top) > 0.03:
                 continue
+            if anchors and not _standable(env, fixture, point):  # the placement for any layout: only where the base fits
+                continue
             best, best_cost = np.array([point[0], point[1], z]), cost
     return best
+
+
+_BASE_RADIUS = 0.46  # the base's footprint with its margin (config/robot.yaml footprint_radius 0.43 + 0.03)
+_STANCE_SHIFTS = (0.0, 0.2, -0.2, 0.4, -0.4)  # m along the front edge: the base may stand a little to the side
+
+
+def _standable(env, fixture, point) -> bool:
+    """Open floor for the base in front of `point` on the fixture: a disc of the base's radius, just out from the
+    fixture's front edge, straight in front of the point or a little to the side, with nothing over it below 1.0 m.
+    A proxy for the align skill's stance (scripts/bench.py's dry run checks the real one)."""
+    box = fixture.box
+    facing = box.facing
+    along = box.width[:2] / np.linalg.norm(box.width[:2])
+    rel = np.asarray(point[:2], dtype=float) - box.origin[:2]  # the point on the front edge straight out from it
+    edge = box.origin[:2] + along * float(rel @ along)
+    for shift in _STANCE_SHIFTS:
+        center = edge + facing * (_BASE_RADIUS + 0.05) + along * shift
+        ring = [center + _BASE_RADIUS * np.array([math.cos(a), math.sin(a)]) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)]
+        if all(_open_floor(env, x, y) for x, y in [center, *ring]):
+            return True
+    return False
+
+
+def _open_floor(env, x: float, y: float) -> bool:
+    geom, z = _ray_down(env, float(x), float(y), 1.0)
+    if geom < 0:
+        return False
+    if geom in env.robot_geoms:  # the robot where it spawned: it moves
+        return True
+    return env.root_body_name(int(env.model.geom_bodyid[geom])).startswith("floor") and z < 0.05
 
 
 def _shelf_spot(env, fixture, radius: float, height: float, placed) -> np.ndarray | None:

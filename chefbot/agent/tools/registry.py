@@ -16,7 +16,7 @@ from typing import Any
 
 import functools
 
-from chefbot import skills
+from chefbot import library, skills
 from chefbot import tools as toolbox
 from chefbot.agent.config import AgentConfig
 from chefbot.agent.tools.manip import HandheldTools, KitchenTools, ManipTools
@@ -71,6 +71,7 @@ TOOL_SCHEMAS: list[dict] = [
     toolbox.schema("get_pose"),
     *(SKILLS[name].schema for name in ("pick_up", "place", "open", "close", "turn_on", "turn_off")),
     toolbox.schema("holding"),
+    toolbox.schema("check_doneness"),  # the chefbot library's (library.yaml tools:)
 ]
 
 # Handheld tools and pouring (offered when the robot has HANDHELD_TOOLS / POUR).
@@ -82,6 +83,8 @@ HANDHELD_SCHEMAS: list[dict] = [SKILLS[name].schema for name in ("lower_into", "
 LOOP_TOOLS = ("wait", "complete", "set_status", "add_step", "skip_step", "request_replan", "finish",
               "set_timer", "cancel_timer", "watch")  # fmt: skip
 LOOP_SCHEMAS: list[dict] = [toolbox.schema(name) for name in LOOP_TOOLS]
+# Lessons across runs, added with ToolRegistry.add_memory_tools when the run has a lessons file.
+MEMORY_TOOLS = ("recall_lessons", "note_lesson")
 
 
 @dataclass(frozen=True)
@@ -141,6 +144,8 @@ class ToolRegistry:
     def allowed(self, name: str) -> bool:
         if name in self._exclude or (self._only is not None and name not in self._only):
             return False
+        if name in _GATED and name not in library.load().tools:
+            return False  # a tool another library adds (chefbot/libraries/<name>/library.yaml `tools:`)
         registered = name in toolbox.names()
         if registered and self._agent_tools is not None and name not in self._agent_tools:
             return False
@@ -186,6 +191,13 @@ class ToolRegistry:
             if self.allowed(name):
                 self._add(schema, self._handler(name))
 
+    def add_memory_tools(self, lesson_tools) -> None:
+        """Lessons across runs (chefbot/tools/memory: recall_lessons, note_lesson), for a run with a lessons file."""
+        self._owners["memory"] = lesson_tools
+        for name in MEMORY_TOOLS:
+            if self.allowed(name):
+                self._add(toolbox.schema(name), self._handler(name))
+
     def _add(self, schema: dict, handler) -> None:
         name = schema["function"]["name"]
         self._schemas[name] = schema
@@ -210,6 +222,7 @@ class ToolRegistry:
         return handler(**args)
 
 
+_GATED = library.gated_tools()
 _JSON_TYPES = {"string": str, "boolean": bool, "number": (int, float), "array": list}
 
 

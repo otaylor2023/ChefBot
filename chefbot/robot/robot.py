@@ -23,6 +23,9 @@ from chefbot.interface.robot_api import (
     BASE,
     GRASP,
     HANDHELD_TOOLS,
+    ABSTRACT,
+    EGGS,
+    LIDS,
     LIFT_OUT,
     LOWER_INTO,
     POUR,
@@ -142,9 +145,14 @@ class Robot(RobotAPI):
         self._motion.start(lambda preempt: self._run_actuate(fixture, bool(open), preempt))
 
     def capabilities(self) -> frozenset[str]:
-        # Burners and appliances through the fixture actuator; utensils (lower, stir, lift); pouring.
+        # Burners, appliances and lids through the fixture actuator; utensils (lower, stir, lift); pouring.
         # Not (yet): squeezed / powered gadgets.
-        return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | ({APPLIANCES} if self._fixture_actuator is not None else set()))
+        scripted = {APPLIANCES, LIDS} if self._fixture_actuator is not None else set()
+        if hasattr(self._fixture_actuator, "crack_egg"):
+            scripted.add(EGGS)  # RoboCasa: the held egg cracked into a pan or bowl (environments/robocasa/crack.py)
+        if getattr(self._env, "abstract", None) is not None and hasattr(self._fixture_actuator, "abstract_action"):
+            scripted.add(ABSTRACT)  # a job with an abstract: section (environments/abstract_ops.py)
+        return frozenset({BASE, GRASP, ARTICULATE, HANDHELD_TOOLS, POUR} | scripted)
 
     def use_tool(self, action: str, target: Detection | None = None, seconds: float | None = None) -> None:
         self._motion.start(lambda preempt: self._run_tool(action, target, seconds, preempt))
@@ -164,6 +172,15 @@ class Robot(RobotAPI):
 
     def set_power(self, appliance: Detection, on: bool) -> None:
         self._motion.start(lambda preempt: self._run_power(appliance, bool(on), preempt))
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        self._motion.start(lambda preempt: self._run_cover(target, bool(covered), lid, preempt))
+
+    def crack_egg(self, target: Detection) -> None:
+        self._motion.start(lambda preempt: self._run_crack(target, preempt))
+
+    def abstract_action(self, action: str, target: Detection, params: dict) -> None:
+        self._motion.start(lambda preempt: self._run_abstract(action, target, dict(params or {}), preempt))
 
     def wait(self, timeout_s: float | None = None) -> MotionResult:
         return self._motion.wait(timeout_s)
@@ -262,6 +279,10 @@ class Robot(RobotAPI):
             cfg.standoff_rings,
             cfg.standoff_angles,
         )
+        # Only stances the drive will accept: clear for the footprint with the margin at their heading (the inflated
+        # grid select_standoff ranks them on can disagree at its edges, and the drive then refuses the goal).
+        clear = self._space.with_margin(cfg.safety_margin)
+        candidates = [c for c in candidates if clear.is_free(c.x, c.y, c.yaw)]
         goal = select_standoff(
             self._planner, start, target, candidates, self._reachability, preempt.is_set, cfg.standoff_closeness
         )
@@ -272,10 +293,10 @@ class Robot(RobotAPI):
                 break
             near = np.asarray(target, dtype=float).copy()
             near[:2] += shift * toward / np.linalg.norm(toward)
+            near_candidates = [c for c in standoff_candidates((float(near[0]), float(near[1])), cfg.standoff_min,
+                               cfg.standoff_max, cfg.standoff_rings, cfg.standoff_angles) if clear.is_free(c.x, c.y, c.yaw)]
             goal = select_standoff(
-                self._planner, start, near, standoff_candidates((float(near[0]), float(near[1])), cfg.standoff_min,
-                cfg.standoff_max, cfg.standoff_rings, cfg.standoff_angles), self._reachability, preempt.is_set,
-                cfg.standoff_closeness,
+                self._planner, start, near, near_candidates, self._reachability, preempt.is_set, cfg.standoff_closeness,
             )  # fmt: skip
             if goal is not None:
                 break
@@ -290,6 +311,18 @@ class Robot(RobotAPI):
             return self._result(MotionStatus.UNREACHABLE, message + blocking)
         return self._plan_and_drive(goal, preempt)
 
+    def _out_of_collision(self, pose: Pose2D) -> Pose2D | None:
+        """The nearest pose at this heading clear for the footprint, within the config's escape_collision_m (None
+        when that is 0, as on the real robot, or there is none)."""
+        if self._cfg.escape_collision_m <= 0:
+            return None
+        grid = self._space.at(pose.yaw)
+        cell = grid.nearest_free_cell(pose.x, pose.y, self._cfg.escape_collision_m)
+        if cell is None:
+            return None
+        x, y = grid.cell_to_world(cell)
+        return Pose2D(float(x), float(y), pose.yaw)
+
     def _free_start(self, pose: Pose2D) -> Pose2D | None:
         return snap_to_free(self._planner.grid, pose, self._cfg.snap_radius)
 
@@ -301,8 +334,12 @@ class Robot(RobotAPI):
             return self._result(MotionStatus.NOT_LOCALIZED, lost)
         pose = self.get_base_pose()
         body, plan = self._space, self._space.with_margin(self._cfg.safety_margin)
+        escaped_from = None
         if not body.is_free(pose.x, pose.y, pose.yaw):
-            return self._result(MotionStatus.NO_PATH, "base is in collision on the map")
+            out = self._out_of_collision(pose)
+            if out is None:
+                return self._result(MotionStatus.NO_PATH, "base is in collision on the map")
+            escaped_from, pose = pose, out
         pre = Pose2D(goal.x - approach_m * math.cos(goal.yaw), goal.y - approach_m * math.sin(goal.yaw), goal.yaw)
         if approach_m > 0 and not body.at(goal.yaw).segment_free((pre.x, pre.y), (goal.x, goal.y)):
             return self._result(MotionStatus.NO_PATH, "the straight approach to the goal is not clear")
@@ -329,6 +366,10 @@ class Robot(RobotAPI):
             if not tucked.ok:
                 return self._from_arm(tucked)
         path_m = sum(math.dist((a.x, a.y), (b.x, b.y)) for a, b in zip(path, path[1:]))
+        if escaped_from is not None:  # out of the map's obstacles first: the map can't guard this leg, contact does
+            out = self._drive([escaped_from, pose], preempt, escaping=True)
+            if out.status != MotionStatus.SUCCESS:
+                return out
         result = self._drive(path, preempt) if len(path) >= 2 else self._result(MotionStatus.SUCCESS, "already there")
         if result.status == MotionStatus.SUCCESS and approach_m > 0:
             result = self._drive([pre, goal], preempt, leg=1)
@@ -342,10 +383,14 @@ class Robot(RobotAPI):
                          arm_moved_rad=None if self._tuck_arm else _ARM_MOVED_RAD, centre_limit=self._centre_limit,
                          plan_space=self._space.with_margin(self._cfg.safety_margin))  # fmt: skip
 
-    def _drive(self, path: list[Pose2D], preempt: threading.Event, leg: int = 0) -> MotionResult:
+    def _drive(self, path: list[Pose2D], preempt: threading.Event, leg: int = 0, escaping: bool = False) -> MotionResult:
+        """escaping: the base starts inside the map's obstacles (_out_of_collision): the guard does not check the map
+        on this leg (contact and the localizer still stop it)."""
         env, cfg = self._env, self._cfg
         controller = BaseController(path, cfg)
         guard = self.guard()
+        if escaping:
+            guard.space = None
         dt = cfg.control_dt
         goal = path[-1]
         straight = len(path) == 2
@@ -542,6 +587,105 @@ class Robot(RobotAPI):
         if not result.success:
             return self._result(MotionStatus.UNSUPPORTED, result.message, scripted=result.scripted)
         return self._result(MotionStatus.SUCCESS, result.message, scripted=result.scripted)
+
+    def _run_cover(self, target: Detection, covered: bool, lid: Detection | None, preempt: threading.Event) -> MotionResult:
+        """Put a lid on a pot or take it off: scripted, like doors (environments/robocasa/lids.py). A lid in the
+        gripper is let go first and is the one used."""
+        actuator = self._fixture_actuator
+        if actuator is None or actuator.get_cover(target) == UNKNOWN:
+            return self._result(MotionStatus.UNSUPPORTED, f"the {target.label} is not something a lid goes on")
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first")
+        held = self._held
+        if held is not None and not (covered and held.label.endswith("lid")):
+            what = "not a lid: put it down first" if covered else "put it down first"
+            return self._result(MotionStatus.ALREADY_HOLDING, f"holding the {held.label}, {what}")
+        if held is not None:
+            # The lid in the gripper goes onto the pot first (the fingers keep their pose), then the gripper lets go.
+            tcp = getattr(self._env, "tcp_pose", None)
+            lid = Detection(held.label, tcp()[:3, 3] if tcp is not None else target.position_world)
+            actuation = actuator.set_cover(target, True, lid)
+            if not actuation.success:
+                return self._result(MotionStatus.NO_PLACEMENT, actuation.message, scripted=actuation.scripted)
+            if not self._arm.gripper.open(preempt):
+                return self._result(MotionStatus.STOPPED, "stopped")
+            self._held = None
+            result = self._arm.arm.move_joints(self._arm.ready, preempt)
+            if not result.ok:
+                return self._from_arm(result)
+        else:
+            result = self._arm.arm.move_joints(self._arm.ready, preempt)
+            if not result.ok:
+                return self._from_arm(result)
+            actuation = actuator.set_cover(target, covered, lid)
+        for _ in range(2 * _FIXTURE_SETTLE_TICKS):  # the lid settles
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        if not actuation.success:
+            return self._result(MotionStatus.NO_PLACEMENT, actuation.message, scripted=actuation.scripted)
+        return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
+
+    def _run_crack(self, target: Detection, preempt: threading.Event) -> MotionResult:
+        """Crack the held egg into a pan, pot or bowl: scripted (environments/robocasa/crack.py). The robot holds the
+        egg over the vessel's opening, the egg goes in out of its shell, the gripper opens and the arm goes back."""
+        actuator = self._fixture_actuator
+        if actuator is None or not hasattr(actuator, "crack_egg"):
+            return self._result(MotionStatus.UNSUPPORTED, "this robot cannot crack eggs")
+        held = self._held
+        if held is None:
+            return self._result(MotionStatus.NOT_HOLDING, "not holding an egg: pick_up the egg first")
+        if held.label != "egg":
+            return self._result(MotionStatus.ALREADY_HOLDING, f"holding the {held.label}, not an egg: put it down first")
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first")
+        tcp = getattr(self._env, "tcp_pose", None)
+        egg = Detection(held.label, tcp()[:3, 3] if tcp is not None else target.position_world)
+        for _ in range(_FIXTURE_SETTLE_TICKS):  # held over the opening a moment
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        actuation = actuator.crack_egg(egg, target)
+        if not actuation.success:
+            return self._result(MotionStatus.UNSUPPORTED, actuation.message, scripted=actuation.scripted)
+        if not self._arm.gripper.open(preempt):
+            return self._result(MotionStatus.STOPPED, "stopped")
+        self._held = None
+        result = self._arm.arm.move_joints(self._arm.ready, preempt)
+        if not result.ok:
+            return self._from_arm(result)
+        for _ in range(2 * _FIXTURE_SETTLE_TICKS):  # the egg settles in the vessel
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        return self._result(MotionStatus.SUCCESS, actuation.message, scripted=actuation.scripted)
+
+    def _run_abstract(self, action: str, target: Detection, params: dict, preempt: threading.Event) -> MotionResult:
+        """An abstract action (environments/abstract_ops.py). Physical part, checked here: the base at rest, the
+        target within arm reach, the gripper empty; the arm holds still a moment. The change itself is state only."""
+        actuator = self._fixture_actuator
+        if ABSTRACT not in self.capabilities():
+            return self._result(MotionStatus.UNSUPPORTED, "this kitchen has no abstract actions", abstract=True)
+        if self._held is not None:
+            return self._result(MotionStatus.ALREADY_HOLDING,
+                                f"holding the {self._held.label}: put it down first (the gripper must be empty)", abstract=True)
+        moving = require_base_at_rest(self._env)
+        if not moving.ok:
+            return self._from_arm(moving)
+        within_reach = getattr(self._reachability, "can_touch", self._reachability.is_reachable)
+        if not within_reach(self.get_base_pose(), target.position_world):
+            return self._result(MotionStatus.UNREACHABLE, f"the {target.label} is out of arm reach from here; align to it first",
+                                abstract=True)
+        for _ in range(_FIXTURE_SETTLE_TICKS):  # the arm holds still over it a moment
+            if preempt.is_set():
+                return self._result(MotionStatus.STOPPED, "stopped", abstract=True)
+            self._env.wait_for_next_tick(self._cfg.control_dt)
+        actuation = actuator.abstract_action(action, target, params)
+        if not actuation.success:
+            return self._result(MotionStatus.FAILED, actuation.message, abstract=True, reason=actuation.fixture)
+        return self._result(MotionStatus.SUCCESS, actuation.message, abstract=True, scripted=True)
 
     def _run_actuate(self, fixture: Detection, open: bool, preempt: threading.Event) -> MotionResult:
         actuator, verb = self._fixture_actuator, "open" if open else "close"

@@ -17,6 +17,7 @@ import robosuite
 import robosuite.macros as robosuite_macros
 import robosuite.utils.transform_utils as T
 from robosuite.controllers import load_composite_controller_config
+from robosuite.utils.binding_utils import MjRenderContextOffscreen
 from robosuite.utils.camera_utils import (
     get_camera_extrinsic_matrix,
     get_camera_intrinsic_matrix,
@@ -60,11 +61,33 @@ def _release_gl_context() -> None:
 
     if os.environ.get("MUJOCO_GL") != "egl":
         return
+    import ctypes
+
     from OpenGL import EGL
 
     display = EGL.eglGetCurrentDisplay()
-    if display != EGL.EGL_NO_DISPLAY:
+    # PyOpenGL's opaque pointers compare by identity, so `display != EGL_NO_DISPLAY` is true even for a null display
+    # (no context current, e.g. render=False) and eglMakeCurrent then fails with EGL_BAD_DISPLAY: test the address.
+    if ctypes.cast(display, ctypes.c_void_p).value:
         EGL.eglMakeCurrent(display, EGL.EGL_NO_SURFACE, EGL.EGL_NO_SURFACE, EGL.EGL_NO_CONTEXT)
+
+
+def _use_cgl_on_macos() -> None:
+    """On macOS robosuite always renders through GLFW, whose glfwInit sets up NSApplication; since macOS 26 that traps
+    (SIGTRAP in NSUpdateCycleInitialize) off the main thread, and our cameras render on the render thread. MuJoCo's
+    CGL context is headless and works on any thread: give robosuite that one instead."""
+    import platform
+
+    if platform.system() != "Darwin":
+        return
+    import robosuite.renderers.context.glfw_context as glfw_context
+    from mujoco.cgl import GLContext as CGLContext
+
+    class _CGL(CGLContext):
+        def __init__(self, max_width, max_height, device_id=0):
+            super().__init__(max_width, max_height)
+
+    glfw_context.GLFWGLContext = _CGL
 
 
 class RoboCasaEnv(Env):
@@ -85,6 +108,7 @@ class RoboCasaEnv(Env):
         # context stays bound to the thread that last used it, and the robot
         # layer (motion thread), the detector and recorders all ask for images.
         self._render_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="render") if render else None
+        _use_cgl_on_macos()
         controller_config = load_composite_controller_config(robot=cfg.robot)
         # The arm takes absolute joint position targets; robosuite turns them
         # into torques (PD plus gravity compensation) at the physics rate.
@@ -122,7 +146,9 @@ class RoboCasaEnv(Env):
             seed=cfg.seed,
             control_freq=cfg.control_freq,
             has_renderer=False,
-            has_offscreen_renderer=render,
+            # Defer GPU context creation: reset() runs on the main thread,
+            # but camera rendering runs on _render_thread.
+            has_offscreen_renderer=False,
             use_camera_obs=False,
             ignore_done=True,
         )
@@ -272,6 +298,22 @@ class RoboCasaEnv(Env):
             raise RuntimeError("RoboCasaEnv was created with render=False; pass render=True for cameras")
         return self._render_thread.submit(self._render_rgbd, cam).result()
 
+    def get_camera_segmentation(self, cam: str) -> np.ndarray:
+        """The geom seen at each pixel of `cam`'s RGB-D frame (H, W; -1 where none): the simulator's segmentation, as
+        an exact detector's masks (environments/robocasa/object_map.py). Do not call with `lock` held."""
+        if not self._render:
+            raise RuntimeError("RoboCasaEnv was created with render=False; pass render=True for cameras")
+
+        def seg() -> np.ndarray:
+            cfg = self.config
+            with self.lock:
+                ids = self.suite.sim.render(camera_name=cam, width=cfg.camera_width, height=cfg.camera_height,
+                                            segmentation=True)  # fmt: skip
+            ids = np.ascontiguousarray(ids[::-1])  # (objtype, objid) per pixel, bottom-up like the RGB
+            return np.where(ids[..., 0] == int(mujoco.mjtObj.mjOBJ_GEOM), ids[..., 1], -1)
+
+        return self._render_thread.submit(seg).result()
+
     def render(self, cam: str, width: int, height: int) -> np.ndarray:
         """An RGB image (H, W, 3) from `cam` at any size (videos). Do not call with `lock` held."""
         if not self._render:
@@ -287,6 +329,10 @@ class RoboCasaEnv(Env):
         cfg = self.config
         with self.lock:
             sim = self.suite.sim
+            # EGL contexts must not be current on two threads. Create the
+            # robosuite camera context here, on its sole rendering worker.
+            if sim._render_context_offscreen is None:
+                MjRenderContextOffscreen(sim, device_id=self.suite.render_gpu_device_id)
             rgb, depth = sim.render(camera_name=cam, width=cfg.camera_width, height=cfg.camera_height, depth=True)
             # MuJoCo renders bottom-up and returns a normalized depth buffer.
             rgb = np.ascontiguousarray(rgb[::-1])
@@ -345,6 +391,9 @@ class RoboCasaEnv(Env):
         with self.lock:
             self.data.qpos[self._scene_qpos] = self._scene_start
             self.data.qvel[:] = 0.0
+            from chefbot.environments.robocasa import crack  # eggs cracked this episode are whole again
+
+            crack.uncrack_all(self)
             mujoco.mj_forward(self.model, self.data)
             self._gripper_closed = False
             self._set_locked(None)
@@ -371,9 +420,28 @@ class RoboCasaEnv(Env):
 
     def close(self) -> None:
         if self._render_thread is not None:
+            # free the GL context on the thread it is current on: freed later, on the main thread, CGL segfaults
+            self._render_thread.submit(self._free_render_context).result()
             self._render_thread.shutdown()
         with self.lock:
             self.suite.close()
+
+    def _free_render_context(self) -> None:
+        """robosuite frees its contexts in __del__, on whatever thread drops the last reference: free them here, on
+        the render thread, and leave no-op stand-ins for __del__."""
+
+        class _Freed:
+            def free(self):
+                pass
+
+        with self.lock:
+            for ctx in {id(c): c for c in [self.suite.sim._render_context_offscreen,
+                                           *getattr(self.suite.sim, "_render_contexts", [])] if c is not None}.values():
+                for name in ("con", "gl_ctx"):
+                    obj = getattr(ctx, name, None)
+                    if obj is not None and not isinstance(obj, _Freed):
+                        obj.free()
+                        setattr(ctx, name, _Freed())
 
     # -- internals ------------------------------------------------------------
 

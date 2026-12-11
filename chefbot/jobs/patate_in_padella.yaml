@@ -1,0 +1,48 @@
+# Pan-fried potato (Tier B). Run RoboCasa with --library chefbot (the potato's 3D model is in its models list).
+name: patate_in_padella
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
+goal: "Patate in padella: the potato pan-fried, stirred now and then, served on the plate"
+prompt: "Make patate in padella: fry the potato in the pan, stirring it with the wooden spoon, and serve it on the plate."
+limits: {max_turns: 220, max_llm_cost_usd: 4.0}
+steps:
+  - id: s1
+    goal: "Put the pan on a burner"
+    done_when: "the pan is on a burner"
+  - id: s2
+    goal: "Put the potato in the pan"
+    done_when: "the potato is inside the pan"
+    depends_on: [s1]
+  - id: s3
+    goal: "Fry the potato until it is cooked, stirring it with the wooden spoon"
+    done_when: "the potato is inside the pan on a lit burner, its cook state is 'cooked' (not 'raw', 'warm' or 'burnt') and it is stir-fried"
+    depends_on: [s2]
+    hint: "pick up the wooden spoon before turning the burner on; stir in turns of about 30 s, about a minute in all. The potato is cooked after 10 minutes of heat and burns after 20"
+  - id: s4
+    goal: "Turn off the burner and put the spoon down"
+    done_when: "every burner is off and the wooden spoon is not held"
+    depends_on: [s3]
+  - id: s5
+    goal: "Serve the potato on the plate"
+    done_when: "the potato is on the plate"
+    depends_on: [s4]
+    hint: "pick up the pan and pour it out over the plate"
+symbolic:
+  objects:
+    - {name: potato, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: wooden_spoon, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["potato: on plate", "potato: cook state = cooked", "potato: stir-fried"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: potato, model: aigen_objs/potato/potato_1, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["potato: on plate", "potato: cook state = cooked", "potato: stir-fried"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]

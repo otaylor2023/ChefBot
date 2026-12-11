@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "captured_at": "2026-12-05T22:00:00Z",
+ "capability_profile": "home_cook",
+ "staples": [
+  "salt",
+  "black pepper",
+  "water",
+  "vegetable oil"
+ ],
+ "equipment": [
+  "stovetop",
+  "12-inch skillet",
+  "chef's knife",
+  "cutting board",
+  "spatula"
+ ],
+ "id": "two-snap-no-unit-facts",
+ "notes": [
+  "FIXTURE: identical to two-snap-sufficient but WITHOUT the unit facts, to show the checker does not guess."
+ ],
+ "ingredients": [
+  {
+   "name": "egg",
+   "quantity": 6,
+   "state": "raw"
+  },
+  {
+   "name": "spring onion",
+   "quantity": "1 bunch"
+  },
+  {
+   "name": "peas",
+   "quantity": "400 g",
+   "state": "frozen"
+  },
+  {
+   "name": "light soy sauce",
+   "quantity": "250 ml"
+  },
+  {
+   "name": "rice",
+   "quantity": "600 g",
+   "state": "cooked"
+  }
+ ]
+}

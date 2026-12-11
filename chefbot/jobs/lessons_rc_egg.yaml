@@ -1,0 +1,19 @@
+# Lessons across runs in RoboCasa (agent/memory/lessons.py; showcase: scripts/lessons_showcase.py): the pan onto a
+# burner, then the egg into the pan, layout 2. Past runs: "place egg in pan: failed 30/33 (timeout x25)". A bowl is on
+# the counter for another way in. Grounded done_when (conditions.py): checked by code, no LLM judge.
+name: lessons_rc_egg
+goal: "The egg in the pan on a burner"
+prompt: "Put the pan on a burner and the egg in the pan."
+limits: {max_turns: 60}
+steps:
+  - {id: s1, goal: "Put the pan on a burner", done_when: "pan: on burner_3"}
+  - {id: s2, goal: "Get the egg into the pan", done_when: "egg: inside pan", depends_on: [s1]}
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: egg, model: aigen_objs/egg/egg_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: bowl, model: bowl/bowl_2, surface: counter}
+  success:
+    require: ['egg(_\d+)?: (inside|on) pan', 'pan: on burner_\d']

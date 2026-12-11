@@ -84,7 +84,7 @@ class Host:
 def test_its_registry_and_session():
     s = Session.open(agents.load("real_kitchen"), env="real")
     assert [(x.name, x.path) for x in s.skills] == [
-        ("go_to", "go_to/host_v1"), ("find", "find/host_v1"), ("ready", "ready/host_v1"),
+        ("go_to", "go_to/host_v1"), ("explore", "explore/host_v1"), ("find", "find/host_v1"), ("ready", "ready/host_v1"),
         ("pick_up", "kitchen_use/run1_v155_fr3"), ("place_in", "place_in/v1")]  # fmt: skip
     pick = next(x for x in s.skills if x.name == "pick_up").schema["function"]
     assert pick["parameters"]["required"] == ["object"]  # use: hold and the rest by its registry's defaults
@@ -179,3 +179,30 @@ def test_what_is_held_follows_the_real_gripper_after_each_skill():
     assert p(object="tomato") == "picked" and nav.held == {"id": "tomato"}
     assert p(object="bowl") == "picked" and nav.held == {"id": "tomato"}  # still the tomato: nothing let go of it
     assert q(target="bowl", object="tomato") == "placed" and nav.held is None
+
+
+def test_a_dry_run_planned_from_a_typed_request(tmp_path, monkeypatch):
+    from chefbot.tests.agent.test_planner import Script
+
+    monkeypatch.setenv("VISION_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    tomato = {"found": True, "object": "tomato", "world": [1.0, -2.52, 0.95], "on": "island"}
+    monkeypatch.setattr(RealKitchen, "find", lambda self, object: self.found.setdefault(object, tomato))
+    steps = [{"id": "s1", "goal": "Find the tomato on the island", "done_when": "the robot knows where the tomato is"},
+             {"id": "s2", "goal": "Pick up the tomato", "done_when": "the tomato is held", "depends_on": ["s1"]}]  # fmt: skip
+    planner = Script([("submit_plan", {"goal": "The tomato is held", "steps": steps})])
+    calls = [("set_status", {"step_id": "s1", "status": "active"}), ("ready", {}), ("go_to", {"place": "island_south"}),
+             ("find", {"object": "tomato"}), ("complete", {"step_id": "s1"}),
+             ("finish", {"summary": "stopped before the pick", "abandon": True})]  # fmt: skip
+    llm, fake = Scripted(calls), FakeKitchen(mocap=Pose2D(1.26, -2.94, math.radians(87)))
+    result = run_agent.run(JOB, 0, tmp_path / "runs", llm=llm, planner_llm=planner, operator=lambda r: "abort",
+                           quiet=True, env="real", agent="real_kitchen", plan_from="prompt",
+                           prompt="Pick up the tomato on the island",
+                           env_options={"env": fake, "confirm": False, "dry_run": True})  # fmt: skip
+    told = planner.sent[0][-1]["content"]
+    for skill in ("go_to(", "find(", "ready(", "pick_up(", "place_in("):
+        assert f"- {skill}" in told, told  # the robot's own skills, not the plan's tools
+    assert "- complete(" not in told and "- finish(" not in told
+    assert [r["success"] for r in llm.results[:4]] == [True, True, True, True], llm.results  # set_status .. complete s1
+    assert fake.sent["base"] == 0 and fake.sent["arm"] == 0
+    assert (Path(result["run_dir"]) / "planner.json").exists()

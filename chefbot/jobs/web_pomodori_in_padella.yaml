@@ -1,0 +1,57 @@
+# POMODORI IN PADELLA CON AGLIO E PREZZEMOLO from the web: https://blog.giallozafferano.it/cucinoperpassione/ricetta-pomodori-in-padella/
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_121858_pomodori_in_padella: no hand-written plan (run it with --plan-from prompt).
+name: web_pomodori_in_padella
+goal: web pomodori in padella from the web, one portion with this kitchen's tomato, served on the plate; burners off, fridge
+  closed
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nPAN-COOKED TOMATOES WITH GARLIC AND PARSLEY\n\
+  \nIngredients\n- 6 Vine tomatoes\n- 1 clove Garlic\n- to taste Parsley\n- 3 tablespoons Extra virgin olive oil\n- to taste\
+  \ Salt\n- to taste Pepper\n\nInstructions\n1. Let's start preparing the tomatoes in the pan: wash the tomatoes and, with\
+  \ the help of a small knife, remove the top part where they are attached to the plant, cut them in half and set them on\
+  \ a plate. Wash the parsley and chop it finely together with the garlic clove.\n2. In a pan wide enough to hold all the\
+  \ tomatoes, pour 3 tablespoons of extra virgin olive oil and put in the halved tomatoes with the round side resting on the\
+  \ pot, add the chopped parsley and garlic and season with salt and pepper.\n3. Put on the heat and cover with the lid, cook\
+  \ over low heat for about 15 minutes, turning them upside down a couple of times during cooking so that they cook evenly,\
+  \ and the chopped garlic and parsley will make the tomatoes tasty. You can serve them hot or at room temperature.\n4. -\n\
+  \nIts steps, as extracted:\n  s1. Wash the tomatoes  [needs a person: skip it]\n  s2. Remove the top part where they are\
+  \ attached to the plant  [after s1]  [needs a person: skip it]\n  s3. Cut them in half  [after s2]  [needs a person: skip\
+  \ it]\n  s4. Set them on a plate  [after s3]\n  s5. Wash the parsley  [needs a person: skip it]\n  s6. Chop it finely  [after\
+  \ s5]  [needs a person: skip it]\n  s7. Together with the garlic clove  [needs a person: skip it]\n  s8. Pour 3 tablespoons\
+  \ of extra virgin olive oil\n  s9. Put in the halved tomatoes with the round side resting on the pot  [after s4, s8]\n \
+  \ s10. Add the chopped parsley and garlic  [after s6, s7, s9]\n  s11. Season with salt and pepper  [after s10]  [needs a\
+  \ person: skip it]\n  s12. Put the pan on a burner and turn it on (low heat)\n  s13. Cover with the lid  [after s12]  [needs\
+  \ a person: skip it]\n  s14. Cook over low heat for about 15 minutes  [after s11, s13]\n\nIn this kitchen: Vine tomatoes\
+  \ -> tomato. Left out (not in this kitchen; skip those steps): Garlic, Parsley, Extra virgin olive oil, Salt, Pepper, Small\
+  \ knife, Lid. One of each food. Serve it on the plate."
+user: one portion, served on the plate; skip what the kitchen doesn't have
+source:
+  url: https://blog.giallozafferano.it/cucinoperpassione/ricetta-pomodori-in-padella/
+  swapped:
+  - Vine tomatoes -> tomato
+  left_out:
+  - Garlic
+  - Parsley
+  - Extra virgin olive oil
+  - Salt
+  - Pepper
+  - Small knife
+  - Lid
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: tomato
+    'on': counter_2
+  - name: pan
+    'on': counter_2
+  - name: plate
+    'on': counter_1
+  success:
+    require:
+    - 'tomato: on plate'
+    - 'tomato: cook state = cooked'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'

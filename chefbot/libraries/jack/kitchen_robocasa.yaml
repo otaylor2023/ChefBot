@@ -1,0 +1,27 @@
+# The RoboCasa kitchen (chefbot/environments/robocasa/kitchen_state.py): MuJoCo geometry gives on / inside / held, and
+# heat accumulates on food inside cookware on a lit burner. In lists, $name stands for that whole group.
+kinds:
+  cookware: [pan, pot, saucepan, kettle]
+  containers: [$cookware, bowl, mug, cup, fridge, microwave, oven, dishwasher, sink, toaster]
+  food: [sausage, hot dog, steak, tomato, corn, potato, bacon, egg, bread, pancake, broccoli, carrot, onion, mushroom,
+         fish, chicken breast, pork chop, lamb chop]
+  openable: [fridge, microwave, oven, dishwasher]
+  utensils: [wooden spoon, spoon, spatula, whisk, ladle]   # stirred with, held
+  serving: [plate]   # things sit "on" it (not a container); listed so its 3D model names a kind
+spoiled: [burnt, overcooked]
+represents:
+  cooked: {shows: "<food>: cook state = <stage>", how: "seconds inside cookware on a lit burner, staged by timing.yaml"}
+  heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
+# The 3D model each job object uses (a path under robocasa/models/assets/objects; objaverse/ when no set is named).
+# A web job gets a RoboCasa section only when every object has one.
+models:
+  egg: aigen_objs/egg/egg_0
+  tomato: tomato/tomato_0
+  sausage: aigen_objs/sausage/sausage_0
+  steak: aigen_objs/steak/steak_0
+  mushroom: mushroom/mushroom_0
+  corn: corn/corn_0
+  pan: pan/pan_24
+  bowl: bowl/bowl_2
+  plate: plate/plate_0
+  wooden_spoon: lightwheel/wooden_spoon/WoodenSpoon001

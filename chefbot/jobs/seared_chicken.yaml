@@ -1,0 +1,45 @@
+# Seared chicken breast (Tier B). Needs --library chefbot for its cook stages (jack has it on the default ones).
+name: seared_chicken
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
+goal: "A seared chicken breast, cooked through, served on the plate"
+prompt: "Sear the chicken breast in the pan until it is cooked through and serve it on the plate."
+limits: {max_turns: 160, max_llm_cost_usd: 3.0}
+steps:
+  - id: s1
+    goal: "Put the pan on a burner"
+    done_when: "the pan is on a burner"
+  - id: s2
+    goal: "Put the chicken breast in the pan"
+    done_when: "the chicken breast is inside the pan"
+    depends_on: [s1]
+  - id: s3
+    goal: "Sear the chicken breast until it is cooked"
+    done_when: "the chicken breast is inside the pan on a lit burner and its cook state is 'cooked' (not 'raw', 'cooking' or 'burnt')"
+    depends_on: [s2]
+    hint: "about 7 minutes of heat; it burns after 13. Set a timer"
+  - id: s4
+    goal: "Turn off the burner"
+    done_when: "every burner is off"
+    depends_on: [s3]
+  - id: s5
+    goal: "Serve the chicken breast on the plate"
+    done_when: "the chicken breast is on the plate"
+    depends_on: [s3]
+symbolic:
+  objects:
+    - {name: chicken_breast, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["chicken_breast: on plate", "chicken_breast: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: chicken_breast, model: aigen_objs/chicken_breast/chicken_breast_0, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["chicken_breast: on plate", "chicken_breast: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]

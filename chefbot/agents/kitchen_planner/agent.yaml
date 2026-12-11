@@ -8,8 +8,13 @@ interfaces: [robot-api-v1]  # the robot APIs it runs with (robot-api-v1: interfa
 prompts: prompts            # system.md, plus a section per kind of tool offered (context.py PROMPT_SECTIONS)
 skills:                     # its registry: the name it calls each skill by -> one registered version (chefbot/skills),
                             # offered when it fits the session's env and interface. The robot-moving tools:
+  add_ingredient: add_ingredient/robotapi_v1   # ABSTRACT; cut too: offered with the chefbot_abstract library only
   align: align/robotapi_v1
   close: close/robotapi_v1
+  cover: cover/robotapi_v1          # cover, uncover, crack, check_doneness: offered with the chefbot library only
+  crack: crack/robotapi_v1          # RoboCasa only (envs, needs: eggs)
+  cut: cut/robotapi_v1              # ABSTRACT (needs: abstract, a job with an abstract: section)
+  drain: drain/robotapi_v1          # ABSTRACT: the sieve lift and dump (chefbot_abstract only)
   go_to: go_to/robotapi_v1
   lift_out: lift_out/robotapi_v1
   lower_into: lower_into/robotapi_v1
@@ -22,11 +27,13 @@ skills:                     # its registry: the name it calls each skill by -> o
   stir: stir/robotapi_v1
   turn_off: turn_off/robotapi_v1
   turn_on: turn_on/robotapi_v1
+  uncover: uncover/robotapi_v1
 tools: go_to, align, pick, ...
 tools:                      # the tools it gets from chefbot/tools (the ones that do not move the robot)
   - detect                  # perception
   - nearby
   - holding
+  - check_doneness
   - get_pose
   - wait                    # motion
   - get_status
@@ -40,6 +47,8 @@ tools:                      # the tools it gets from chefbot/tools (the ones tha
   - set_timer               # time
   - cancel_timer
   - watch
+  - recall_lessons          # memory (offered only with a lessons file: run_agent --lessons)
+  - note_lesson
 
 # -- The tools' settings (AgentConfig) -----------------------------------------
 settings:

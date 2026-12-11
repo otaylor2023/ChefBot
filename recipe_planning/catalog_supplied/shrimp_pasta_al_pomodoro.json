@@ -1,0 +1,62 @@
+{
+ "url": "supplied://chefbot-team/shrimp-pasta-al-pomodoro",
+ "title": "Shrimp Pasta al Pomodoro",
+ "site": "chefbot-team",
+ "provenance": {
+  "status": "supplied by the ChefBot team (demo plan, Dec 7 2026); not fetched from the web",
+  "image": "photo of a similar dish, not this recipe: 'Pasta al Pomodoro with Shrimp', myglobalcuisine.com (long pasta)"
+ },
+ "jsonld": {
+  "@type": "Recipe",
+  "name": "Shrimp Pasta al Pomodoro",
+  "description": "Short pasta in a garlic tomato sauce with shrimp, cooked on two burners: the sauce is made while the pasta boils, then they are combined and served in the pan. Supplied by the ChefBot team. Photo: a similar dish from myglobalcuisine.com, not this recipe.",
+  "image": "https://myglobalcuisine.com/wp-content/uploads/2018/04/4-Served_DSC_4131-886x1024.jpg",
+  "recipeYield": "3",
+  "totalTime": "PT30M",
+  "recipeCuisine": "Italian",
+  "recipeCategory": "Main course",
+  "keywords": "shrimp, pasta, pomodoro, tomato, rigatoni, penne, garlic, dinner",
+  "recipeIngredient": [
+   "250 g rigatoni or penne (dry, pre-measured in a cup)",
+   "1 tbsp salt for the pasta water (already in the pot)",
+   "3 tbsp olive oil (in a cup)",
+   "3 cloves garlic (pre-minced, in a cup)",
+   "1/4 tsp chili flakes (optional, in a cup)",
+   "400 g crushed tomatoes (1 can, opened, in a container)",
+   "1/2 tsp salt for the sauce (in a cup)",
+   "250 g raw shrimp (peeled, deveined, thawed, in a cup)",
+   "6 fresh basil leaves (in a cup)",
+   "30 g grated parmesan (in a cup)"
+  ],
+  "recipeInstructions": [
+   {
+    "@type": "HowToStep",
+    "text": "Bring the salted water in the pasta pot to a boil, with the sieve sitting in the pot."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "Add the pasta to the sieve. Cook 1 min less than the package time (about 10 min)."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "While it cooks, heat the oil in the sauce pan over medium. Add the garlic and chili; cook about 1 min, until fragrant, not brown."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "Add the tomatoes and salt. Simmer about 7 min, stirring every couple of minutes."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "Add the shrimp. Cook 3-4 min, until pink and opaque all the way through (63 C / 145 F); no more than 5 min."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "Lift the sieve out, let it drip over the pot, and dump the pasta into the sauce pan. Stir about 1 min to coat."
+   },
+   {
+    "@type": "HowToStep",
+    "text": "Turn both burners off. Top with basil and parmesan, and serve in the pan or scoop into a bowl."
+   }
+  ]
+ }
+}

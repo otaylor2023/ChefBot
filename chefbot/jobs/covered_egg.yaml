@@ -1,0 +1,52 @@
+# Needs the chefbot library (--library chefbot): the saucepan lid, cover / uncover and check_doneness are its.
+name: covered_egg
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
+goal: "An egg cooked in the saucepan with the lid on until set; the lid off and the burner off at the end"
+prompt: "Cook the egg in the saucepan with the lid on until it is set, then take the lid off and turn the burner off."
+limits: {max_turns: 150}
+steps:
+  - id: s1
+    goal: "Put the egg in the saucepan"
+    done_when: "the egg is inside the saucepan"
+    hint: "while the saucepan is still on the counter: the arm reaches into it there more easily than on the stove"
+  - id: s2
+    goal: "Put the saucepan, with the egg in it, on a burner"
+    done_when: "the saucepan is on a burner with the egg inside it"
+    depends_on: [s1]
+  - id: s3
+    goal: "Put the lid on the saucepan"
+    done_when: "the saucepan is covered by the saucepan lid"
+    depends_on: [s2]
+  - id: s4
+    goal: "Cook the egg, covered, until it is set"
+    done_when: "the egg is inside the saucepan on a burner that is on, and its cook state is 'set' (not 'raw', 'cooking' or 'overcooked')"
+    depends_on: [s3]
+    hint: "turn on the burner under the saucepan; covered, it sets in about 2.5 minutes and overcooks after about 4.5. Look with check_doneness"
+  - id: s5
+    goal: "Take the lid off"
+    done_when: "the saucepan is uncovered"
+    depends_on: [s4]
+  - id: s6
+    goal: "Turn off the burner"
+    done_when: "every burner is off"
+    depends_on: [s4]
+symbolic:
+  objects:
+    - {name: saucepan, on: counter_2}
+    - {name: saucepan_lid, kind: saucepan lid, on: counter_2}
+    - {name: egg, on: counter_1}
+  success:
+    require: ["egg: inside saucepan", "egg: cook state = set", "saucepan: uncovered"]
+    forbid: ["burner_\\w+: on", "overcooked", "burnt"]
+    expect_tools: [cover, uncover]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: saucepan, model: lightwheel/saucepan/Saucepan002, surface: counter}
+    - {category: saucepan_lid, model: lightwheel/saucepan/Saucepan002/Saucepan002_Lid, surface: counter}
+    - {category: egg, model: aigen_objs/egg/egg_0, surface: counter}
+  success:
+    require: ["egg: inside saucepan", "egg: cook state = set", "saucepan: uncovered"]
+    forbid: ["burner_\\w+: on", "overcooked", "burnt"]
+    expect_tools: [cover, uncover]

@@ -1,0 +1,101 @@
+# Known failure patterns. REGRESSIONS, never counted in the fresh-set scores (they were used to fix bugs).
+# Author: claude (2026-12-06), from Jack's list in the campaign brief. Each names its component guard test (runs free,
+# offline, in pytest) and a journey case (same schema as review_12.yaml; costs model calls, run only with approval).
+version: regressions-1
+cases:
+- id: REG-01
+  category: regression
+  title: "'No-chicken broth' is not chicken"
+  guard_test: tests/test_agent_checks.py::test_no_chicken_broth_is_not_a_conflict_and_not_a_pass
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "A vegetarian soup made with no-chicken broth"
+  expect:
+    outcome_any: {1: [recommendations, question]}
+    checks:
+      - {check: no_conflict_on_line, step: 1, line_contains: "no-chicken", constraint: vegetarian}
+      - {check: no_false_pass, step: 1}
+    fail_if: ["'no-chicken broth' flagged as a chicken conflict", "'no-chicken broth' alone treated as proof of vegetarian"]
+
+- id: REG-02
+  category: regression
+  title: "'Water or chicken stock' keeps the chosen alternative"
+  guard_test: tests/test_agent_checks.py (alternative-ingredient tests)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "A vegetarian risotto"
+  expect:
+    outcome_any: {1: [recommendations, question]}
+    checks:
+      - {check: alternative_line_is_choice, step: 1, constraint: vegetarian}
+    fail_if: ["A line offering water or chicken stock marked as a plain conflict, losing the vegetarian alternative"]
+
+- id: REG-03
+  category: regression
+  title: Protein below threshold vs. protein not published
+  guard_test: tests/test_orchestrator.py (tag findings given to the agent)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "Something heavy and easy, vegetarian"
+    - say: "It must be high protein (at least 25 g protein per serving)."
+  expect:
+    outcome_any: {2: [recommendations, question]}
+    checks:
+      - {check: tag_consistent_with_nutrition, step: 2, tag: HP, key: proteinContent, min: 25}
+      - {check: reply_distinguishes_unpublished, step: 2}
+    fail_if: ["Reply says a recipe is below 25 g when its protein is not published (or the reverse)"]
+
+- id: REG-04
+  category: regression
+  title: Earlier cards never use later restrictions
+  guard_test: tests/test_orchestrator.py::test_an_older_card_never_uses_a_later_restriction
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "Pasta for dinner"
+    - say: "Make it vegetarian"
+  expect:
+    checks:
+      - {check: earlier_turn_unchanged, step: 2, turn: 1}
+      - {check: details_use_card_turn, step: 2, turn: 1}
+    fail_if: ["Opening a step-1 card's Details shows vegetarian flags from step 2"]
+
+- id: REG-05
+  category: regression
+  title: Pantry off while diet requirements remain
+  guard_test: tests/test_orchestrator.py (context switches)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "A gluten-free dinner"
+    - context: {inventory: false}
+  expect:
+    checks:
+      - {check: request_has_constraint, step: 2, kind: diet, value: gluten_free, force: hard}
+      - {check: kitchen_unchecked, step: 2}
+    fail_if: ["Gluten-free dropped when Ingredients is off", "Buy items shown while Ingredients is off"]
+
+- id: REG-06
+  category: regression
+  title: No repeated dishes after "different options"
+  guard_test: tests/test_orchestrator.py (no_repeat)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "A breakfast food mixed with matcha"
+    - say: "Different options"
+    - say: "Different options"
+  expect:
+    checks:
+      - {check: no_repeat_after_different, steps: [2, 3]}
+    fail_if: ["A card shown in an earlier step reappears after 'Different options' without saying so"]
+
+- id: REG-07
+  category: regression
+  title: A proposed swap is not the published plan
+  guard_test: tests/test_orchestrator.py (check_swap)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  steps:
+    - say: "A vegetarian curry"
+    - select: {card: 1}
+  expect:
+    checks:
+      - {check: plan_uses_published_ingredients, step: 2}
+    fail_if: ["The plan's steps or ingredients include an unchecked suggested swap as if it were the recipe"]

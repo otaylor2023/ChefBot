@@ -14,7 +14,8 @@ from typing import Callable
 
 import numpy as np
 
-from chefbot.environments.symbolic.world import CRACKER, OPENABLE, POWERED, UNPICKABLE, UTENSILS, Rates, World, label_of
+from chefbot.environments.symbolic.world import (COOKWARE, CRACKER, LIDS, OPENABLE, POWERED, UNPICKABLE, UTENSILS, Rates,
+                                                World, label_of)  # fmt: skip
 from chefbot.interface.clock import Clock
 from chefbot.interface.robot_api import (
     ALL_CAPABILITIES,
@@ -63,6 +64,11 @@ class SymbolicRobot(RobotAPI):
         self._motion: _Motion | None = None
         self._result = MotionResult(MotionStatus.IDLE, pose, "")
         self.picked_from: np.ndarray | None = None
+        # Affordances that always fail, for a known reason (task file `symbolic: affordances:`): the symbolic stand-in
+        # for RoboCasa's physical failures (an egg the arm cannot set into a pan, a spoon no counter keeps). Each:
+        # {skill: pick_up|place, object: kind, where: kind (pick_up: what it is on / in; place: the target), error,
+        # message}. Unlike `failures:` rates, retrying never helps: only doing it another way does.
+        self.affordances: list[dict] = []
 
     # -- RobotAPI: motions ------------------------------------------------------
 
@@ -93,6 +99,10 @@ class SymbolicRobot(RobotAPI):
                 return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is out of reach; align to it first")
             if world.enclosed(name):
                 return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is behind a closed door")
+            where = world.things[name].where
+            stuck = self._affordance("pick_up", world.things[name].kind, world.kind_of(where[1]) if where else "")
+            if stuck is not None:
+                return stuck
             if self._roll(self.rates.grasp):
                 return self._r(MotionStatus.GRASP_FAILED, "the gripper closed on nothing")
             self.picked_from = world.position(name)
@@ -115,6 +125,9 @@ class SymbolicRobot(RobotAPI):
             if why is not None:
                 return self._r(MotionStatus.NO_PLACEMENT, why)
             held = world.held
+            stuck = self._affordance("place", world.things[held].kind, world.kind_of(place))
+            if stuck is not None:
+                return stuck
             if world.things[held].kind == "egg" and world.kind_of(place) == CRACKER and self._roll(self.rates.crack_early):
                 world.remove(held)
                 world.events.append("an egg cracked too early, going into the egg cracker, and spilled")
@@ -168,6 +181,45 @@ class SymbolicRobot(RobotAPI):
             return self._r(MotionStatus.SUCCESS, f"the {appliance.label} is now {state} (scripted)", scripted=True)
 
         self._act(self._t("power"), effect, "")
+
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        def effect() -> MotionResult | None:
+            world = self.world
+            pot = self._find(target) if target.label in COOKWARE else None
+            if pot is None:
+                return self._r(MotionStatus.UNSUPPORTED, f"the {target.label} is not something a lid goes on")
+            if not self._in_reach(world.position(pot)):
+                return self._r(MotionStatus.UNREACHABLE, f"the {target.label} is out of reach; align to it first")
+            on = world.covered(pot)
+            if not covered:
+                if world.held is not None:
+                    return self._r(MotionStatus.ALREADY_HOLDING, f"holding the {world.things[world.held].kind}: put it down first")
+                if on is None:
+                    return self._r(MotionStatus.SUCCESS, f"the {target.label} is not covered", scripted=True)
+                world.uncover(pot)
+                return self._r(MotionStatus.SUCCESS, f"took the {world.things[on].kind} off the {target.label} and set it down beside it (scripted)", scripted=True)
+            if on is not None:
+                return self._r(MotionStatus.SUCCESS, f"the {target.label} is already covered with the {world.things[on].kind}", scripted=True)
+            if world.held is not None and world.things[world.held].kind in LIDS:
+                name = world.held
+            elif world.held is not None:
+                return self._r(MotionStatus.ALREADY_HOLDING, f"holding the {world.things[world.held].kind}, not a lid: put it down first")
+            elif lid is not None:
+                name = self._find(lid) if lid.label in LIDS else None
+                if name is None:
+                    return self._r(MotionStatus.NO_PLACEMENT, f"no {lid.label} where it was seen")
+            else:
+                free = [t.name for t in world.things.values() if t.kind in LIDS and t.where is not None
+                        and world.kind_of(t.where[1]) not in COOKWARE]  # fmt: skip
+                name = self._nearest(world.position(pot), free, 1.0)
+                if name is None:
+                    return self._r(MotionStatus.NO_PLACEMENT, f"no free lid within reach of the {target.label}")
+            why = world.cover(pot, name)
+            if why is not None:
+                return self._r(MotionStatus.NO_PLACEMENT, why)
+            return self._r(MotionStatus.SUCCESS, f"the {target.label} is now covered with the {world.things[name].kind} (scripted)", scripted=True)
+
+        self._act(self._t("place"), effect, "")
 
     def capabilities(self) -> frozenset[str]:
         return ALL_CAPABILITIES
@@ -325,6 +377,14 @@ class SymbolicRobot(RobotAPI):
 
     def _r(self, status: str, message: str, **data) -> MotionResult:
         return MotionResult(status, self._pose, message, dict(data))
+
+    def _affordance(self, skill: str, obj: str, where: str) -> MotionResult | None:
+        for a in self.affordances:
+            if a.get("skill") == skill and a.get("object") == obj and a.get("where", where) == where:
+                error = a.get("error", MotionStatus.FAILED)
+                return self._r(error if error in MotionStatus.ALL else MotionStatus.FAILED,
+                               a.get("message") or f"the {obj} cannot be done this way")  # fmt: skip
+        return None
 
     def _roll(self, p: float) -> bool:
         return p > 0 and float(self._rng.random()) < p

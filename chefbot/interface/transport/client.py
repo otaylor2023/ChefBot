@@ -99,6 +99,15 @@ class RemoteRobot(RobotAPI):
     def set_power(self, appliance: Detection, on: bool) -> None:
         self._channel.call("set_power", appliance, bool(on))
 
+    def set_cover(self, target: Detection, covered: bool, lid: Detection | None = None) -> None:
+        self._channel.call("set_cover", target, bool(covered), lid)
+
+    def crack_egg(self, target: Detection) -> None:
+        self._channel.call("crack_egg", target)
+
+    def abstract_action(self, action: str, target: Detection, params: dict) -> None:
+        self._channel.call("abstract_action", action, target, dict(params))
+
     def get_held(self) -> HeldObject | None:
         return self._channel.call("get_held")
 
@@ -115,6 +124,9 @@ class RemoteDetector(Detector):
 
     def detect(self, classes: list[str]) -> list[Detection]:
         return self._channel.call("detect", list(classes))
+
+    def doneness(self, target: Detection) -> list[dict] | None:
+        return self._channel.call("doneness", target)
 
     def close(self) -> None:
         self._channel.close()

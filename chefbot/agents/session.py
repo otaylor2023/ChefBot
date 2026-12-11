@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from chefbot import library
 from chefbot import skills as skillbook
 from chefbot import tools as toolbox
 from chefbot.agents import Agent
@@ -34,11 +35,11 @@ class Session:
     @property
     def skills(self) -> list[skillbook.Skill]:
         offered = skillbook.OFFERED_WITH[self.interface]  # chefbot-v1: and the host-v1 skills on the same host
-        return [s for s in self.agent.skills if self.env in s.envs and s.interface in offered]
+        return [s for s in self.agent.skills if self.env in s.envs and s.interface in offered and _in_library(s.name)]
 
     @property
     def tools(self) -> tuple[str, ...]:
-        return tuple(t for t in self.agent.tools if self.interface in toolbox.get(t).interfaces)
+        return tuple(t for t in self.agent.tools if self.interface in toolbox.get(t).interfaces and _in_library(t))
 
     def describe(self) -> dict:
         """For the run log."""
@@ -57,3 +58,8 @@ class Session:
         clash = sorted({s.name for s in self.skills} & set(self.tools))
         if clash:
             raise ValueError(f"agent {a.name}: skills and tools both named {', '.join(clash)}: rename the skill in its skills:")
+
+
+def _in_library(name: str) -> bool:
+    """Not a tool only another library offers (chefbot/libraries/<name>/library.yaml `tools:`)."""
+    return name not in library.gated_tools() or name in library.load().tools

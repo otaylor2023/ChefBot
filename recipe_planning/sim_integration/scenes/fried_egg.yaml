@@ -1,0 +1,7 @@
+# Initial kitchen state for R2 (za'atar fried egg, adapted) in the default symbolic kitchen.
+kitchen: default
+objects:
+  - {name: egg, in: fridge}
+  - {name: egg_cracker, kind: "egg cracker", on: counter_1}
+  - {name: bowl, on: counter_1}
+  - {name: pan, on: counter_2}

@@ -1,10 +1,12 @@
-"""Manipulation tools: pick (the pick_up skill), place, open, close, holding.
+"""Manipulation tools: pick (the pick_up skill), place, open, close, holding, cover / uncover, crack, check_doneness.
 
 Like the nav tools, these only choose what to act on (a visible id); the
 robot layer decides how. Nothing here knows a grasp pose or a joint angle.
 """
 
 from __future__ import annotations
+
+import math
 
 from chefbot.agent.tools.nav import NavTools
 from chefbot.agent.world.detections import DetectionEntry
@@ -65,6 +67,31 @@ class ManipTools:
         self._robot.place(_detection(entry))
         return nav.motion_tool_result(wait, f'place("{id}")', {"id": id, "object": held["id"]}, on_done)
 
+    def check_doneness(self, id: str) -> ToolResult:
+        """Look into a visible pan, pot, bowl or appliance and say how cooked the food in it is."""
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        foods = nav._detector.doneness(_detection(entry))
+        if foods is None:
+            return ToolResult(False, "unsupported", "This robot's camera cannot judge how cooked food is.")
+        if not foods:
+            return ToolResult(True, None, f"There is no food in {id}.", {"id": id, "foods": []})
+        parts = []
+        for food in foods:
+            stages = food.get("stages") or []
+            if food.get("abstract"):   # simulated bookkeeping: its stage after seconds of heat, and when the next comes
+                what = f'{food["label"]}' + (f' ({food["amount"]})' if food.get("amount") else "")
+                if food.get("stage"):
+                    at = ", ".join(f"{k} at {v}" for k, v in (food.get("at") or {}).items())
+                    what += f': {food["stage"]} after {food["heat"]} of heat (simulated; {at})'
+                parts.append("ABSTRACT " + what + "".join(f", {n}" for n in food.get("notes") or []))
+                continue
+            order = f" (stages: {', '.join(stages)})" if stages else ""
+            parts.append(f'{food["label"]}: {food["stage"]}{order}')
+        return ToolResult(True, None, f"In {id}: " + "; ".join(parts) + ".", {"id": id, "foods": foods})
+
     def holding(self) -> ToolResult:
         held = self._nav.held
         if held is None:
@@ -94,7 +121,8 @@ class ManipTools:
 
 
 class KitchenTools:
-    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1)."""
+    """turn_on / turn_off: burners and appliances (AGENT_SPEC §7.1); cover / uncover: a lid on a pot or pan; crack: the held
+    egg into a pan, pot or bowl (RoboCasa, scripted)."""
 
     def __init__(self, robot: RobotAPI, nav: NavTools):
         self._robot = robot
@@ -117,6 +145,117 @@ class KitchenTools:
                 self._nav.record_state(entry, "on" if on else "off")
 
         return self._nav.motion_tool_result(wait, f'turn_{"on" if on else "off"}("{id}")', {"id": id}, on_done)
+
+    def cover(self, id: str, lid: str | None = None, wait: bool = True) -> ToolResult:
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        lid_entry = None
+        if lid is not None:
+            lid_entry = nav.visible_entry(lid)
+            if isinstance(lid_entry, ToolResult):
+                return lid_entry
+        held = nav.held if nav.held is not None and nav.held["label"].endswith("lid") else None
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                if held is not None and self._robot.get_held() is None:
+                    nav.held = None  # let go of it; it shows up again in the next detect
+                return
+            if held is not None:
+                nav.held = None
+                nav.record_place(held["id"], entry)
+            elif lid_entry is not None:
+                nav.record_place(lid_entry.map_name or lid_entry.id, entry)
+            else:  # the robot took the nearest free lid within 1 m of the pot (as the robot does): that one is on it now
+                pot_xy = entry.target_world
+                lids = [e for e in nav._map.list() if e.kind == "object" and "lid" in e.name
+                        and (nav.kitchen.where.get(e.name) is None or nav.kitchen.where[e.name].value != (entry.map_name or entry.id))]  # fmt: skip
+                near = min(lids, key=lambda e: math.dist(e.location, pot_xy[:2]), default=None)
+                if near is not None and math.dist(near.location, pot_xy[:2]) <= 1.0:
+                    nav.record_place(near.name, entry)
+
+        self._robot.set_cover(_detection(entry), True, _detection(lid_entry) if lid_entry is not None else None)
+        what = f'cover("{id}", "{lid}")' if lid else f'cover("{id}")'
+        return nav.motion_tool_result(wait, what, {"id": id, **({"lid": lid} if lid else {})}, on_done)
+
+    def uncover(self, id: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        nav = self._nav
+        pot = entry.map_name or entry.id
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                return
+            # The lid is set down beside the pot, on a spot the robot does not choose: no longer believed on the pot.
+            # Its map entry stays near the pot's place; the next detect there puts it exactly.
+            for obj, fact in list(nav.kitchen.where.items()):
+                if fact.value == pot and "lid" in obj:
+                    nav.kitchen.forget(obj)
+
+        self._robot.set_cover(_detection(entry), False, None)
+        return nav.motion_tool_result(wait, f'uncover("{id}")', {"id": id}, on_done)
+
+    def crack(self, id: str, wait: bool = True) -> ToolResult:
+        nav = self._nav
+        entry = nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        if nav.held is None:
+            return ToolResult(False, MotionStatus.NOT_HOLDING, "Not holding an egg: pick_up the egg first, then align to the pan.")
+        if nav.held["label"] != "egg":
+            return ToolResult(False, MotionStatus.ALREADY_HOLDING,
+                              f'Holding {nav.held["id"]}, not an egg: put it down and pick_up the egg.')
+        held = nav.held
+
+        def on_done(result: MotionResult) -> None:
+            if result.status != MotionStatus.SUCCESS:
+                if self._robot.get_held() is None:
+                    nav.held = None  # let go of it; it shows up again in the next detect
+                return
+            nav.held = None
+            nav.record_place(held["id"], entry)  # in the pan now (cracked: the kitchen says so)
+
+        self._robot.crack_egg(_detection(entry))
+        return nav.motion_tool_result(wait, f'crack("{id}")', {"id": id}, on_done)
+
+
+    # -- abstract actions (environments/abstract_ops.py): the change is state only, nothing is rendered ---------
+
+    def cut(self, id: str, style: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        self._robot.abstract_action("cut", _detection(entry), {"style": style})
+        return self._nav.motion_tool_result(wait, f'cut("{id}", "{style}")', {"id": id, "style": style, "abstract": True})
+
+    def add_ingredient(self, item: str, amount: float, unit: str, into: str, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(into)
+        if isinstance(entry, ToolResult):
+            return entry
+        self._robot.abstract_action("add", _detection(entry), {"item": item, "amount": amount, "unit": unit})
+        what = f'add_ingredient("{item}", {amount:g}, "{unit}", "{into}")'
+        return self._nav.motion_tool_result(wait, what, {"item": item, "amount": amount, "unit": unit, "into": into,
+                                                         "abstract": True})
+
+
+    def drain(self, id: str, into: str | None = None, wait: bool = True) -> ToolResult:
+        entry = self._nav.visible_entry(id)
+        if isinstance(entry, ToolResult):
+            return entry
+        params = {}
+        if into and into != id:
+            dest = self._nav.visible_entry(into)
+            if isinstance(dest, ToolResult):
+                return dest
+            d = _detection(dest)
+            params = {"into_label": d.label, "into_position": list(map(float, d.position_world))}
+        self._robot.abstract_action("drain", _detection(entry), params)
+        what = f'drain("{id}", "{into}")' if params else f'drain("{id}")'
+        return self._nav.motion_tool_result(wait, what, {"id": id, "into": into or None, "abstract": True})
 
 
 class HandheldTools:

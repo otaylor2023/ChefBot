@@ -28,6 +28,12 @@ from chefbot.agent.tools.plan_tools import Operator, PlanTools, terminal_operato
 from chefbot.agent.tools.registry import ToolRegistry
 from chefbot.agent.tools.time_tools import TimeTools
 from chefbot.agent.world.map import WorldMap
+
+
+def _now_iso() -> str:
+    import datetime as dt
+
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
 from chefbot.interface.clock import Clock
 from chefbot.interface.detector import Detector
 from chefbot.interface.observer import Observer
@@ -91,6 +97,9 @@ class AgentSession:
         agent_tools: tuple[str, ...] | None = None,
         robot_skills: list | None = None,
         skill_tools: list = (),
+        reload: Callable[[], None] | None = None,
+        narrate: bool = False,
+        lessons=None,
     ) -> "AgentSession":
         config = config or LoopConfig.load()
         log = RunLog(run_dir, clock, observer, config.log_full_requests)
@@ -118,8 +127,15 @@ class AgentSession:
             agent_tools=agent_tools, robot_skills=robot_skills,
         )  # fmt: skip
         time_tools = TimeTools(robot, bus, clock, store)
-        plan_tools = PlanTools(store, check, bus, operator)
+        def open_doors() -> list[str]:
+            states = registry.tools.kitchen.states
+            return sorted(n for n, f in states.items() if f.value == "open" and f.source == "you")
+
+        plan_tools = PlanTools(store, check, bus, operator, reload, open_doors)
         registry.add_loop_tools(plan_tools, time_tools)
+        if lessons is not None:  # lessons across runs (agent/memory/lessons.py): recall_lessons, note_lesson
+            registry.add_memory_tools(lessons.tools)
+            lessons.attach(registry.tools)
         for schema, handler in skill_tools:  # chefbot-v1 skills: (schema, handler running an episode)
             registry.add_tool(schema, handler)
         registry.tools.now = clock.now  # the kitchen belief's "N ago" is in run time
@@ -128,8 +144,10 @@ class AgentSession:
             config.clear_move_m, config.clear_turn_deg,
         ))  # fmt: skip
         task_state = TaskState(store, bus, perception, registry.tools, robot, world_map, clock, time_tools,
-                               offered={s["function"]["name"] for s in registry.schemas})  # fmt: skip
-        prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir)
+                               offered={s["function"]["name"] for s in registry.schemas},
+                               kitchen_view=config.kitchen_view, kitchen_max_chars=config.kitchen_max_chars)  # fmt: skip
+        task_state.lessons = lessons
+        prompt = system_prompt if system_prompt is not None else build_system_prompt({s["function"]["name"] for s in registry.schemas}, prompts_dir, narrate)
         context = ContextBuilder(prompt, config.window_n)
         session = cls(registry, store, bus, time_tools, plan_tools, perception, task_state, context, robot, clock, log, config)
         holder["session"] = session
@@ -164,7 +182,9 @@ class AgentRunner:
     def run(self) -> tuple[str, str]:
         """Turns until finish, abort or a limit. Returns (outcome, summary)."""
         s = self.s
-        outcome: tuple[str, str] | None = None
+        outcome: tuple[str, str] | None = s.plan_tools.outcome  # already set: the run ends before a turn (refused)
+        if s.turn == 0:
+            self._log_belief()  # turn 0: the belief the run starts from
         try:
             while outcome is None:
                 limit = self._limit_reached()
@@ -179,8 +199,10 @@ class AgentRunner:
             s.robot.stop()
             outcome = ("interrupted", "stopped by the operator")
         except Exception as exc:  # leave a log behind, then re-raise
+            import traceback
+
             s.robot.stop()
-            s.log.record("run_end", s.turn, outcome="crashed", summary=repr(exc))
+            s.log.record("run_end", s.turn, outcome="crashed", summary=repr(exc), traceback=traceback.format_exc())
             self._write_end(("crashed", repr(exc)))
             raise
         s.log.record("run_end", s.turn, outcome=outcome[0], summary=outcome[1])
@@ -190,6 +212,22 @@ class AgentRunner:
     # -- one turn -----------------------------------------------------------
 
     def _turn(self) -> None:
+        """One pass of the agent loop. Whatever happens in it (an action, a reply without a tool call, an LLM error),
+        it ends with one `turn` record (_log_turn): the trajectory has every turn, in order."""
+        s = self.s
+        self._rec = {"wall_at": _now_iso(), "sim_t0": round(s.clock.now(), 2), "phase": None}
+        try:
+            self._turn_body()
+        finally:
+            self._log_turn()
+
+    def _log_turn(self) -> None:
+        s, rec = self.s, self._rec
+        rec["sim_t1"] = round(s.clock.now(), 2)
+        rec["active_step"] = (s.store.active().id if s.store.active() else None)
+        s.log.record("turn", s.turn, **rec)
+
+    def _turn_body(self) -> None:
         s = self.s
         if self._before_turn is not None:
             self._before_turn(s)
@@ -202,23 +240,38 @@ class AgentRunner:
             s.log.event(s.turn, event)
         messages = s.context.build(s.task_state.render(events))
         tools = s.registry.schemas
+        rec = self._rec
+        rec["events_in"] = [getattr(e, "kind", str(e)) for e in events]
+        rec["context"] = s.context.describe(messages)
+        llm_started = self._wall()
         try:
             reply = self._llm.chat(messages, tools=tools, parallel_tool_calls=False)
         except LLMError as exc:
             s.totals.llm_errors += 1
-            s.log.record("llm_error", s.turn, error=str(exc))
+            rec.update(phase="llm_error", llm={"latency_s": round(self._wall() - llm_started, 3), "error": str(exc)[:500]},
+                       request=s.log.request(s.turn, messages, tools, {"error": str(exc)}))  # fmt: skip
+            s.log.record("llm_error", s.turn, error=str(exc), request=rec["request"])
             self._count_error(f"llm_error: {exc}")
             return
         s.totals.prompt_tokens += reply.prompt_tokens
         s.totals.completion_tokens += reply.completion_tokens
         s.totals.cost_usd += reply.cost_usd
         request = s.log.request(s.turn, messages, tools, reply)
+        usage = (reply.raw or {}).get("usage") or {} if isinstance(reply.raw, dict) else {}
+        rec.update(request=request, llm={
+            "model": reply.model, "provider": (reply.raw or {}).get("provider") if isinstance(reply.raw, dict) else None,
+            "latency_s": round(self._wall() - llm_started, 3), "prompt_tokens": reply.prompt_tokens,
+            "completion_tokens": reply.completion_tokens,
+            "cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+            "cost_usd": reply.cost_usd, "text": reply.text,
+            "tool_calls": [c.name for c in reply.tool_calls]})  # fmt: skip
 
         if not reply.tool_calls:
             self._reprompts += 1
             s.totals.reprompts += 1
+            rec["phase"] = "reprompt"
             s.log.record("reprompt", s.turn, text=reply.text, request=request)
-            s.context.add_turn([reply.assistant_message(), {"role": "user", "content": REPROMPT}])
+            s.context.add_turn([reply.assistant_message(), {"role": "user", "content": REPROMPT}], s.turn)
             if self._reprompts > s.config.max_reprompts:
                 self._count_error("no_tool_call")
             return
@@ -254,7 +307,8 @@ class AgentRunner:
             tool_messages.append(tool_message(extra.id, ToolResult(
                 False, "one_call_per_turn", f"Only the first tool call ({call.name}) ran. Call {extra.name} next turn if you still need it.",
             )))  # fmt: skip
-        s.context.add_turn([reply.assistant_message(), *tool_messages])
+        s.context.add_turn([reply.assistant_message(), *tool_messages], s.turn)
+        rec.update(phase="action", called=call.name, ok=result.success, error=result.error)  # not "tool": readers pick actions by it
 
         plan_diff = [f"{e.step}: {e.change}" for e in s.store.edits[edits_before:]]
         s.log.action(
@@ -278,6 +332,12 @@ class AgentRunner:
             # The step keeps a record of what was done for it (the window forgets).
             target = f'("{args["id"]}")' if "id" in args else f"({args['seconds']:g} s)" if "seconds" in args else "()"
             s.store.add_note(active.id, f"did: {call.name}{target} -> {result.message.split(': ', 1)[-1][:90]}")
+        elif not result.success and active is not None and call.name in _NOTED | {"align"}:
+            # Failed attempts too (BUMBLE's execution record): what was tried for the step, and why it failed.
+            target = f'("{args["id"]}")' if "id" in args else "()"
+            s.store.add_note(active.id, f"tried: {call.name}{target} -> {result.error}: {result.message.split(': ', 1)[-1][:80]}")
+        self._log_belief()  # after the action: the belief this turn left
+        s.plan_tools.note_action(call.name, result.success)
         if self._after_action is not None:
             self._after_action(s, call.name, args, result, reply.text)
         if result.success:
@@ -285,6 +345,25 @@ class AgentRunner:
         else:
             s.totals.errors += 1
             self._count_error(f"{call.name}: {result.error}")
+
+    def _log_belief(self) -> None:
+        """The object map as the agent believes it after this turn, into the run log as a `belief` record (turn 0:
+        before the first). The trace viewer's shape (belief_map.load_belief_log reads run.jsonl too): `map.objects`
+        {name: {in, confidence, band, source, misses, last_seen, enclosed}}, `where` {obj: {value, source, t}},
+        `states`, `held`, `missing`; plus `objects`, the same as rows (NavTools.belief_view)."""
+        nav = self.s.registry.tools
+        view = getattr(nav, "belief_view", None)
+        if view is None:
+            return
+        rows = view()
+        objects = {r["name"]: {"in": r["fixture"] or r["in"], "confidence": r["conf"], "band": r["band"], "source": r["source"],
+                               "misses": r["misses"], "last_seen": r["seen_ago"], "enclosed": r["enclosed"], "xy": r["xy"]}
+                   for r in rows if r["xy"] is not None}  # fmt: skip
+        where = {o: {"value": f.value, "source": f.source, "t": round(f.t, 1)} for o, f in nav.kitchen.where.items()}
+        states = {n: {"value": f.value, "source": f.source, "t": round(f.t, 1)} for n, f in nav.kitchen.states.items()}
+        self.s.log.record("belief", self.s.turn, t=round(self.s.clock.now(), 1), map={"objects": objects}, where=where,
+                          states=states, held=nav.held["id"] if nav.held else None, missing=sorted(nav.missing()),
+                          objects=rows)  # fmt: skip
 
     # -- limits -------------------------------------------------------------
 

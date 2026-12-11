@@ -1,0 +1,33 @@
+name: cover
+version: robotapi_v1
+entry: main.py:run
+interface: robot-api-v1
+envs:
+- symbolic
+- robocasa
+sandboxed: false
+robot: any
+needs:
+- lids
+description: >-
+  Put a lid on a pot or saucepan, named by its visible id: the lid you are holding, else the lid named by `lid`,
+  else the nearest free lid next to it. Align to the pot first. A covered pot heats its food faster. Scripted for
+  now ("scripted": true). Fails with unknown_id, not_visible, unreachable (align to it first), unsupported (not
+  something a lid goes on), no_placement (no free lid near it), already_holding (holding something that is not a
+  lid), or stopped.
+args:
+  id:
+    type: string
+    description: A visible pot or saucepan, e.g. "saucepan".
+  lid:
+    type: string
+    description: Optional. A visible lid, e.g. "saucepan_lid". Leave it out to use the lid you hold or the nearest one.
+    default: null
+  wait:
+    type: boolean
+    description: >-
+      true (default): block until the motion ends and return its result. false: return immediately with
+      status "moving"; follow up with wait or get_status, or cancel with stop.
+    default: true
+provenance:
+  written: 2026-12-05, with the RoboCasa lid model (environments/robocasa/lids.py) and the symbolic kitchen's lids

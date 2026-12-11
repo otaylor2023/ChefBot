@@ -1,0 +1,50 @@
+{
+ "id": "req_2265d8c1",
+ "text": "I have celiac; dinner must be gluten-free and it has to have chicken. A stir fry for two.",
+ "meal": "dinner",
+ "servings": 2,
+ "servings_source": "for two",
+ "guests": [],
+ "constraints": [
+  {
+   "id": "c1",
+   "kind": "diet",
+   "value": "gluten_free",
+   "force": "hard",
+   "scope": [
+    "me",
+    "shared"
+   ],
+   "source_text": "I have celiac",
+   "origin": "parsed",
+   "note": null
+  },
+  {
+   "id": "c2",
+   "kind": "require_ingredient",
+   "value": "chicken",
+   "force": "hard",
+   "scope": [
+    "shared"
+   ],
+   "source_text": "dinner must be gluten-free and it has to have chicken.",
+   "origin": "parsed",
+   "note": null
+  },
+  {
+   "id": "c3",
+   "kind": "dish",
+   "value": "stir fry",
+   "force": "soft",
+   "scope": [
+    "shared"
+   ],
+   "source_text": "A stir fry for two.",
+   "origin": "parsed",
+   "note": null
+  }
+ ],
+ "assumptions": [],
+ "clarifications": [],
+ "history": []
+}

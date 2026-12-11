@@ -17,6 +17,7 @@ import json
 import math
 import queue
 import threading
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Callable
@@ -72,6 +73,8 @@ class Recorder:
         self._fps = stack.env.config.control_freq
         self._path = path
         self._ticks = 0
+        self.frames = 0                                # frames written so far: marks place a turn in the video
+        self.marks: list[dict] = []                    # {"turn", "s"}: where each turn starts (run_view.py seeks there)
         self._trail: list[tuple[float, float]] = []
         self.caption = ("", "")
 
@@ -101,6 +104,7 @@ class Recorder:
     def capture(self, repeat: int = 1) -> None:
         """Add the current view to the video `repeat` times. Returns once it is written."""
         done = threading.Event()
+        self.frames += repeat
         self._jobs.put((repeat, done))
         done.wait()
         if self._error is not None:
@@ -109,9 +113,14 @@ class Recorder:
     def hold(self, seconds: float) -> None:
         self.capture(repeat=max(1, round(seconds * self._fps / self._speed)))
 
+    def mark(self, turn: int) -> None:
+        """Note that `turn` starts at this point of the video."""
+        self.marks.append({"turn": turn, "s": round(self.frames / self._fps, 3)})
+
     def close(self) -> None:
         self._jobs.put(None)
         self._worker.join()
+        self._path.with_name("video_marks.json").write_text(json.dumps({"fps": self._fps, "marks": self.marks}))
 
     def _render_loop(self) -> None:
         self._renderer = mujoco.Renderer(self._env.model, VIEW_H, VIEW_W)
@@ -124,6 +133,7 @@ class Recorder:
                         frame = self._frame()
                         for _ in range(repeat):
                             writer.append_data(frame)
+                        self._live_frame(frame)
                 except BaseException as exc:  # reported to the caller of capture()
                     self._error = exc
                 finally:
@@ -131,6 +141,21 @@ class Recorder:
         finally:
             writer.close()
             self._renderer.close()
+
+    def _live_frame(self, frame: np.ndarray) -> None:
+        """The latest frame as live.jpg next to the video, at most once a second, so a page can show the run while
+        the mp4 is still being written (it is unreadable until close). Never breaks the recording."""
+        now = time.monotonic()
+        if now - getattr(self, "_live_t", 0.0) < 1.0:
+            return
+        self._live_t = now
+        try:
+            from PIL import Image
+            tmp = self._path.with_name(".live.tmp.jpg")
+            Image.fromarray(frame).save(tmp, "JPEG", quality=72)
+            tmp.replace(self._path.with_name("live.jpg"))
+        except Exception:
+            pass
 
     # -- frame ------------------------------------------------------------
 

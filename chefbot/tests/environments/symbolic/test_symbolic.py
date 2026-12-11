@@ -195,8 +195,11 @@ def test_the_missing_egg_is_still_on_the_map(tmp_path):
 @pytest.mark.parametrize("task", sorted(p.stem for p in TASKS.glob("*.yaml")))
 def test_every_task_file_loads(task):
     sc = Scenario.load(TASKS / f"{task}.yaml")
-    plan = Plan.from_dict(sc.task)
-    assert plan.steps and sc.map["fixtures"]
+    if "steps" in sc.task:
+        assert Plan.from_dict(sc.task).steps
+    else:  # no hand-written plan: only the planner plans it, from the job's request
+        assert sc.task.get("prompt")
+    assert sc.map["fixtures"]
     assert json.dumps(sc.map)
 
 
@@ -209,8 +212,11 @@ def test_the_kitchen_block_tracks_what_the_agent_did_and_saw(tmp_path):
     assert "fridge (closed by you" in kitchen
     assert "burner_1 (turned on by you" in kitchen and "pan (you put it here" in kitchen
     assert "· inside: egg (you put it here" in kitchen
-    assert "burner_2, burner_3, burner_4   (off, nothing on them)" in kitchen
-    assert "counter_1                     plate, mug" in kitchen
+    assert "burner_2, burner_3, burner_4   (off)" in kitchen
+    # Only what the steps name (the plate for s4): the mug is summed up, on its counter and at the end.
+    assert "counter_1                     plate, +1 other" in kitchen and "+1 other object the steps do not name (mug)" in kitchen
+    full = session.task_state._kitchen_lines()  # the whole map (the planner's view)
+    assert "  counter_1                     plate, mug" in full and "    burner_2, burner_3, burner_4   (off, nothing on them)" in full
     sc.world.fixtures["fridge"].open = True  # someone opens it: the next look at it says so
     session.registry.dispatch("go_to", {"place": "fridge"})
     session.registry.dispatch("detect", {"classes": ["fridge"]})
@@ -316,8 +322,8 @@ def test_the_agent_keeps_track_of_the_egg_in_the_held_cracker(tmp_path):
     ]  # fmt: skip
     sc, session, _ = run_task("scrambled_eggs", script, {}, tmp_path)
     errors = [(r["turn"], r["tool"], r["result"]["message"]) for r in read_timeline(session.log.dir)
-              if r["kind"] == "action" and not r["result"]["success"]]  # fmt: skip
-    assert errors == []
+              if r["kind"] == "action" and not r["result"]["success"] and r["result"]["error"] != "doors_open"]  # fmt: skip
+    assert errors == []  # (the script leaves the fridge open: finish reminds it once, which isn't what this tests)
     state = session.task_state.render([])
     assert "holding: egg_cracker · inside: egg (you put it here" in state
     assert "egg (in the gripper)" in state  # perception

@@ -18,22 +18,27 @@ from pathlib import Path
 from chefbot.agent.harnesses.plan_loop.perception import Perception
 from chefbot.agent.plan.model import ACTIVE, DONE, FAILED, PAUSED, PAUSING, PENDING, SKIPPED, WAITING
 from chefbot.agent.plan.store import PlanStore
-from chefbot.agent.world.kitchen import SEEN, YOU
-from chefbot.agent.world.map import label_of
+from chefbot.agent.world.belief import band
+from chefbot.agent.world.kitchen import SEEN, TOLD, YOU
+from chefbot.agent.world.map import label_of, named_in
 from chefbot.interface.types import MotionStatus, ToolResult
 
 # The agent's prompts folder (agent.yaml `prompts:`); with none given, the default agent's.
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "agents" / "kitchen_planner" / "prompts"
 # Extra sections, included when the registry offers their tools.
-PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md"}
+PROMPT_SECTIONS = {"stir": "handheld.md", "pour": "handheld.md", "squeeze": "trigger_tools.md", "crack": "eggs.md",
+                   "cut": "abstract.md", "add_ingredient": "abstract.md", "drain": "abstract.md"}
 
 
-def system_prompt(tool_names: set[str], prompts_dir: Path | None = None) -> str:
-    """The system prompt for a run: the base (system.md) plus a section for each kind of tool offered."""
+def system_prompt(tool_names: set[str], prompts_dir: Path | None = None, narrate: bool = False) -> str:
+    """The system prompt for a run: the base (system.md) plus a section for each kind of tool offered, and with
+    `narrate` narrate.md (say what you are doing and why before each call: for someone watching the run)."""
     prompts_dir = Path(prompts_dir or PROMPTS_DIR)
     text = (prompts_dir / "system.md").read_text()
     for name in dict.fromkeys(f for tool, f in PROMPT_SECTIONS.items() if tool in tool_names):
         text += (prompts_dir / name).read_text()
+    if narrate:
+        text += (prompts_dir / "narrate.md").read_text()
     return text
 REPROMPT = "Respond with exactly one tool call."
 
@@ -45,13 +50,32 @@ class ContextBuilder:
         self._system = {"role": "system", "content": content}
         self._window_n = window_n
         self._turns: list[list[dict]] = []  # each: assistant message (+ tool result or re-prompt)
+        self._turn_ids: list[int | None] = []  # the agent-loop turn each one came from (trajectory, viewer)
+        self._kept_before: list[int | None] = []
 
-    def add_turn(self, messages: list[dict]) -> None:
+    def add_turn(self, messages: list[dict], turn: int | None = None) -> None:
         self._turns.append(messages)
+        self._turn_ids.append(turn)
 
     def build(self, task_state: str) -> list[dict]:
         window = [m for turn in self._turns[-self._window_n :] for m in turn]
         return [self._system, *window, {"role": "user", "content": task_state}]
+
+    def describe(self, messages: list[dict]) -> dict:
+        """What the last build() sent, for the trajectory: the parts' sizes in characters, the earlier turns kept in
+        the window, and the ones that dropped out of it since the previous build (the agent no longer sees them)."""
+        kept = self._turn_ids[-self._window_n :] if self._window_n else []
+        dropped = [t for t in self._kept_before if t not in kept]
+        self._kept_before = list(kept)
+
+        def chars(m: dict) -> int:
+            c = m.get("content")
+            text = c if isinstance(c, str) else "".join(x.get("text", "") for x in (c or []) if isinstance(x, dict))
+            return len(text) + sum(len(json.dumps(tc)) for tc in m.get("tool_calls") or [])
+
+        return {"system_chars": chars(messages[0]), "window_chars": sum(chars(m) for m in messages[1:-1]),
+                "task_state_chars": chars(messages[-1]), "messages": len(messages), "window_turns": kept,
+                "window_n": self._window_n, "dropped_turns": dropped}  # fmt: skip
 
 
 def tool_message(call_id: str, result: ToolResult) -> dict:
@@ -67,9 +91,12 @@ class TaskState:
     NavTools (what is held), `robot` the RobotAPI (motion status, pose)."""
 
     def __init__(self, store: PlanStore, bus, perception: Perception, nav, robot, world_map, clock, time_tools=None,
-                 offered: set[str] | None = None):  # fmt: skip
+                 offered: set[str] | None = None, kitchen_view: str = "relevant", kitchen_max_chars: int | None = 2500):  # fmt: skip
         """offered: the tools the agent is offered (None: all). PERCEPTION shows only with detect or nearby among
-        them, KITCHEN only with something on the map (the real robot's chefbot-v1 session has neither)."""
+        them, KITCHEN only with something on the map (the real robot's chefbot-v1 session has neither).
+        kitchen_view: "relevant" (KITCHEN shows the objects the current steps need, the rest summed up) or "full"
+        (every object); kitchen_max_chars caps the block (None: no cap)."""
+        self._kitchen_view, self._kitchen_max_chars = kitchen_view, kitchen_max_chars
         self._store, self._bus, self._perception = store, bus, perception
         self._offered = offered
         self._nav, self._robot, self._map, self._clock = nav, robot, world_map, clock
@@ -79,9 +106,24 @@ class TaskState:
         self._fruitless: dict[str, list] = {}
         # go_to visits since the last progress (a pick_up, place, open/close, turn on/off or completed step).
         self._visits: dict[str, int] = {}
+        # What acting on things taught (MessyMem's interaction analyzer): per (tool, target), the failures and what
+        # made it work. Kept for the whole run, so it outlives the window.
+        self._learned: dict[tuple[str, str], dict] = {}
+        self._calls: list[str] = []
+        # Abstract actions this run did (cut / add_ingredient): state only, nothing to see, so the agent's own record
+        # is the only way it knows them once the call leaves the window (8 Dec: butter added three times).
+        self._abstract: list[tuple[float, str, dict]] = []
+        # Lessons across runs (agent/memory/lessons.py LiveLessons, run_agent --lessons): None without a lessons file.
+        self.lessons = None
 
     def record(self, tool: str, args: dict, result: ToolResult) -> None:
-        """After every tool call: count calls that got nowhere, so loops show up in the task state."""
+        """After every tool call: count calls that got nowhere, so loops show up in the task state; and learn from
+        acting on things (what failed on what, and what made it work)."""
+        self._learn(tool, args, result)
+        if result.success and tool in ("cut", "add_ingredient", "drain"):
+            self._abstract.append((self._clock.now(), tool, dict(args)))
+        if self.lessons is not None:
+            self.lessons.observe(tool, args, result)
         if result.success and tool in _PROGRESS:
             self._visits.clear()
         elif result.success and tool == "go_to":
@@ -98,6 +140,40 @@ class TaskState:
         entry = self._fruitless.setdefault(call, [0, 0.0, outcome])
         entry[0] += 1
         entry[1], entry[2] = self._clock.now(), outcome
+
+    def _learn(self, tool: str, args: dict, result: ToolResult) -> None:
+        target = args.get("id")
+        if tool in _LEARN_FROM and target:
+            entry = self._learned.get((tool, target))
+            if not result.success:
+                entry = self._learned.setdefault((tool, target), {"fails": [], "worked_after": None, "since": len(self._calls)})
+                entry["fails"].append(result.error)
+                entry["worked_after"], entry["since"] = None, len(self._calls)
+            elif entry is not None and entry["worked_after"] is None:
+                between = [c for c in self._calls[entry["since"] + 1:] if c != tool]
+                entry["worked_after"] = ", ".join(dict.fromkeys(between)) or "trying again"
+            if entry is not None:
+                entry["t"] = self._clock.now()
+        self._calls.append(tool)
+
+    def _learned_lines(self) -> list[str]:
+        rows = sorted(self._learned.items(), key=lambda kv: -kv[1]["t"])[:8]
+        lines = []
+        for (tool, target), e in rows:
+            counts = ", ".join(f"{err} {e['fails'].count(err)}x" for err in dict.fromkeys(e["fails"]))
+            then = f"; then it worked after {e['worked_after']}" if e["worked_after"] else "; not solved yet"
+            lines.append(f"  {tool} {target}: {counts}{then}")
+        return lines
+
+    def _abstract_lines(self) -> list[str]:
+        cuts = [f"  cut {a.get('id')} ({a.get('style')})" for _, t, a in self._abstract if t == "cut"]
+        added: dict[tuple, float] = {}
+        for _, t, a in self._abstract:
+            if t == "add_ingredient":
+                k = (a.get("item"), a.get("unit"), a.get("into"))
+                added[k] = added.get(k, 0.0) + float(a.get("amount") or 0)
+        drains = [f"  drained {a.get('id')} into {a.get('into')}" for _, t, a in self._abstract if t == "drain"]
+        return cuts + [f"  added {amt:g} {unit} of {item} into {into}" for (item, unit, into), amt in added.items()] + drains
 
     def render(self, events: list) -> str:
         plan = self._store.live
@@ -130,11 +206,28 @@ class TaskState:
             if circling:
                 lines.append("  went to " + ", ".join(f"{p} {n}x" for p, n in sorted(circling, key=lambda pn: -pn[1]))
                              + " since your last progress (pick_up, place, open/close, turn on/off, complete)")  # fmt: skip
+        if self._abstract:
+            lines += ["", "ABSTRACT ACTIONS YOU HAVE DONE (whole run; state only, nothing to see: do not repeat one "
+                          "unless the recipe asks for more)", *self._abstract_lines()]
+        learned = self._learned_lines()
+        if learned:
+            lines += ["", "LEARNED BY DOING (whole run: what failed on what, and what made it work)", *learned]
+        lessons = self.lessons.section(self.plan_words()) if self.lessons is not None else []
+        if lessons:  # past runs' lessons about this plan's things
+            lines += ["", *lessons]
         if self._map.list():  # the KITCHEN map: nothing to show without one (its holding is in NOW)
-            lines += ["", *self._kitchen_lines()]
+            lines += ["", *self._kitchen_lines(self._focus(), self._kitchen_max_chars)]
         lines += ["", "EVENTS SINCE LAST TURN"]
         lines += [f"  [{e.kind}] {e.message}" for e in events] or ["  none"]
         return "\n".join(lines)
+
+    def plan_words(self) -> str:
+        """The plan's text (goal, steps, what is held): what the LESSONS shown are about."""
+        plan = self._store.live
+        parts = [plan.goal, self._held_id() or ""]
+        for step in plan.steps:
+            parts += [step.goal, step.done_when or "", step.hint or ""]
+        return " ".join(parts)
 
     def _step_lines(self, step, show_done_when: bool) -> list[str]:
         head = f"  {step.id:<4}{step.status:<10}{step.goal}"
@@ -157,8 +250,16 @@ class TaskState:
             done = [n.removeprefix("did: ") for n in step.notes if n.startswith("did:")]
             if done:
                 detail.append("done so far: " + "; ".join(done[-4:]) + (f" (+{len(done) - 4} earlier)" if len(done) > 4 else ""))
+            tried = [n.removeprefix("tried: ") for n in step.notes if n.startswith("tried:")]
+            if tried:
+                detail.append("failed so far: " + "; ".join(tried[-3:]) + (f" (+{len(tried) - 3} earlier)" if len(tried) > 3 else ""))
+            refusals = [n for n in step.notes if n.startswith("check failed:")]
+            if len(refusals) >= 2:
+                detail.append(f"the check refused complete {len(refusals)}x for this step")
         if step.hint and step.status in (PENDING, ACTIVE):
             detail.append(f"hint: {step.hint}")
+        if getattr(step, "deadline", None) and step.status not in (DONE, SKIPPED, FAILED):
+            detail.append(f"deadline: too late once {step.deadline} (you are warned before it)")
         extras = []
         if step.status in (WAITING, ACTIVE, PAUSING):
             since = self._since(step.id, step.status)
@@ -184,7 +285,29 @@ class TaskState:
 
     # -- KITCHEN: the map as a list of places and what is on / in them ---------------
 
-    def _kitchen_lines(self) -> list[str]:
+    def kitchen_text(self) -> str:
+        """The KITCHEN block alone, for the planner: it plans the whole recipe, so the whole map (with how sure of
+        each object), folded only past PLANNER_KITCHEN_CHARS."""
+        return "\n".join(self._kitchen_lines(None, PLANNER_KITCHEN_CHARS))
+
+    def _focus(self) -> set[str] | None:
+        """The map names the plan needs now: objects and fixtures named in the goal and in the active, waiting,
+        paused and next pending steps (their goal, done_when, hint). None: show everything (no plan yet, steps that
+        name no object, or the whole map was asked for)."""
+        if self._kitchen_view != "relevant" or not self._store.live.steps:
+            return None
+        steps = self._store.live.steps
+        now_steps = [st for st in steps if st.status in (ACTIVE, WAITING, PAUSING, PAUSED)]
+        upcoming = [st for st in steps if st.status == PENDING][:FOCUS_PENDING]
+        text = " ".join([self._store.live.goal] + [f"{st.goal} {st.done_when} {st.hint or ''}" for st in now_steps + upcoming])
+        named = named_in(text, self._map.list())
+        # Steps that name no object at all ("get the ingredients"): the whole map, rather than none of it.
+        return named if any(self._map.get(n).kind == "object" for n in named) else None
+
+    def _kitchen_lines(self, focus: set[str] | None = None, max_chars: int | None = None) -> list[str]:
+        """KITCHEN. focus None: every object. Otherwise only the objects the plan needs now (focus), their
+        holders and contents, what you hold, and the latest changes; the rest summed up in one line. Places are
+        all listed (they are where go_to goes); those with nothing to show share one line."""
         nav, belief, now = self._nav, self._nav.kitchen, self._clock.now()
         gone = nav.missing()
         entries = [e for e in self._map.list() if e.name not in gone]
@@ -198,18 +321,42 @@ class TaskState:
         children: dict[str, list[str]] = {}
         for obj, holder in holder_of.items():
             children.setdefault(holder or "", []).append(obj)
+        conf_of = getattr(nav, "confidence", None)
+
+        # Which objects to show, most needed first (the size cap drops from the end).
+        if focus is None:
+            ranked = list(holder_of)
+        else:
+            needed = [o for o in holder_of if o in focus]
+            if held_id:
+                needed = [held_id, *nav.held_contents(held_id), *needed]
+            chain = []
+            for obj in needed:  # what they sit in or on (the egg's bowl), and what is in them (the pan's oil)
+                holder, hops = holder_of.get(obj), 0
+                while holder in holder_of and hops < 4:
+                    chain.append(holder)
+                    holder, hops = holder_of.get(holder), hops + 1
+                chain += children.get(obj, [])
+            # What you just put somewhere (or were told): a first sighting is not a change (detect reports it).
+            recent = sorted((o for o, f in belief.where.items() if f.source in (YOU, TOLD) and o in holder_of
+                             and now - f.t <= RECENT_S), key=lambda o: -belief.where[o].t)[:RECENT_N]  # fmt: skip
+            ranked = list(dict.fromkeys(needed + chain + recent))
+        shown = set(ranked)
 
         def obj_text(obj: str, depth: int = 0) -> str:
-            text = obj
-            fact = belief.where.get(obj)
-            if fact is not None and fact.source == YOU:
-                text += f" (you put it here {_duration(now - fact.t)} ago)"
-            elif fact is not None and fact.source == SEEN:
-                text += f" (seen here {_duration(now - fact.t)} ago)"
-            inner = children.get(obj, [])
+            text = obj + self._belief_tag(obj, belief.where.get(obj), conf_of, now)
+            inner = [o for o in children.get(obj, []) if o in shown]
             if inner and depth < 3:
                 text += " · " + ("inside" if label_of(obj) in _CONTAINERS else "on") + ": "
                 text += ", ".join(obj_text(o, depth + 1) for o in inner)
+            return text
+
+        def contents(place: str) -> str:
+            here = children.get(place, [])
+            text = ", ".join(obj_text(o) for o in here if o in shown)
+            hidden = sum(1 for o in here if o not in shown)
+            if hidden:
+                text += (", " if text else "") + f"+{hidden} other"
             return text
 
         def fixture_text(name: str) -> str:
@@ -223,50 +370,102 @@ class TaskState:
                 text += " (not opened yet)"
             return text
 
-        held = self._held_id()
-        use = getattr(nav, "tool_use", {})
-        how = [f"lowered into {use['lowered_into']}"] if use.get("lowered_into") else []
-        how += ["squeezed"] if use.get("squeezing") else []
-        holding = (obj_text(held) + (f"   [{', '.join(how)}]" if how else "")) if held else "nothing"
-        lines = ["KITCHEN  (what you know: from the map, and from what you have seen and done;"
-                 " go_to an object's own name to stand in front of it)",
-                 f"  holding: {holding}"]  # fmt: skip
-        burners = [f for f in fixtures if f.label == "burner"]
-        quiet = []
-        for fixture in fixtures:
-            if fixture.label == "burner":
-                continue
-            contents = ", ".join(obj_text(o) for o in children.get(fixture.name, []))
-            parts = burners if fixture.label == "stove" else []
-            if not contents and not parts and fixture.name not in belief.states and label_of(fixture.name) not in _OPENABLE:
-                quiet.append(fixture.name)
-                continue
-            lines.append(_row("  ", fixture_text(fixture.name), contents))
-            idle = []
-            for burner in parts:
-                stuff = ", ".join(obj_text(o) for o in children.get(burner.name, []))
-                fact = belief.states.get(burner.name)
-                if stuff or (fact is not None and fact.value == "on"):
-                    lines.append(_row("    ", fixture_text(burner.name), stuff))
-                else:
-                    idle.append(burner.name)
-            if idle:
-                lines.append("    " + ", ".join(idle) + "   (off, nothing on them)")
-        if burners and not any(f.label == "stove" for f in fixtures):
-            lines.append("  " + ", ".join(fixture_text(b.name) for b in burners))
-        if quiet:
-            lines.append("  " + ", ".join(quiet) + "   (nothing known on them)")
-        others = [n for n in belief.states if self._map.get(n) is None]  # doors not on the map (cabinets)
-        if others:
-            lines.append("  other doors: " + ", ".join(fixture_text(n) for n in others))
-        known = {f.name for f in fixtures} | set(holder_of) | {"", held_id}
-        stray = [o for o, h in holder_of.items() if h not in known]
-        if stray:
-            lines.append("  elsewhere: " + ", ".join(obj_text(o) for o in stray))
-        if gone:
-            lines.append("  missing: " + ", ".join(
-                f"{n} (map said {self._map.get(n).inside if self._map.get(n) else '?'}; not found there)" for n in sorted(gone)))  # fmt: skip
+        def render() -> list[str]:
+            use = getattr(nav, "tool_use", {})
+            how = [f"lowered into {use['lowered_into']}"] if use.get("lowered_into") else []
+            how += ["squeezed"] if use.get("squeezing") else []
+            holding = (obj_text(held_id) + (f"   [{', '.join(how)}]" if how else "")) if held_id else "nothing"
+            head = ("KITCHEN  (what you know: from the map, and from what you have seen and done;"
+                    " go_to an object's own name to stand in front of it)") if focus is None else \
+                   ("KITCHEN  (what the current steps need, as you know it: from the map, and from what you have seen"
+                    " and done; go_to an object's own name to stand in front of it)")  # fmt: skip
+            lines = [head, f"  holding: {holding}"]
+            burners = [f for f in fixtures if f.label == "burner"]
+            quiet = []
+            for fixture in fixtures:
+                if fixture.label == "burner":
+                    continue
+                stuff = contents(fixture.name)
+                parts = burners if fixture.label == "stove" else []
+                state = belief.states.get(fixture.name)
+                if focus is None:
+                    plain = not stuff and not parts and state is None and label_of(fixture.name) not in _OPENABLE
+                else:  # a place the steps do not name, with nothing to show and no door left open: one line
+                    busy = any(o in shown for o in children.get(fixture.name, [])) or (
+                        state is not None and (state.value in ("open", "on") or state.source == YOU))
+                    plain = not busy and fixture.name not in focus and not (parts and any(
+                        b.name in focus or any(o in shown for o in children.get(b.name, []))
+                        or (belief.states.get(b.name) is not None and belief.states[b.name].value == "on") for b in parts))  # fmt: skip
+                if plain:
+                    quiet.append(fixture.name + (f" ({stuff})" if stuff else ""))
+                    continue
+                lines.append(_row("  ", fixture_text(fixture.name), stuff))
+                idle = []
+                for burner in parts:
+                    stuff_b = contents(burner.name)
+                    fact = belief.states.get(burner.name)
+                    if (stuff_b and (focus is None or any(o in shown for o in children.get(burner.name, [])))) or \
+                            (fact is not None and fact.value == "on"):
+                        lines.append(_row("    ", fixture_text(burner.name), stuff_b))
+                    else:
+                        idle.append(burner.name + (f" ({stuff_b})" if stuff_b else ""))
+                if idle:
+                    lines.append("    " + ", ".join(idle) + "   (off" + (", nothing on them)" if focus is None else ")"))
+            if burners and not any(f.label == "stove" for f in fixtures):
+                lines.append("  " + ", ".join(fixture_text(b.name) for b in burners))
+            if quiet:
+                lines.append("  " + ", ".join(quiet) + ("   (nothing known on them)" if focus is None else "   (nothing the steps need)"))
+            others = [n for n in belief.states if self._map.get(n) is None]  # doors not on the map (cabinets)
+            if others:
+                lines.append("  other doors: " + ", ".join(fixture_text(n) for n in others))
+            known = {f.name for f in fixtures} | set(holder_of) | {"", held_id}
+            stray = [o for o, h in holder_of.items() if h not in known and o in shown]
+            if stray:
+                lines.append("  elsewhere: " + ", ".join(obj_text(o) for o in stray))
+            if gone:
+                lines.append("  missing: " + ", ".join(
+                    f"{n} (map said {self._map.get(n).inside if self._map.get(n) else '?'}; not found there)" for n in sorted(gone)))  # fmt: skip
+            rest = [o for o in holder_of if o not in shown]
+            if rest:
+                counts: dict[str, int] = {}
+                for o in rest:
+                    counts[label_of(o)] = counts.get(label_of(o), 0) + 1
+                kinds = ", ".join(f"{n} {lab}" if n > 1 else lab for lab, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+                if len(kinds) > REST_KINDS_CHARS:
+                    kinds = kinds[:REST_KINDS_CHARS].rsplit(", ", 1)[0] + ", ..."
+                lines.append(f"  +{len(rest)} other object{'s' if len(rest) > 1 else ''} the steps do not name ({kinds});"
+                             " detect or nearby shows what is around you")  # fmt: skip
+            return lines
+
+        lines = render()
+        # Too long: drop the least needed objects (they join the summary) until it fits.
+        keep_first = {held_id} | (set(nav.held_contents(held_id)) if held_id else set())
+        while max_chars is not None and sum(len(x) + 1 for x in lines) > max_chars and len(shown) > len(keep_first & shown):
+            drop = next(o for o in reversed(ranked) if o in shown and o not in keep_first)
+            shown.discard(drop)
+            lines = render()
         return lines
+
+    def _belief_tag(self, obj: str, fact, conf_of, now: float) -> str:
+        """How the agent knows where `obj` is, and how sure: "(you put it here 1:00 ago)", "(probably; seen
+        here 40:00 ago)", "(maybe; looked here 1x, not seen)". Nothing for a map object not yet doubted."""
+        entry = self._map.get(obj)
+        level = band(conf_of(obj)) if conf_of is not None and entry is not None else "sure"
+        if fact is not None and fact.source == YOU:
+            how = f"you put it here {_duration(now - fact.t)} ago"
+        elif fact is not None and fact.source == SEEN:
+            how = f"seen here {_duration(now - fact.t)} ago"
+        elif fact is not None and fact.source == TOLD:
+            how = f"told {_duration(now - fact.t)} ago"
+        elif entry is not None and entry.note:
+            how = f"remembered: {entry.note}"
+        else:
+            how = ""
+        if entry is not None and entry.misses:
+            how += ("; " if how else "") + f"looked here {entry.misses}x, not seen"
+        if not how:  # a map object nobody has doubted: the map is a prior anyway (the prompt says so)
+            return "" if level in ("sure", "probably") else f" ({level}; map, not checked)"
+        return f" ({how})" if level == "sure" else f" ({level}; {how})"
 
     def _held_id(self) -> str | None:
         held = self._nav.held
@@ -334,6 +533,15 @@ def _row(indent: str, place: str, contents: str, width: int = 30) -> str:
     return f"{head:<{width}}  {contents}" if len(head) < width else f"{head}   {contents}"
 
 
+# KITCHEN relevance: pending steps after the active ones whose objects are shown; things you put down this recently
+# (run s), at most this many, are shown too; the summary's list of other kinds is cut here; the planner's KITCHEN cap.
+FOCUS_PENDING = 2
+RECENT_S, RECENT_N = 180.0, 6
+REST_KINDS_CHARS = 120
+PLANNER_KITCHEN_CHARS = 8000
+
+# Acting on a target: what it teaches is kept (LEARNED BY DOING).
+_LEARN_FROM = {"align", "pick_up", "place", "open", "close", "turn_on", "turn_off", "lower_into", "pour"}
 _PROGRESS = {"pick_up", "place", "open", "close", "turn_on", "turn_off", "complete"}
 _OPENABLE = {"fridge", "cabinet", "microwave", "oven", "drawer", "dishwasher"}
 _CONTAINERS = {"fridge", "cabinet", "microwave", "drawer", "oven", "toaster", "pan", "pot", "bowl", "mug", "sink", "egg cracker"}

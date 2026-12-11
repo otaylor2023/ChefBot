@@ -1,0 +1,504 @@
+{
+ "id": "kitchen-home",
+ "version": 1,
+ "captured_at": "2026-12-05T17:00:00Z",
+ "capability_profile": "home_cook",
+ "ingredients": [
+  {
+   "id": "k1",
+   "name": "egg",
+   "quantity": {
+    "amount": 6.0,
+    "unit": "count",
+    "raw": "6"
+   },
+   "state": "raw",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k2",
+   "name": "spinach",
+   "quantity": {
+    "amount": 300.0,
+    "unit": "g",
+    "raw": "300 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k3",
+   "name": "onion",
+   "quantity": {
+    "amount": 3.0,
+    "unit": "count",
+    "raw": "3"
+   },
+   "state": "whole",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k4",
+   "name": "garlic",
+   "quantity": {
+    "amount": 8.0,
+    "unit": "clove",
+    "raw": "8 cloves"
+   },
+   "state": "whole",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k5",
+   "name": "chicken breast",
+   "quantity": {
+    "amount": 500.0,
+    "unit": "g",
+    "raw": "500 g"
+   },
+   "state": "raw",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k6",
+   "name": "rice",
+   "quantity": {
+    "amount": 1000.0,
+    "unit": "g",
+    "raw": "1000 g"
+   },
+   "state": "raw",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k7",
+   "name": "chickpeas",
+   "quantity": {
+    "amount": 2.0,
+    "unit": "can",
+    "raw": "2 cans"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": true,
+    "vegan": true
+   },
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k8",
+   "name": "tomato",
+   "quantity": {
+    "amount": 4.0,
+    "unit": "count",
+    "raw": "4"
+   },
+   "state": "whole",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k9",
+   "name": "coconut milk",
+   "quantity": {
+    "amount": 1.0,
+    "unit": "can",
+    "raw": "1 can"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k10",
+   "name": "tamari",
+   "quantity": {
+    "amount": 250.0,
+    "unit": "ml",
+    "raw": "250 ml"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": true
+   },
+   "composition": null,
+   "evidence": "bottle label: 'gluten-free tamari'"
+  },
+  {
+   "id": "k11",
+   "name": "soy sauce",
+   "quantity": {
+    "amount": 250.0,
+    "unit": "ml",
+    "raw": "250 ml"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": false
+   },
+   "composition": null,
+   "evidence": "bottle label lists wheat"
+  },
+  {
+   "id": "k12",
+   "name": "butter",
+   "quantity": {
+    "amount": 200.0,
+    "unit": "g",
+    "raw": "200 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k13",
+   "name": "milk",
+   "quantity": {
+    "amount": 1000.0,
+    "unit": "ml",
+    "raw": "1000 ml"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k14",
+   "name": "cheddar cheese",
+   "quantity": {
+    "amount": 200.0,
+    "unit": "g",
+    "raw": "200 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k15",
+   "name": "spaghetti",
+   "quantity": {
+    "amount": 500.0,
+    "unit": "g",
+    "raw": "500 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": false
+   },
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k16",
+   "name": "bell pepper",
+   "quantity": {
+    "amount": 3.0,
+    "unit": "count",
+    "raw": "3"
+   },
+   "state": "whole",
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k17",
+   "name": "ginger",
+   "quantity": {
+    "amount": 50.0,
+    "unit": "g",
+    "raw": "50 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k18",
+   "name": "potato",
+   "quantity": {
+    "amount": 1000.0,
+    "unit": "g",
+    "raw": "1000 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k19",
+   "name": "curry powder",
+   "quantity": {
+    "amount": 147.868,
+    "unit": "ml",
+    "raw": "10 tablespoons"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": null
+   },
+   "composition": null,
+   "evidence": "jar, no label facts recorded"
+  },
+  {
+   "id": "k20",
+   "name": "tofu",
+   "quantity": {
+    "amount": 400.0,
+    "unit": "g",
+    "raw": "400 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k21",
+   "name": "cornstarch",
+   "quantity": {
+    "amount": 295.736,
+    "unit": "ml",
+    "raw": "20 tablespoons"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k22",
+   "name": "lemon",
+   "quantity": {
+    "amount": 2.0,
+    "unit": "count",
+    "raw": "2"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {},
+   "composition": null,
+   "evidence": "supplied snapshot"
+  },
+  {
+   "id": "k23",
+   "name": "flour",
+   "quantity": {
+    "amount": 1000.0,
+    "unit": "g",
+    "raw": "1000 g"
+   },
+   "state": null,
+   "available": true,
+   "accessible": null,
+   "location": null,
+   "facts": {
+    "gluten_free": false
+   },
+   "composition": null,
+   "evidence": "supplied snapshot"
+  }
+ ],
+ "equipment": [
+  {
+   "id": "e1",
+   "name": "stovetop",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e2",
+   "name": "oven",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e3",
+   "name": "12-inch skillet",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e4",
+   "name": "nonstick frying pan",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e5",
+   "name": "saucepan",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e6",
+   "name": "large pot",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e7",
+   "name": "baking sheet",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e8",
+   "name": "chef's knife",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e9",
+   "name": "cutting board",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e10",
+   "name": "mixing bowl",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e11",
+   "name": "spatula",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e12",
+   "name": "wooden spoon",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e13",
+   "name": "whisk",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e14",
+   "name": "box grater",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e15",
+   "name": "colander",
+   "available": true,
+   "note": null
+  },
+  {
+   "id": "e16",
+   "name": "pot lid",
+   "available": true,
+   "note": null
+  }
+ ],
+ "staples": [
+  "salt",
+  "black pepper",
+  "pepper",
+  "water",
+  "olive oil",
+  "vegetable oil",
+  "cumin",
+  "turmeric",
+  "paprika",
+  "oregano"
+ ],
+ "inventory_complete": true,
+ "equipment_complete": true,
+ "notes": [
+  "FIXTURE: a hand-written home kitchen standing in for perception. Amounts as the user would state them."
+ ]
+}

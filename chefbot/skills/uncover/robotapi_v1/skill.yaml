@@ -1,0 +1,27 @@
+name: uncover
+version: robotapi_v1
+entry: main.py:run
+interface: robot-api-v1
+envs:
+- symbolic
+- robocasa
+sandboxed: false
+robot: any
+needs:
+- lids
+description: >-
+  Take the lid off a pot or saucepan, named by its visible id, and set it down beside it. The gripper must be empty.
+  Align to the pot first. Scripted for now ("scripted": true). Fails with unknown_id, not_visible, unreachable,
+  unsupported, no_placement (no room beside it for the lid), already_holding, or stopped.
+args:
+  id:
+    type: string
+    description: A visible pot or saucepan, e.g. "saucepan".
+  wait:
+    type: boolean
+    description: >-
+      true (default): block until the motion ends and return its result. false: return immediately with
+      status "moving"; follow up with wait or get_status, or cancel with stop.
+    default: true
+provenance:
+  written: 2026-12-05, with the RoboCasa lid model (environments/robocasa/lids.py) and the symbolic kitchen's lids

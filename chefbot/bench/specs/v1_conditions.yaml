@@ -1,0 +1,22 @@
+# The final report's condition table (about $13 expected, hard cap $16): the agent in a kitchen it never cooked in
+# (layout 5) with the first ingredient hidden in the fridge, started from the env's true map (it says where the
+# ingredient is), from a map an exploration sweep built (explore_sim: scripted, free), and from the fixtures alone
+# (it has to search). 4 recipes x 3 conditions x 2 seeds. A lessons condition plugs in once run_agent takes
+# --lessons (the lessons-memory thread): add `lessons: {map: explore, flags: [--lessons, <file>]}`.
+#   python -m chefbot.scripts.bench run chefbot/bench/specs/v1_conditions.yaml --dry-run
+name: v1_conditions
+recipes: [fried_sausage, shakshuka, tomato_egg_fridge, stir_fry]
+scenes:
+  - {layout: 5, style: 5, hidden: fridge}
+seeds: [0, 1]
+conditions:
+  given_map: {}
+  explore: {map: explore}
+  blind: {map: fixtures_only}
+plan_from: prompt
+noise: "off"
+per_run_cost: 1.5
+max_total_cost: 16.0
+parallel: 2
+pass_k: [1, 2]
+history: [../../ChefBot/runs]

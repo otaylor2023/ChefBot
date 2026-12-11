@@ -1,0 +1,122 @@
+{
+ "id": "kitchen-apartment",
+ "version": 1,
+ "captured_at": "2026-12-05T18:00:00Z",
+ "capability_profile": "home_cook",
+ "notes": [
+  "FIXTURE (held-out): a second, better-stocked kitchen written after the dev set, for held-out scenarios."
+ ],
+ "staples": [
+  "salt",
+  "black pepper",
+  "pepper",
+  "water",
+  "olive oil",
+  "vegetable oil",
+  "cumin",
+  "turmeric",
+  "paprika",
+  "oregano"
+ ],
+ "ingredients": [
+  {
+   "name": "egg",
+   "quantity": 12
+  },
+  {
+   "name": "tofu",
+   "quantity": "800 g"
+  },
+  {
+   "name": "bell pepper",
+   "quantity": 6
+  },
+  {
+   "name": "garlic",
+   "quantity": "10 cloves"
+  },
+  {
+   "name": "onion",
+   "quantity": 4
+  },
+  {
+   "name": "tamari",
+   "quantity": "250 ml",
+   "facts": {
+    "gluten_free": true
+   }
+  },
+  {
+   "name": "rice",
+   "quantity": "2000 g",
+   "state": "raw"
+  },
+  {
+   "name": "tomato",
+   "quantity": 8
+  },
+  {
+   "name": "chickpeas",
+   "quantity": "4 cans",
+   "facts": {
+    "gluten_free": true
+   }
+  },
+  {
+   "name": "coconut milk",
+   "quantity": "2 cans"
+  },
+  {
+   "name": "ginger",
+   "quantity": "100 g"
+  },
+  {
+   "name": "spinach",
+   "quantity": "500 g"
+  },
+  {
+   "name": "butter",
+   "quantity": "250 g"
+  },
+  {
+   "name": "cheddar cheese",
+   "quantity": "300 g"
+  },
+  {
+   "name": "curry powder",
+   "quantity": "10 tablespoons",
+   "facts": {
+    "gluten_free": true
+   },
+   "evidence": "jar label: gluten-free"
+  },
+  {
+   "name": "chicken breast",
+   "quantity": "1000 g",
+   "state": "raw"
+  },
+  {
+   "name": "soy sauce",
+   "quantity": "250 ml",
+   "facts": {
+    "gluten_free": false
+   }
+  }
+ ],
+ "equipment": [
+  "stovetop",
+  "oven",
+  "skillet",
+  "saucepan",
+  "large pot",
+  "baking sheet",
+  "knife",
+  "cutting board",
+  "mixing bowl",
+  "spatula",
+  "wooden spoon",
+  "whisk",
+  "grater",
+  "colander"
+ ]
+}

@@ -1,0 +1,15 @@
+name: note_lesson
+description: >-
+  Write down a short lesson for future runs, in one sentence about kinds of things, not this kitchen's ids: what
+  failed and why, and what worked instead ("the spoon does not stay on a counter; put it in the bowl"). Only for
+  something a future run would otherwise have to learn again by failing. Counts of failures are kept for you.
+parameters:
+  text:
+    type: string
+required:
+- text
+entry: memory.note_lesson
+needs: []
+interfaces:
+- robot-api-v1
+- chefbot-v1

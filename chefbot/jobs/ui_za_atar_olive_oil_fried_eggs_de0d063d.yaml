@@ -1,0 +1,95 @@
+# Za'atar Olive Oil Fried Eggs: https://www.themediterraneandish.com/zaatar-olive-oil-fried-eggs/
+# Made by recipe_planning/recipe_ir/to_robocasa.py from the recipe agent's selection 20261207_213512_c329/r_982c87fa (ADAPTED variant; adaptations in source.adaptations).
+name: ui_za_atar_olive_oil_fried_eggs_de0d063d
+goal: 'Za''atar Olive Oil Fried Eggs, adapted for RoboCasa: one portion with egg, served on the plate; burners off, fridge
+  closed'
+prompt: "Cook this recipe, one portion, with what this kitchen has.\n\nZa'atar Olive Oil Fried Eggs\n\nIngredients\n- 1 large\
+  \ egg\n- 1 to 2 tbsp extra virgin olive oil, (more if you like)  [omitted]\n- 1/4 tsp Kosher salt  [omitted]\n- 2 tsp za'atar\
+  \  [omitted]\n\nIts steps, as extracted:\n  s1. Crack your egg in a ramekin or small dish.  [adapted: crack: the held egg\
+  \ into a pan, pot or bowl, scripted (environments/robocasa/crack.py); no egg cracker needed; one egg stays one body; no\
+  \ ramekin: crack into the pan]\n  s2. Over medium-high heat, warm a nonstick skillet.\n  s3. Add the olive oil  [left out:\
+  \ skip it]\n  s4. Tilt the pan around to spread the oil  [after s3]  [left out: skip it]\n  s5. Carefully slide the eggs\
+  \ in the heated oil  [after s1, s4]\n  s6. Season with Kosher salt and the za'atar  [after s5]  [left out: skip it]\n  s7.\
+  \ Cook for about 2 to 3 minutes over medium heat  [after s2, s6]\n\nADAPTED variant (reviewed in the recipe agent before\
+  \ this run):\n- omitted: 1 to 2 tbsp extra virgin olive oil, (more if you like): left out (cooking fat)\n- omitted: 1/4\
+  \ tsp Kosher salt: left out (seasoning)\n- omitted: 2 tsp za'atar: left out (seasoning)\n- tool: s1: Crack your egg in a\
+  \ ramekin or small dish.: crack straight into the cooking vessel, no ramekin\n- step_omitted: s3: Add the olive oil: step\
+  \ left out\n- step_omitted: s4: Tilt the pan around to spread the oil: step left out\n- step_omitted: s6: Season with Kosher\
+  \ salt and the za'atar: step left out\n- tool: lid: no lid\n\nOne of each food. Serve it on the plate."
+user: one portion, served on the plate; the adaptations listed were reviewed
+source:
+  url: https://www.themediterraneandish.com/zaatar-olive-oil-fried-eggs/
+  title: Za'atar Olive Oil Fried Eggs
+  content_hash: 673389be5f233d2bb781a3d1b0679b7eebe9fe8cf03853099aa1240feef72b70
+  from: recipe_agent UI selection
+  session: 20261207_213512_c329
+  candidate_id: r_982c87fa
+  profile: chefbot_robocasa@971e374
+  swapped:
+  - crack straight into the cooking vessel, no ramekin
+  - no lid
+  left_out:
+  - 1 to 2 tbsp extra virgin olive oil, (more if you like)
+  - 1/4 tsp Kosher salt
+  - 2 tsp za'atar
+  - 's3: Add the olive oil'
+  - 's4: Tilt the pan around to spread the oil'
+  - 's6: Season with Kosher salt and the za''atar'
+  adaptations:
+  - kind: omitted
+    subject: 1 to 2 tbsp extra virgin olive oil, (more if you like)
+    change: left out (cooking fat)
+    why: RoboCasa has no oil or butter; its pans need none
+  - kind: omitted
+    subject: 1/4 tsp Kosher salt
+    change: left out (seasoning)
+    why: RoboCasa has no salt, spices or herbs to add
+  - kind: omitted
+    subject: 2 tsp za'atar
+    change: left out (seasoning)
+    why: RoboCasa has no salt, spices or herbs to add
+  - kind: tool
+    subject: 's1: Crack your egg in a ramekin or small dish.'
+    change: crack straight into the cooking vessel, no ramekin
+    why: RoboCasa cracks the held egg into a pan, pot or bowl; a bowl with food in it spills when carried
+  - kind: step_omitted
+    subject: 's3: Add the olive oil'
+    change: step left out
+    why: only about an ingredient the adapted variant leaves out
+  - kind: step_omitted
+    subject: 's4: Tilt the pan around to spread the oil'
+    change: step left out
+    why: only about an ingredient the adapted variant leaves out
+  - kind: step_omitted
+    subject: 's6: Season with Kosher salt and the za''atar'
+    change: step left out
+    why: only about an ingredient the adapted variant leaves out
+  - kind: tool
+    subject: lid
+    change: no lid
+    why: RoboCasa lids fit a saucepan or pot only; the pan cooks uncovered
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+robocasa:
+  layout: 2
+  style: 2
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: on plate'
+    - '(cracked_)?egg(_\d+)?: cook state = set'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+  objects:
+  - category: egg
+    model: aigen_objs/egg/egg_0
+    surface: counter
+  - category: pan
+    model: pan/pan_24
+    surface: counter
+  - category: plate
+    model: plate/plate_0
+    surface: counter

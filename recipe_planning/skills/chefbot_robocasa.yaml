@@ -1,0 +1,625 @@
+# GENERATED from ChefBot's code and library; do not edit by hand (rerun dump_robocasa_profile.py)
+name: chefbot_robocasa
+version: 971e374
+environment: simulation
+agent: ChefBot LLM planner + executor in RoboCasa (PandaOmron)
+default_status: unsupported
+evidence:
+- generated from ChefBot recipe-robocasa-integration@971e374 by sim_integration/dump_robocasa_profile.py; verbs = chefbot/libraries/chefbot/skills_robocasa.yaml
+generated_by: sim_integration/dump_robocasa_profile.py
+scope: RoboCasa simulation only; NOT the symbolic kitchen (chefbot_sim_constraints.yaml), NOT the real robot
+source:
+  repo: ChefBot
+  branch: recipe-robocasa-integration
+  commit: 971e374
+  library: chefbot
+  files:
+  - chefbot/libraries/chefbot/{library,kitchen_robocasa,skills_robocasa,timing}.yaml
+  - 'chefbot/skills/*/*/skill.yaml (envs: robocasa)'
+  - chefbot/robot/robot.py
+  - chefbot/environments/robocasa/{fixture_actuator,crack,lids,kitchen_state}.py
+kinds:
+  cookware:
+  - pan
+  - pot
+  - saucepan
+  - kettle
+  containers:
+  - $cookware
+  - bowl
+  - mug
+  - cup
+  - fridge
+  - microwave
+  - oven
+  - dishwasher
+  - sink
+  - toaster
+  food:
+  - sausage
+  - hot dog
+  - steak
+  - tomato
+  - corn
+  - potato
+  - bacon
+  - egg
+  - bread
+  - pancake
+  - broccoli
+  - carrot
+  - onion
+  - mushroom
+  - cheese
+  - fish
+  - chicken breast
+  - pork chop
+  - lamb chop
+  - zucchini
+  - bell pepper
+  - asparagus
+  - shrimp
+  - hotdog bun
+  - apple
+  - banana
+  - orange
+  - kiwi
+  - strawberry
+  - grapes
+  openable:
+  - fridge
+  - microwave
+  - oven
+  - dishwasher
+  utensils:
+  - wooden spoon
+  - spoon
+  - spatula
+  - whisk
+  - ladle
+  lids:
+  - saucepan lid
+  - pot lid
+  - lid
+  powered:
+  - toaster
+  - oven
+  - microwave
+  serving:
+  - plate
+food_with_a_3d_model:
+- apple
+- asparagus
+- banana
+- bell_pepper
+- bread
+- cheese
+- chicken_breast
+- corn
+- egg
+- grapes
+- hotdog_bun
+- kiwi
+- mushroom
+- onion
+- orange
+- pork_chop
+- potato
+- sausage
+- steak
+- strawberry
+- tomato
+- zucchini
+equipment_with_a_3d_model:
+- bowl
+- pan
+- plate
+- saucepan
+- saucepan_lid
+- whisk
+- wooden_spoon
+models:
+  egg: aigen_objs/egg/egg_0
+  tomato: tomato/tomato_0
+  sausage: aigen_objs/sausage/sausage_0
+  steak: aigen_objs/steak/steak_0
+  mushroom: mushroom/mushroom_0
+  corn: corn/corn_0
+  pan: pan/pan_24
+  bowl: bowl/bowl_2
+  plate: plate/plate_0
+  wooden_spoon: lightwheel/wooden_spoon/WoodenSpoon001
+  potato: aigen_objs/potato/potato_1
+  onion: aigen_objs/onion/onion_0
+  zucchini: aigen_objs/zucchini/zucchini_0
+  bell_pepper: aigen_objs/bell_pepper/bell_pepper_0
+  asparagus: aigen_objs/asparagus/asparagus_0
+  chicken_breast: aigen_objs/chicken_breast/chicken_breast_0
+  pork_chop: aigen_objs/pork_chop/pork_chop_0
+  hotdog_bun: lightwheel/hotdog_bun/HotdogBun001
+  apple: aigen_objs/apple/apple_0
+  banana: objaverse/banana/banana_1
+  orange: aigen_objs/orange/orange_0
+  kiwi: aigen_objs/kiwi/kiwi_0
+  strawberry: aigen_objs/strawberry/strawberry_0
+  grapes: aigen_objs/grapes/grapes_0
+  bread: aigen_objs/bread/bread_0
+  saucepan: lightwheel/saucepan/Saucepan002
+  saucepan_lid: lightwheel/saucepan/Saucepan002/Saucepan002_Lid
+  cheese: aigen_objs/cheese/cheese_0
+  whisk: lightwheel/whisk/Whisk001
+preparation_states_represented:
+  cooked:
+    shows: '<food>: cook state = <stage>'
+    how: seconds inside cookware on a lit burner, staged by timing.yaml
+  heat:
+    shows: 'burner_N: on'
+    how: on or off only; no low / medium / high
+    approximate: true
+  temp_c:
+    shows: 'oven: on (for m:ss)'
+    how: the oven on or off (its knob at about 180 C); no temperature
+    approximate: true
+  covered:
+    shows: '<cookware>: covered by <lid>'
+    how: a lid resting over the cookware's opening (scripted cover)
+  form=cracked:
+    shows: '<egg>: cracked (out of its shell)'
+    how: 'crack: the held egg emptied into a pan, pot or bowl (scripted)'
+    kinds:
+    - egg
+  form=beaten:
+    shows: '<egg>: beaten'
+    how: a cracked egg stirred in a bowl with the whisk (or a spoon, slower)
+    kinds:
+    - egg
+spoiled:
+- burnt
+- overcooked
+verbs:
+  heat:
+    status: supported
+    primitives:
+    - pick
+    - place
+    - turn_on
+    note: pan onto a burner, burner on (no heat level)
+  turn_off:
+    status: supported
+    primitives:
+    - turn_off
+    note: burner, toaster, oven or microwave off
+  transfer:
+    status: supported
+    primitives:
+    - pick
+    - pour
+    - place
+    note: pour from a held container, or move a whole item
+  mix:
+    status: supported
+    primitives:
+    - pick
+    - lower_into
+    - stir
+    - lift_out
+    note: spoon stir in a pan or bowl
+  wait:
+    status: supported
+    primitives:
+    - wait
+    - set_timer
+  cool:
+    status: unsupported
+    note: the robot can wait, but the kitchen has no cooled state
+  cook:
+    status: partial
+    primitives:
+    - stir
+    - wait
+    - watch
+    - check_doneness
+    - turn_on
+    note: 'food inside cookware on a lit burner, or bread down in a toaster that is on (pops after its cycle); doneness from
+      heat time, seen with check_doneness. Bread into a toaster slot: no placement for slots yet'
+  cook/scramble:
+    status: partial
+    primitives:
+    - crack
+    - stir
+    - turn_on
+    - wait
+    note: 'crack the egg into the pan (scripted), then stir while it cooks: scrambled'
+  cook/fry:
+    status: supported
+    primitives:
+    - wait
+    - watch
+    note: a whole egg, sausage or steak in the pan (uova in purgatorio, 27 Nov)
+  crack:
+    status: partial
+    primitives:
+    - crack
+    note: the held egg into a pan, pot or bowl, scripted (environments/robocasa/crack.py); no egg cracker needed; one egg
+      stays one body
+  beat:
+    status: partial
+    primitives:
+    - lower_into
+    - stir
+    - lift_out
+    note: 'a cracked egg stirred with the hand whisk in a bowl or a cold pan (a spoon beats at spoon_rate): beaten after 30
+      s; a bowl with food in it spills when picked up, so beat it in the pan'
+  melt:
+    status: unsupported
+    note: no melted state
+  bake:
+    status: partial
+    primitives:
+    - open
+    - place
+    - close
+    - turn_on
+    - wait
+    - check_doneness
+    note: food in cookware inside a closed oven that is on cooks (timing.yaml stages); one setting, no temperature; layouts
+      with an oven (layout 2)
+  preheat:
+    status: partial
+    primitives:
+    - turn_on
+    note: oven on at one setting (about 180 C); no temperature reading
+  cover:
+    status: partial
+    primitives:
+    - cover
+    note: a saucepan lid on a pot or saucepan, scripted (environments/robocasa/lids.py); covered food heats faster
+  uncover:
+    status: partial
+    primitives:
+    - uncover
+    note: the lid set down beside the pot, scripted
+  cut:
+    status: unsupported
+    note: 'rigid bodies only: nothing can turn into pieces'
+  knead:
+    status: unsupported
+  shape:
+    status: unsupported
+  blend:
+    status: unsupported
+  measure:
+    status: unsupported
+    note: no quantity sensing
+  season:
+    status: unsupported
+    note: no shaker/sprinkle skill
+  portion:
+    status: unsupported
+  drain:
+    status: unsupported
+    note: no liquids
+  garnish:
+    status: unsupported
+    note: no sprinkle skill
+  prepare_container:
+    status: unsupported
+  other:
+    status: unsupported
+    note: verb outside the vocabulary
+actions_in_code:
+  align:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - base
+    how: 'physical: base fine positioning in front of a target'
+    description: 'Fine positioning: move the base so the arm can reach one specific item. Do this before pick_up, place, open
+      or close. The id must be a visible item from nearby() (which includes everything the last detect returned). Fails with
+      unknown_id (the message lists what is nearby), not_visible (go_to it first), too_far (go_to first), unreachable (no
+      place to stand from which the arm reaches it), no_path, b'
+  bringup:
+    version: v1
+    args:
+    - lift_m
+    needs: null
+    how: see skill
+    description: 'Check the arm works: read where it is, take one frame from each camera, lift the hand lift_m (a few cm)
+      and back, open and close the gripper. Returns {ok, back_within_mm, cameras}: ok when the hand came back within 1 cm.'
+  close:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - articulate
+    how: 'SCRIPTED: door joint set'
+    description: Close a fixture that open works on. Same rules and errors as open.
+  cover:
+    version: robotapi_v1
+    args:
+    - id
+    - lid
+    - wait
+    needs:
+    - lids
+    how: 'SCRIPTED: a lid set over a pot/saucepan opening (environments/robocasa/lids.py)'
+    description: 'Put a lid on a pot or saucepan, named by its visible id: the lid you are holding, else the lid named by
+      `lid`, else the nearest free lid next to it. Align to the pot first. A covered pot heats its food faster. Scripted for
+      now ("scripted": true). Fails with unknown_id, not_visible, unreachable (align to it first), unsupported (not something
+      a lid goes on), no_placement (no free lid near it), alrea'
+  crack:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - eggs
+    how: 'SCRIPTED: the HELD egg body moved onto the vessel floor, tinted yellow, marked cracked (crack.py); no shell, no
+      spreading, one egg stays one body'
+    description: 'Crack the egg you are holding into a pan, pot or bowl, named by its visible id. How to use it: pick_up the
+      egg, go_to and align to the pan (stand in front of it, holding the egg), then crack("pan"). The robot holds the egg
+      over the pan and empties it in; the gripper is empty after. The egg is then "<egg>: inside pan" and "<egg>: cracked",
+      and cooks as a cracked egg (set sooner than a whole egg fri'
+  go_to:
+    version: robotapi_v1
+    args:
+    - place
+    - wait
+    needs:
+    - base
+    how: 'physical: base path planning and driving (holonomic PandaOmron base)'
+    description: 'Drive across the kitchen to a place on the map (a fixture such as the stove or fridge, or a mapped object).
+      This is coarse navigation: it leaves the robot standing near the place and facing it, not within arm''s reach of anything
+      in particular. It is step 1 of the workflow for moving something: go_to a fixture -> detect what you need -> align to
+      it -> pick_up it -> go_to where it goes -> detect -> '
+  lift_out:
+    version: robotapi_v1
+    args:
+    - wait
+    needs:
+    - handheld_tools
+    how: physical
+    description: Lift the held tool back out of the container it is lowered into.
+  lower_into:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - handheld_tools
+    how: 'physical: the held tool lowered into a container'
+    description: 'Lower the tool or container you are holding into (or just over) a visible container: a whisk into a bowl,
+      an egg cracker over a bowl or pan. Align to the container first. It stays there until lift_out, or until you drive off
+      (it is lifted out first). Fails with not_holding, unknown_id, not_visible, unreachable (align first) or no_placement.'
+  open:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - articulate
+    how: 'SCRIPTED: door joint set (fridge, microwave, oven, dishwasher)'
+    description: 'Open a fixture: a fridge, microwave, dishwasher, oven, cabinet or drawer, named by its own id or the id
+      of its handle. Align to the fixture or its handle first. Opening is scripted for now (the result says "scripted": true):
+      the door moves by itself, and the robot steps back out of its way if it has to, so detect again afterwards. An open
+      door blocks the floor in front of it until it is closed. Fa'
+  pick_up:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - grasp
+    how: 'physical: grasp proposal, arm approach, 2F-85 gripper close; can slip or close on nothing'
+    description: 'Pick up one visible object with the gripper and lift it. Align to the object first: pick_up does not move
+      the base. Only one object can be held at a time. Fails with unknown_id, not_visible, already_holding (place what you
+      hold first), no_grasp (the id is not something the gripper can pick up, such as a counter), unreachable (align to it
+      first), grasp_failed (the gripper closed on nothing or the o'
+  place:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - grasp
+    how: 'physical: placement proposal, arm lowers and opens'
+    description: 'Set the held object down on a visible surface or into a visible container: a counter, a burner, a pan, a
+      plate, a cutting board. The id names where it goes, not the object. Align to that id first: place does not move the
+      base. Fails with unknown_id, not_visible, not_holding, no_placement (no free spot there), unreachable (align to it first),
+      collision (the arm touched something and stopped; the ob'
+  pour:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - pour
+    how: 'physical: the held container tipped over a target'
+    description: Pour what is in the held container (a bowl, a pan) into a visible container or onto a plate. Align to the
+      target first. Fails with not_holding, unknown_id, not_visible, unreachable or no_placement (it does not go there).
+  release:
+    version: robotapi_v1
+    args:
+    - wait
+    needs:
+    - trigger_tools
+    how: manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED)
+    description: Stop squeezing the held tool (an electric whisk stops). You keep holding it.
+  squeeze:
+    version: robotapi_v1
+    args:
+    - wait
+    needs:
+    - trigger_tools
+    how: manifest lists robocasa, but robot.py has no RoboCasa implementation (returns UNSUPPORTED); no trigger gadgets
+    description: 'Squeeze the held tool''s trigger or handles and keep squeezing: an egg cracker cracks the egg inside it
+      into whatever it is over; an electric whisk runs for as long as you squeeze. This does not let go of the tool (that
+      is place). Lower the tool into its container first.'
+  stir:
+    version: robotapi_v1
+    args:
+    - seconds
+    - wait
+    needs:
+    - handheld_tools
+    how: 'physical: arm stirring motion with the held utensil for `seconds`'
+    description: Stir with the held spoon or spatula, lowered into a bowl or pan first, for `seconds`. In a bowl it mixes
+      (cracked eggs get beaten, more slowly than with a whisk); in a pan on a lit burner it scrambles eggs as they cook. The
+      robot stirs the whole time; an event can wake you early (the stirring then goes on until the time is up or you stop).
+  turn_off:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - appliances
+    how: SCRIPTED
+    description: Turn off a burner or an appliance. Same rules and errors as turn_on.
+  turn_on:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - appliances
+    how: 'SCRIPTED: burner knob / appliance state set'
+    description: 'Turn on a burner or an appliance (toaster, microwave, kettle, coffee machine), named by its visible id.
+      Align to it first. Scripted for now ("scripted": true). Fails with unknown_id, not_visible, unreachable (align to it
+      first), unsupported (not something that turns on), or stopped.'
+  uncover:
+    version: robotapi_v1
+    args:
+    - id
+    - wait
+    needs:
+    - lids
+    how: 'SCRIPTED: the lid set beside the pot'
+    description: 'Take the lid off a pot or saucepan, named by its visible id, and set it down beside it. The gripper must
+      be empty. Align to the pot first. Scripted for now ("scripted": true). Fails with unknown_id, not_visible, unreachable,
+      unsupported, no_placement (no room beside it for the lid), already_holding, or stopped.'
+verified_in_execution_by_chefbot_team:
+  pick_up/place counter objects: test_pick_success_rates_from_a_counter; Tier B scripted cooks deeb880 (potato, onion, zucchini,
+    bell pepper, chicken breast, hotdog bun, banana, kiwi, strawberry)
+  open/close fridge: test_open_and_close_the_fridge; tomato_egg_fridge fad9637 (layouts 2, 5, 6, 10, 25, 39 open; 7 does not)
+  burners on/off, cooking while idle: test_burners_are_on_the_map_..., test_food_in_a_pan_on_a_lit_burner_cooks_...
+  empty lit burner turned off: test_an_empty_lit_burner_is_turned_off
+  pour from a held pan into a bowl: test_food_rides_in_a_held_pan_and_pours_into_a_bowl
+  crack into saucepan/pan/bowl: test_an_egg_cracked_into_a_saucepan_cooks_as_a_cracked_egg_...; 8a39c37
+  beat (whisk in bowl), scramble (stir in hot pan): test_a_cracked_egg_whisked_in_a_bowl_is_beaten_and_stirred_in_a_hot_pan_scrambled
+  cover/uncover saucepan: test_a_lid_covers_a_saucepan_its_food_heats_faster_...
+  toaster/oven/microwave: test_the_toaster_toasts_..., test_the_oven_and_microwave_turn_on_and_off_...
+  frittata objects (cheese, whisk): '1511e1a: cheese picked and set on a plate, whisk lowered/stirred/lifted, layout 2 seed
+    0'
+  uova in purgatorio (fry whole egg): skills_robocasa.yaml cook/fry note, 27 Nov
+not_possible:
+  cut: 'rigid bodies only: nothing turns into pieces (no knife skill, no cut state). A cut skill is NOT in the code'
+  season / garnish: no shaker or sprinkle skill; salt, pepper, spices are not objects
+  oil / liquids: 'no liquids: oil, water, milk, stock cannot be poured or held (drain unsupported)'
+  melt: no melted state
+  cool / chill: the robot can wait; the kitchen has no cooled state
+  knead / shape / blend / measure / portion / prepare_container: unsupported
+  heat level / oven temperature: burners on/off only; oven one setting (~180 C), no temperature
+  quantities: one body per food object; the job pipeline cooks ONE of each food whatever the recipe says
+  flip / transfer a cooked dish as one piece: no skill (frittata flip skipped)
+  fish, shrimp: no model that the gripper holds (every one tried slipped)
+  simultaneous actions: one arm, one gripper; one motion at a time (wait / get_status / stop); timers run in parallel
+cook_stages_s:
+  egg:
+    cooking: 15
+    set: 180
+    overcooked: 360
+  cracked egg:
+    cooking: 15
+    set: 120
+    overcooked: 300
+  bread:
+    warm: 20
+    toasted: 150
+    burnt: 270
+  bacon:
+    cooking: 20
+    crispy: 360
+    burnt: 600
+  pancake:
+    cooking: 15
+    cooked: 150
+    burnt: 330
+  water:
+    warm: 30
+    boiling: 300
+  sausage:
+    cooking: 15
+    cooked: 240
+    burnt: 480
+  hot dog:
+    cooking: 15
+    cooked: 150
+    burnt: 360
+  steak:
+    cooking: 15
+    cooked: 300
+    burnt: 600
+  tomato:
+    warm: 15
+    cooked: 120
+    burnt: 360
+  corn:
+    warm: 20
+    cooked: 180
+    burnt: 480
+  potato:
+    warm: 30
+    cooked: 600
+    burnt: 1200
+  mushroom:
+    warm: 15
+    cooked: 150
+    burnt: 420
+  onion:
+    warm: 20
+    cooked: 240
+    burnt: 540
+  zucchini:
+    warm: 15
+    cooked: 180
+    burnt: 420
+  bell pepper:
+    warm: 15
+    cooked: 240
+    burnt: 480
+  asparagus:
+    warm: 15
+    cooked: 150
+    burnt: 360
+  chicken breast:
+    cooking: 15
+    cooked: 420
+    burnt: 780
+  pork chop:
+    cooking: 15
+    cooked: 360
+    burnt: 660
+  fish:
+    cooking: 15
+    cooked: 240
+    burnt: 480
+  shrimp:
+    cooking: 10
+    cooked: 120
+    burnt: 300
+  hotdog bun:
+    warm: 20
+    toasted: 90
+    burnt: 240
+  default:
+    cooking: 15
+    cooked: 180
+    burnt: 420
+whisk_s:
+  beaten_after: 30.0
+  spoon_rate: 0.4
+  scrambled_after: 60.0
+layouts_note: layout 2 has an oven; fridges open in layouts 2, 5, 6, 10, 25, 39 (not 7)

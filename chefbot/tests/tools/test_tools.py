@@ -8,6 +8,7 @@ import yaml
 
 from chefbot import agents
 from chefbot import tools as toolbox
+from chefbot.agent.memory.lessons import LessonTools
 from chefbot.agent.tools.manip import ManipTools
 from chefbot.agent.tools.nav import NavTools
 from chefbot.agent.tools.plan_tools import PlanTools
@@ -18,15 +19,16 @@ from chefbot.tests.agent.test_tool_availability import names
 from chefbot.tests.agents.test_agents import _copy, _run
 
 GROUPS = {
-    "perception": {"detect", "nearby", "holding", "get_pose"},
+    "perception": {"detect", "nearby", "holding", "get_pose", "check_doneness"},
     "motion": {"wait", "get_status", "stop"},
     "plan": {"complete", "set_status", "add_step", "skip_step", "request_replan", "finish"},
     "time": {"set_timer", "cancel_timer", "watch"},
+    "memory": {"recall_lessons", "note_lesson"},  # offered only with a lessons file (run_agent --lessons)
 }
-OWNER_CLASSES = {"nav": NavTools, "manip": ManipTools, "plan": PlanTools, "time": TimeTools}
+OWNER_CLASSES = {"nav": NavTools, "manip": ManipTools, "plan": PlanTools, "time": TimeTools, "memory": LessonTools}
 
 
-def test_the_sixteen_tools_that_do_not_move_the_robot():
+def test_the_eighteen_tools_that_do_not_move_the_robot():
     assert {name: toolbox.get(name).group for name in toolbox.names()} == {n: g for g, ns in GROUPS.items() for n in ns}
 
 
@@ -46,7 +48,7 @@ def test_looking_and_following_motion_need_the_robot_api_planning_and_time_do_no
 def test_the_registry_offers_them_with_their_files_schemas():
     _, registry = names(ALL_CAPABILITIES)
     offered = {s["function"]["name"]: s for s in registry.schemas}
-    for name in GROUPS["perception"] | {"get_status", "stop"}:
+    for name in GROUPS["perception"] - {"check_doneness"} | {"get_status", "stop"}:  # check_doneness: chefbot library
         assert offered[name] == toolbox.schema(name)
     assert set(LOOP_TOOLS) == GROUPS["plan"] | GROUPS["time"] | {"wait"}
 
@@ -140,7 +142,8 @@ def test_an_agent_without_some_tools_is_not_offered_them(tmp_path):
 def test_the_full_agent_is_offered_every_tool(tmp_path):
     llm, _ = _run(tmp_path)
     offered = {t["function"]["name"] for t in llm.requests[0]["tools"]}
-    assert set(toolbox.names()) <= offered and len(offered) == 30
+    # memory: with --lessons only; check_doneness: with the chefbot library only (this run: the default, jack)
+    assert set(toolbox.names()) - GROUPS["memory"] - {"check_doneness"} <= offered and len(offered) == 30
     for t in llm.requests[0]["tools"]:
         if t["function"]["name"] in toolbox.names():
             assert t == toolbox.schema(t["function"]["name"])

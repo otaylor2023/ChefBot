@@ -79,6 +79,13 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
     if spec.get("objects"):
         config = dataclasses.replace(config, objects=tuple(dict(o) for o in spec["objects"]))
     env = RoboCasaEnv(config, render=True)
+    if spec.get("abstract"):  # abstract cut / measured add (environments/abstract_ops.py): this job's pantry only
+        from chefbot import library as _library
+        from chefbot.environments.abstract_ops import AbstractKitchen
+
+        if not {"cut", "add_ingredient"} <= set(_library.load().tools):
+            raise SystemExit(f"{task_path.name} has an abstract: section; run it with --library chefbot_abstract")
+        env.abstract = AbstractKitchen(spec["abstract"])
     name = task.get("name", task_path.stem)
     # The map depends on the spawned objects: one per task and kitchen, built once.
     map_dir = REPO / "runs" / "maps" / f"{name}_layout{layout:03d}_style{style:03d}"
@@ -86,6 +93,8 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
         build_map(env, map_dir)
     stack: RoboCasaStack = wire_stack(env, map_dir, RobotConfig.load())
     kitchen = RoboCasaKitchen(env, stack.robot._fixture_actuator, Timing.load(spec.get("timing")))
+    stack.robot._fixture_actuator.kitchen = kitchen  # abstract actions name objects through the kitchen
+    stack.detector.doneness_of = kitchen.doneness  # check_doneness: the cook model, as a doneness classifier would see it
     rules = spec.get("success") or {}
 
     def success(tools_called: list[str]) -> dict:
@@ -102,17 +111,19 @@ def robocasa(task_path: Path, seed: int, noise: str) -> EnvRun:
     return EnvRun(
         name, task, stack.robot, stack.detector, WorldMap.load(map_dir / SEMANTIC_MAP_FILE), RoboCasaClock(kitchen),
         RoboCasaObserver(kitchen), kitchen.safety, success, on_limit,
-        info={"env": "robocasa", "layout": layout, "style": style}, stack=stack, close=env.close,
+        info={"env": "robocasa", "layout": layout, "style": style, "map_dir": str(map_dir)}, stack=stack, close=env.close,
     )  # fmt: skip
 
 
 def real(task_path: Path, seed: int, noise: str, skills: list = (), dry_run: bool = False, confirm: bool = False,
          url: str | None = None, speed: str = "slow", model_usd: float = 0.5, env=None, arm_speed: str | None = None,
-         base_speed: str | None = None,
+         base_speed: str | None = None, objects: Path | None = None,
          map_dir: Path = REPO / "maps" / "src_kitchen_work") -> EnvRun:
     """The real robot through the onboard server (ssh -L 8765:localhost:8765 tidybot01). The arm only, the base held;
     every move checked by the real host's guard, at the robot's real limits. dry_run: nothing is sent to the arm or
-    the gripper (the cameras are real). env: a stand-in for RealEnv (tests)."""
+    the gripper (the cameras are real). env: a stand-in for RealEnv (tests). objects: an object map to start from
+    (scripts/real_kitchen.py explore's objects_memory.json): its objects go on the agent's kitchen map and go_to takes
+    their names."""
     import os
     import tempfile
 
@@ -144,14 +155,22 @@ def real(task_path: Path, seed: int, noise: str, skills: list = (), dry_run: boo
     vision = M.Vision(os.environ.get("VISION_URL")) if any(s.access()["vision"] for s in skills) else None
     runner = EpisodeSkills(host, out, M.Ledger(out / "model_ledger.jsonl", model_usd), vision, confirm=confirm)
     host_skills = None
+    world_map = WorldMap.from_dict({})
     if any(s.interface == "host-v1" for s in skills):  # the base on the map, finding things: in this process
         from chefbot.scripts.real_kitchen import HostSkills, RealKitchen
 
+        known = None
+        if objects is not None:
+            from chefbot.perception.kitchen_map import KitchenMap
+
+            known = KitchenMap.load(map_dir / "spec.yaml", objects)
         base_vel = profile.base_max_vel  # the run's base profile for the drives too
-        host_skills = HostSkills(RealKitchen(host, map_dir, vision, out, confirm=confirm, speed=base_vel[0], yaw_speed=base_vel[2],
-                                             log=(lambda *a: None) if env is not None else print))  # fmt: skip
+        kitchen = RealKitchen(host, map_dir, vision, out, confirm=confirm, speed=base_vel[0], yaw_speed=base_vel[2],
+                              log=(lambda *a: None) if env is not None else print, objects=known, world_map=world_map)  # fmt: skip
+        kitchen._sync()
+        host_skills = HostSkills(kitchen)
     return EnvRun(
-        task.get("name", task_path.stem), task, StationaryRobot(host), NoDetector(), WorldMap.from_dict({}), WallClock(),
+        task.get("name", task_path.stem), task, StationaryRobot(host), NoDetector(), world_map, WallClock(),
         NoGroundTruth(), no_safety_events, unjudged, host.halt,
         info={"env": "real", "robot": robot.name, "dry_run": dry_run, "speed": profile.name, "confirm": confirm},
         close=host.close, skills=runner, host_skills=host_skills, gripper_holds=lambda: _holds(host),

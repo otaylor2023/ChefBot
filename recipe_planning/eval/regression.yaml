@@ -1,0 +1,27 @@
+# Cases that were USED TO FIX A BUG. They are regression cases from now on: they guard the fix and are never again
+# counted as independent evaluation. Original measured results stay where they were recorded.
+# Each entry: where it came from, what it exposed, the fix, and the test that now guards it.
+version: 1
+cases:
+  - {id: H09, source: eval/heldout.yaml, measured: eval/results_heldout/20261205_162855,
+     exposed: "'can't take more than 25 minutes' not parsed -> a 30-minute recipe became eligible",
+     fix: "request.py time regex", guard: tests/test_agent_request.py}
+  - {id: live-miso-vegetarian, source: "eval/manual_cases/20261205_170627_* (supplied URLs, real model)",
+     exposed: "katsuobushi passed a hard vegetarian check (unlisted ingredient defaulted to pass)",
+     fix: "closed-world diet checks (diet_rules fixture-2, known_foods)", guard: tests/test_agent_checks.py}
+  - {id: live-soup-under-an-hour, source: runs/live_llm_smoke (2026-12-05),
+     exposed: "'ready in under an hour' not parsed", fix: "hour phrasings in request.py", guard: tests/test_agent_request.py}
+  - {id: live-other-verb, source: runs/live_llm_smoke (2026-12-05),
+     exposed: "model verb 'other' was capability-unknown for a person", fix: "interpretability check (capability.interpretable)",
+     guard: "tests/test_agent_checks.py::test_human_profile_does_not_turn_uninterpretable_text_into_supported_actions"}
+  - {id: R03, source: eval/real_source/labels.yaml, measured: eval/real_source/results/20261205_171900,
+     exposed: "FALSE PASS: 'use GF soy sauce for gluten-free' in a note acted as a gluten-free qualifier",
+     fix: "qualifiers only from the ingredient text, never from notes", guard: "tests/test_agent_checks.py::test_real_source_false_pass_patterns_are_closed"}
+  - {id: R05, source: eval/real_source/labels.yaml, measured: eval/real_source/results/20261205_171900,
+     exposed: "false rejection: 'ham' in an optional add-ins note failed the line",
+     fix: "a conflict mentioned only in a note -> unknown", guard: "same test"}
+  - {id: R07, source: eval/real_source/labels.yaml, measured: eval/real_source/results/20261205_171900,
+     exposed: "FALSE PASS: 'Cinnamon Sweet Bits' recognised as cinnamon", fix: "head-noun recognition", guard: "same test"}
+  - {id: R26, source: eval/real_source/labels.yaml, measured: eval/real_source/results/20261205_171900,
+     exposed: "FALSE PASS: 'meats' not matched by the conflict term 'meat'", fix: "plural matching for conflict terms",
+     guard: "same test"}

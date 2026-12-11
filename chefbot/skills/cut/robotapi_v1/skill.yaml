@@ -1,0 +1,35 @@
+name: cut
+version: robotapi_v1
+entry: main.py:run
+interface: robot-api-v1
+envs:
+- robocasa
+sandboxed: false
+robot: any
+needs:
+- abstract
+description: >-
+  ABSTRACT action: no knife and no pieces are simulated; only the food's preparation state changes. Cut a raw food,
+  named by its visible id, in the given style. How to use it: the food must be on the counter, a plate or a bowl (not
+  in the gripper, not in cookware on the heat), and raw. go_to and align to it with the gripper empty, then
+  cut("tomato", "dice"). After it the kitchen says "<food>: cut (<style>, abstract)". Cut each food before you cook it.
+  Fails with already_holding (put down what you hold), unreachable (align to it first), unknown_id, not_visible, or
+  failed with a reason in brackets: [not_food], [held], [heating] (it is on the heat), [cooked] (cut it while raw),
+  [already_cut], [invalid_arguments] (an unknown style).
+args:
+  id:
+    type: string
+    description: A visible food, e.g. "tomato".
+  style:
+    type: string
+    description: chop, dice, slice, mince, cube, halve, quarter, julienne, grate, shred, wedge or cut (the recipe's own word; "cut into wedges" is wedge).
+  wait:
+    type: boolean
+    description: >-
+      true (default): block until the motion ends and return its result. false: return immediately with
+      status "moving"; follow up with wait or get_status, or cancel with stop.
+    default: true
+provenance:
+  written: >-
+    2026-12-08, abstract cooking mode (environments/abstract_ops.py). RoboCasa foods are rigid bodies; this records
+    the cut as state so a recipe that dices its tomato can keep that step, labelled abstract.

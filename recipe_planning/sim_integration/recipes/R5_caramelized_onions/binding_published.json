@@ -1,0 +1,280 @@
+{
+ "executable": false,
+ "variant": "published",
+ "adaptations": [],
+ "blockers": [
+  {
+   "kind": "equipment",
+   "subject": "knife",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "equipment",
+   "subject": "cutting board",
+   "why": "no simulator tool for it (the sim's hand tools: spatula, spoon, wooden spoon, egg cracker, whisk)"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s1 cut",
+   "why": "'sliced into thin rounds': no simulator skill for 'cut' (no knife skill)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s4 transfer",
+   "why": "don't know where 'onion_sliced' is"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s6 cover",
+   "why": "'Then cover.': no simulator skill for 'cover' (no lid objects in tasks)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s7 cook",
+   "why": "cook: no sim doneness target for ['water']"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s8 other",
+   "why": "'turn heat to low': no simulator skill for 'other' (verb outside the vocabulary)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  }
+ ],
+ "assumptions": [
+  "'yellow or white onion': using the white onion alternative (onion)",
+  "water (3-4 Tbsp) is the sim's single water item: the simulator has no amounts",
+  "'rimmed stainless steel or nonstick pan' is the sim's pan (the sim has one kind of pan)",
+  "s2: 'medium' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)",
+  "preheating is not modelled: an empty pan does not heat; food heats while it is in cookware on a lit burner. The burner is lit right before the food goes in (an empty lit burner turns itself off after 30 s)"
+ ],
+ "ingredients": [
+  {
+   "id": "onion",
+   "recipe": "yellow or white onion",
+   "quantity": "1 large",
+   "binding": "onion",
+   "chose": "white onion",
+   "need": 1,
+   "in_scene": 2,
+   "objects": [
+    "onion"
+   ]
+  },
+  {
+   "id": "water",
+   "recipe": "water",
+   "quantity": "3-4 Tbsp",
+   "binding": "water",
+   "chose": null,
+   "need": 1,
+   "in_scene": 1,
+   "objects": [
+    "water"
+   ]
+  },
+  {
+   "id": "sea_salt",
+   "recipe": "sea salt",
+   "quantity": "1 pinch",
+   "binding": "not used by a kept step (optional)"
+  },
+  {
+   "id": "vegan_mac_cheese",
+   "recipe": "Vegan Caramelized Onion Mac n Cheese (serving idea recipe)",
+   "quantity": null,
+   "binding": "not used by a kept step (optional)"
+  },
+  {
+   "id": "goat_cheese_pizza",
+   "recipe": "Goat Cheese & Caramelized Onion Pizza (serving idea recipe)",
+   "quantity": null,
+   "binding": "not used by a kept step (optional)"
+  },
+  {
+   "id": "eggplant_dip",
+   "recipe": "Creamy Eggplant & Caramelized Onion Dip (serving idea recipe)",
+   "quantity": null,
+   "binding": "not used by a kept step (optional)"
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "rimmed stainless steel or nonstick pan",
+   "id": "pan",
+   "role": "container",
+   "binding": "pan",
+   "object": "pan"
+  },
+  {
+   "recipe": "knife",
+   "role": "tool",
+   "steps": [
+    "s1"
+   ],
+   "binding": null
+  },
+  {
+   "recipe": "cutting board",
+   "role": "tool",
+   "steps": [
+    "s1"
+   ],
+   "binding": null
+  },
+  {
+   "recipe": "spoon",
+   "role": "tool",
+   "steps": [
+    "s5"
+   ],
+   "binding": "spoon",
+   "object": "spoon"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s9",
+   "verb": "season",
+   "recipe": "add a pinch of salt and stir",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s1",
+   "verb": "cut",
+   "recipe": "sliced into thin rounds",
+   "after": [],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s2",
+   "verb": "heat",
+   "recipe": "over medium heat",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pan is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pan: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pan",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "verb": "transfer",
+   "recipe": "Add a little water to the pan",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pan",
+   "truth": [
+    "water: inside pan"
+   ],
+   "ops": [
+    [
+     "burner_on",
+     "pan"
+    ],
+    [
+     "complete",
+     "s2"
+    ],
+    [
+     "put",
+     "water",
+     "pan"
+    ]
+   ]
+  },
+  {
+   "id": "s4",
+   "verb": "transfer",
+   "recipe": "Add sliced onions",
+   "after": [
+    "s1",
+    "s3"
+   ],
+   "profile_status": "supported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "mix",
+   "recipe": "and stir",
+   "after": [
+    "s4"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "mixed",
+   "truth": [],
+   "ops": [
+    [
+     "stir_in",
+     "spoon",
+     "pan",
+     20
+    ]
+   ]
+  },
+  {
+   "id": "s6",
+   "verb": "cover",
+   "recipe": "Then cover.",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s7",
+   "verb": "cook",
+   "recipe": "Cook for a total of 30-40 minutes",
+   "after": [
+    "s5",
+    "s6"
+   ],
+   "profile_status": "partial",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s8",
+   "verb": "other",
+   "recipe": "turn heat to low",
+   "after": [
+    "s6"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  }
+ ],
+ "job": null,
+ "script": null,
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

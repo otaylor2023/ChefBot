@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChefBot Conversation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#F6F4EE;--panel:#fff;--ink:#1F2420;--ink2:#3D433E;--mute:#5E655F;--line:#E3E1D8;--line2:#C9D3C9;--primary:#2F4F3E;
+--have:#3B7A57;--haveic:#2F6B45;--swap:#7FA7D9;--swapic:#2B5C9E;--swapbg:#E8EFF8;--buy:#D9822B;--buyic:#9A4510;--buybg:#FBF1E7;
+--unk:#C9A227;--unkic:#7A5C00;--unkbg:#FBF5DC;--grey:#5E655F;--greybg:#EDEDE8;--bad:#A8322A;--badbg:#F8E4E1;--chip:#EEF3EE;--chipink:#24412F;
+--shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#151513;--panel:#1F1E1B;--ink:#ECEBE6;--ink2:#D6D5CF;--mute:#A19F97;--line:#34332F;--line2:#3E4A40;
+--primary:#86C6A5;--have:#5FAF82;--haveic:#86C6A5;--swap:#6F95C8;--swapic:#A9C4EE;--swapbg:#202B3C;--buy:#D9822B;--buyic:#F0B27A;--buybg:#35261A;
+--unk:#C9A227;--unkic:#E8CF7A;--unkbg:#332D15;--grey:#A19F97;--greybg:#2A2A27;--bad:#FF958A;--badbg:#3A1F1C;--chip:#22312A;--chipink:#CFE6D8;
+--shadow:0 1px 2px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--primary)}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;align-items:center;gap:10px 14px;padding:12px 24px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}header nav{margin-left:auto;font-size:13px;color:var(--mute)}
+.wrap{max-width:1180px;margin:0 auto;padding:4px 24px 160px}
+@media (max-width:640px){.wrap{padding:4px 16px 180px}header{padding:10px 16px}header nav{margin-left:0;width:100%}}
+.opts{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:13px;color:var(--mute);align-items:center;margin-bottom:10px}
+select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
+button{font:inherit;cursor:pointer}
+.btn{font-size:14px;font-weight:600;border-radius:10px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line2);background:var(--panel);color:var(--primary);text-decoration:none}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+@media (prefers-color-scheme:dark){.btn.primary{color:#10201a}}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.quiet{border-color:var(--line);color:var(--ink);font-weight:500}
+.msg{margin:16px 0}.msg.user{text-align:right}
+.bubble{display:inline-block;max-width:min(560px,90%);padding:12px 16px;border-radius:16px;background:var(--panel);text-align:left;white-space:pre-wrap;font-size:15px}
+.msg.user .bubble{background:#E4EBE4;border-radius:16px 16px 4px 16px}
+@media (prefers-color-scheme:dark){.msg.user .bubble{background:#22312A}}
+.reply{font-size:16px;line-height:1.5;max-width:640px;margin:2px 0 12px}
+.needs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+/* conversation history: only the latest turn is open; earlier turns sit behind a bounded panel */
+.active{margin:0 0 10px}.active .needs{margin:0}.active .ah{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.turn.latest .needs{display:none}
+.histbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.histbar .viewing{font-size:13.5px;color:var(--ink);background:var(--unkbg);border-radius:999px;padding:6px 12px}
+.histpanel{max-height:min(46vh,420px);overflow:auto;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:6px;margin:0 0 12px}
+.hitem{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;font:inherit;font-size:14px;background:none;border:0;border-radius:8px;padding:9px 10px;cursor:pointer;color:var(--ink);min-height:44px}
+.hitem:hover,.hitem.on{background:var(--bg)}.hitem .tn{flex:none;font-size:12px;font-weight:700;color:var(--mute);min-width:52px}
+.hitem .pv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hitem .ht{flex:none;font-size:12px;color:var(--mute)}
+.turn[hidden]{display:none}
+.need{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500}
+.need .must{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--primary)}
+.need.off{border-style:dashed;color:var(--mute);background:transparent}
+.need.add{border-style:dashed;color:var(--primary);background:none;cursor:pointer}
+.cards{display:flex;flex-wrap:wrap;gap:20px}
+.card{flex:1 1 320px;min-width:0;max-width:560px;background:var(--panel);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.photo{position:relative;height:200px;background:var(--greybg);display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.photo .ph{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+.pill{position:absolute;display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.pill.tl{top:12px;left:12px}.pill.tr{top:12px;right:12px}.pill.bl{bottom:12px;left:12px;font-weight:500;font-size:12px}
+.k-ready{color:var(--haveic)}.k-swap{color:var(--swapic)}.k-buy{color:var(--buyic)}.k-check{color:var(--unkic)}.k-blocked,.k-unchecked,.k-partial{color:var(--grey)}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1}
+.title h3{margin:0;font-size:18px;line-height:1.3;font-weight:600}.title a.src{font-size:13px}
+.title .seen{font-size:12px;color:var(--mute);margin-left:6px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2)}
+.stat{display:inline-flex;align-items:center;gap:5px}
+.nut{background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.nutg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nutg div{display:flex;flex-direction:column;gap:1px}.nutg b{font-size:18px}.nutg span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.nutg b.na{color:var(--mute);font-weight:500}
+.prov{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}.dot.src{background:var(--primary)}.dot.none{border:1.5px dashed var(--mute)}
+.kbar{display:flex;flex-direction:column;gap:6px}
+.segs{display:flex;gap:3px;height:8px}.segs i{display:block;border-radius:0}.segs i:first-child{border-radius:4px 0 0 4px}.segs i:last-child{border-radius:0 4px 4px 0}.segs i:only-child{border-radius:4px}
+.s-have{background:var(--have)}.s-swap{background:var(--swap)}.s-buy{background:var(--buy)}.s-unk{background:repeating-linear-gradient(45deg,var(--unk) 0 3px,transparent 3px 6px);border:1px solid var(--unk)}.s-off{background:var(--greybg)}
+.ktext{font-size:13px;color:var(--ink2)}.ktext a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
+.why{margin:0;font-size:14px;line-height:1.45;color:var(--ink2)}
+.concerns{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:3px}
+.concerns li{display:flex;gap:7px;align-items:flex-start;font-size:13px}
+.concerns a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
+.c-problem{color:var(--bad)}.c-check{color:var(--unkic)}.c-tradeoff{color:var(--swapic)}
+.actions{display:flex;gap:8px;margin-top:auto}.actions .primary{flex:1}
+.plan.rc{margin-top:8px;border:1px solid var(--line2)}.plan.rc ul,.plan.rc ol{margin:4px 0;padding-left:20px}
+.plan{padding:12px;border-radius:12px;background:var(--bg);font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+.plan b{font-size:14px}
+.turnctx{font-size:12.5px;color:var(--mute);margin:0 0 10px;display:flex;gap:6px;align-items:center}
+.below{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:16px}
+.below .l{display:flex;flex-wrap:wrap;gap:10px}.below a.how{font-size:13px;color:var(--mute)}
+.shared{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--panel);box-shadow:var(--shadow);max-width:640px}
+.shared .h{font-size:12px;color:var(--mute);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.qbox{background:var(--panel);border-radius:16px;padding:18px;max-width:560px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);margin:6px 0}
+.card .qbox{box-shadow:none;border:1px solid var(--line);padding:12px}
+.qbox .qt{font-size:15px;font-weight:600}.qbox .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;border-bottom:0;padding:0;font-size:inherit}
+.qbox input{flex:1;min-width:150px;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.qbox .hint{font-size:13px;color:var(--mute);line-height:1.45}
+.sysnote{text-align:center;font-size:12.5px;color:var(--mute);margin:12px 0}.sysnote span{border:1px dashed var(--line2);border-radius:999px;padding:4px 12px}
+.live{font-size:13px;color:var(--mute);margin:8px 0}.live .d{margin:2px 0}
+.fallback{padding:16px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--mute)}
+.ctx{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:7px 13px;font-size:13px;min-height:36px}
+.seg button.on{background:var(--primary);color:#fff}
+@media (prefers-color-scheme:dark){.seg button.on{color:#10201a}}
+.sw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;min-height:36px}
+.sw input{appearance:none;width:32px;height:20px;border-radius:999px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--primary)}.sw input:checked::after{left:14px}
+.ctx .note{color:var(--mute);font-size:12.5px;flex-basis:100%}
+.ctx{flex-direction:column;align-items:stretch}
+.ctop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.custom{padding:7px 13px;font-size:13px;background:var(--unkbg);color:var(--ink);border-left:1px solid var(--line2)}
+.ctrls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:760px){.ctrls{grid-template-columns:1fr}}
+.ctrl{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.ctrl .cl{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.ctrl .csum{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctrl.off .csum{color:var(--unkic)}
+.swl::after{content:"Off";font-size:12px;color:var(--mute);min-width:22px;display:inline-block}.sw input:checked+.swl::after{content:"On";color:var(--primary)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.ed-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ed-tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;min-height:44px;cursor:pointer}
+.ed-tabs button.on{color:var(--primary);border-color:var(--primary)}
+.ed-row{display:grid;grid-template-columns:minmax(0,1fr) 72px 118px auto auto;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.ed-row input[type=text],.ed-row input[type=number],.ed-add input,.ed-search{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0;min-height:36px}
+.ed-row input:disabled{opacity:.45}.ed-row .nm{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.ed-row label{font-size:12.5px;color:var(--mute);display:flex;gap:4px;align-items:center;white-space:nowrap}
+@media (max-width:640px){.ed-row{grid-template-columns:1fr 70px 80px;}.ed-row label,.ed-row .rm{grid-column:auto}}
+.ed-add{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ed-add input{flex:1 1 120px}
+.ed-search{width:100%;margin:4px 0 8px}
+.eqlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px}
+.eqlist label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px}
+.prof{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer}
+.prof.sim{border-style:dashed}.simtag{font-size:11.5px;font-weight:700;color:var(--unkic);background:var(--unkbg);border-radius:6px;padding:1px 6px;margin-left:6px}
+.ops{font-size:13px;columns:2 220px;margin-top:6px}.ops div{break-inside:avoid;padding:2px 0}
+.chk{border:1px dashed var(--line2);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.rcbox{border:2px solid var(--swapic);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.card.chosen{outline:2px solid var(--primary)}
+.card.flash{animation:fl 1.6s ease}@keyframes fl{0%,60%{outline:3px solid var(--swapic)}100%{outline:0 solid transparent}}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px 12px;z-index:5}
+.bar form{max-width:1180px;margin:0 auto;display:flex;gap:8px}
+.bar input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);min-height:44px}
+.chips{max-width:1180px;margin:0 auto 8px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:13.5px;border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:8px 13px;color:var(--ink);min-height:36px}
+@media (max-width:640px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips .chip{flex:none}}
+.small{font-size:12.5px;color:var(--mute)}
+:root{--t-diet-bg:#E3EFE6;--t-diet:#24543A;--t-nut-bg:#E3ECF7;--t-nut:#1F4C85;--t-meth-bg:#F1ECE4;--t-meth:#5B4A33;--t-plan-bg:#ECE7F3;--t-plan:#4E3B7A;--t-req:#2F6B45}
+@media (prefers-color-scheme:dark){:root{--t-diet-bg:#20352A;--t-diet:#A8D5B8;--t-nut-bg:#1E2B3D;--t-nut:#A9C4EE;--t-meth-bg:#2E2920;--t-meth:#D9C7A8;--t-plan-bg:#2A2436;--t-plan:#C9B8EE;--t-req:#5FAF82}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.tag{font:inherit;font-size:12px;font-weight:700;letter-spacing:.02em;border-radius:6px;padding:0 8px;min-height:28px;min-width:34px;display:inline-flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;border:1.5px solid transparent;position:relative}
+.tag::before{content:"";position:absolute;inset:-8px -2px}  /* 44px touch target without a bigger chip */
+.tag abbr{text-decoration:none}
+.tag.f-diet{background:var(--t-diet-bg);color:var(--t-diet)}.tag.f-nutrition{background:var(--t-nut-bg);color:var(--t-nut)}
+.tag.f-method{background:var(--t-meth-bg);color:var(--t-meth)}.tag.f-planning{background:var(--t-plan-bg);color:var(--t-plan)}
+.tag.s-unconfirmed{background:var(--panel);border:1.5px dashed currentColor}
+.tag.s-page_says{background:var(--panel);border:1.5px dotted currentColor}
+.tag.req{background:var(--t-req);color:#fff;border-color:var(--t-req)}
+.tag.req.s-unconfirmed{background:var(--panel);color:var(--t-req);border:1.5px dashed var(--t-req)}
+.tag.k-missing{background:var(--greybg);color:var(--grey);text-decoration:line-through;border-color:transparent}
+.tag.more{background:none;border:1px solid var(--line2);color:var(--mute);font-weight:600}
+.tagkey{font-size:12px;color:var(--mute);background:none;border:0;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:28px}
+.pop{position:fixed;z-index:30;background:var(--panel);color:var(--ink);border-radius:12px;box-shadow:0 6px 28px rgba(0,0,0,.18);padding:14px;width:min(340px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.pop .row2{display:flex;gap:8px;flex-wrap:wrap}.pop .k{font-size:12px;color:var(--mute)}
+.inglist{list-style:none;margin:0;padding:0}.inglist li{padding:7px 0;border-bottom:1px solid var(--line)}.inglist li:last-child{border-bottom:0}
+.iline{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;font-size:14.5px}.iflags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:none;max-width:55%}
+.iflag{font:inherit;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;min-height:28px;cursor:pointer;border:1px solid}
+.f-conflict{background:var(--badbg);color:var(--bad);border-color:var(--bad)}.f-check{background:var(--unkbg);color:var(--unkic);border-color:var(--unk);border-style:dashed}
+.f-missing{background:var(--buybg);color:var(--buyic);border-color:var(--buy)}.ihave{font-size:12px;color:var(--haveic);padding:4px 0}
+.finfo{margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:13px}.ichoice,.iswap{margin-top:3px}.iswap .ic{width:13px;height:13px;vertical-align:-2px}
+.steps{margin:6px 0 0;padding-left:22px;font-size:14px;line-height:1.5}.steps li{margin:4px 0}
+details.sec>summary{cursor:pointer;list-style-position:outside}
+@media (max-width:640px){.iline{flex-direction:column;gap:4px}.iflags{max-width:none;justify-content:flex-start}}
+.keygrid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;font-size:13.5px}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(20,22,20,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:24px}
+.sheet{width:min(940px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--bg);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:18px}
+@media (max-width:640px){.scrim{align-items:flex-end;padding:0}.sheet{border-radius:18px 18px 0 0;max-height:92vh;padding:16px}}
+.sh-head{display:flex;gap:16px;align-items:center}
+.sh-head img,.sh-head .noimg{width:168px;height:112px;object-fit:cover;border-radius:12px;display:block;flex:none;background:var(--greybg)}
+@media (max-width:640px){.sh-head img,.sh-head .noimg{width:96px;height:72px}}
+.sh-head h2{margin:0;font-size:24px;letter-spacing:-.01em;line-height:1.2}
+@media (max-width:640px){.sh-head h2{font-size:19px}}
+.sh-head .facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2);margin-top:4px}
+.sh-cols{display:flex;gap:18px;align-items:flex-start}
+.sh-cols>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sh-cols .left{flex:0 0 340px}.sh-cols .right{flex:1}
+@media (max-width:760px){.sh-cols{flex-direction:column}.sh-cols .left{flex:none;width:100%}.sh-cols .right{width:100%}}
+.sec{background:var(--panel);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.sh-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:none}
+.sh-tabs button{font:inherit;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:9px 10px;min-height:52px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;color:var(--ink)}
+.sh-tabs button span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sh-tabs button.on{border:2px solid var(--primary);padding:8px 9px}.sh-tabs button.on b{color:var(--primary)}
+@media (max-width:640px){.sh-tabs button span{white-space:normal}}
+.ing-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr);grid-template-areas:"list conc" "ins ins";gap:16px}
+.g-list{grid-area:list;min-width:0}.g-ins{grid-area:ins;min-width:0}
+/* bottom-right of the ingredient area; pinned to the visible bottom while the list scrolls */
+.g-conc{grid-area:conc;align-self:end;min-width:0;position:sticky;bottom:0;z-index:1}
+.g-conc .sec{box-shadow:0 -6px 18px rgba(0,0,0,.06)}
+@media (max-width:760px){.ing-grid{grid-template-columns:1fr;grid-template-areas:"list" "conc" "ins"}.g-conc{position:static}.g-conc .sec{box-shadow:none}}
+.conc .cg{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-top:1px solid var(--line)}.conc .cg:first-of-type{border-top:0}
+.cgh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cgi{font:inherit;font-size:13.5px;display:flex;gap:8px;align-items:center;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;color:var(--ink);min-height:32px}
+.cgi:hover span:last-child{text-decoration:underline}
+.cst{font-size:11.5px;font-weight:700;border:1px solid;border-radius:999px;padding:1px 7px;flex:none}
+.inglist li.flash{animation:fl 1.6s ease}
+.sec h3{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);display:flex;align-items:center;gap:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.big{display:flex;align-items:baseline;gap:6px}.big b{font-size:40px;font-weight:700;letter-spacing:-.02em}
+.macro{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px}
+.item.buy{background:var(--buybg)}.item.swap{border:1px solid var(--line2)}
+.item .t{flex:1;min-width:0}.item .t div:first-child{font-size:14.5px;font-weight:600}.item .t .s{font-size:13px;color:var(--mute)}
+.strike{text-decoration:line-through;color:var(--mute);font-weight:400}
+.kchips{display:flex;flex-wrap:wrap;gap:6px}.kchip{font-size:13px;background:var(--chip);color:var(--chipink);border-radius:999px;padding:5px 10px}
+.kchip.low{background:var(--unkbg);color:var(--unkic)}.kchip.staple{background:transparent;border:1px dashed var(--line2);color:var(--mute)}
+.reas{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12.5px;margin-top:6px}
+.yes{color:var(--haveic)}.no{color:var(--bad)}.na{color:var(--mute)}
+.sh-foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.unavail{font-size:12.5px;color:var(--mute)}
+</style>
+<!-- visual direction (DESIGN_AUDIT.md, VISUAL_PRINCIPLES in AGENT_DECISIONS.md): on by default; ?design=classic shows the pre-audit look -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,750&display=swap">
+<script>(function(){var c="";try{c=new URLSearchParams(location.search).get("design")||""}catch(e){}if(c!=="classic")document.documentElement.classList.add("v2")})()</script>
+<style id="v2">
+/* ---- tokens: handoff palette kept; new = type scale, radii, spacing, one status language ---- */
+html.v2{--disp:"Bricolage Grotesque",Inter,system-ui,sans-serif;--r-card:16px;--r-ctl:10px;--r-pill:999px;
+ --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--paper:#FBFAF6;--focus:var(--primary)}
+html.v2 body{font-size:15px;font-feature-settings:"cv11","ss01"}
+html.v2 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+html.v2 input:not([type=checkbox]):not([type=radio]):focus-visible,html.v2 select:focus-visible{outline-offset:0}
+html.v2 .sw input:focus-visible{outline-offset:3px;border-radius:999px}
+html.v2 input:focus{border-color:var(--primary)}
+/* type: display face only on wordmark, empty-state invitation, dish titles, sheet title, big numerals */
+html.v2 header h1{font-family:var(--disp);font-weight:750;font-size:24px;letter-spacing:-.025em;color:var(--primary)}
+html.v2 header nav a.eng,html.v2 header nav .sep{display:none}
+html.v2 .title h3{font-family:var(--disp);font-weight:650;font-size:20px;line-height:1.18;letter-spacing:-.015em}
+html.v2 .sh-head h2{font-family:var(--disp);font-weight:700;font-size:30px;letter-spacing:-.025em;line-height:1.08}
+@media (max-width:640px){html.v2 .sh-head h2{font-size:22px}}
+html.v2 .nutg b,html.v2 .big b{font-family:var(--disp);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+html.v2 .nutg b{font-size:20px}html.v2 .big b{font-size:44px}
+html.v2 .nutg span,html.v2 .sec h3,html.v2 .active .ah,html.v2 .shared .h{font-size:11.5px;font-weight:650;letter-spacing:.07em;color:var(--ink2)}
+html.v2 .sec h3{font-size:12px}
+html.v2 .reply{font-size:17px;line-height:1.5;max-width:680px;color:var(--ink)}
+/* empty start: an invitation, not a blank page */
+html.v2 #chat:empty::before{content:"What are we cooking?";display:block;font-family:var(--disp);font-weight:700;font-size:clamp(30px,5vw,46px);letter-spacing:-.03em;line-height:1.05;margin:var(--s6) 0 var(--s2);color:var(--ink)}
+html.v2 #chat:empty::after{content:"Describe a craving, a dish or a constraint. Every suggestion is checked against the setup above: what you have, the tools in the kitchen, and who is cooking.";display:block;max-width:520px;color:var(--ink2);font-size:16px}
+/* setup: one quiet strip; switches stay visible, summaries stay readable */
+html.v2 .ctx{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);box-shadow:none;border:1px solid var(--line);background:var(--paper)}
+html.v2 .ctop{order:2;margin-left:auto;gap:var(--s2);flex:none;flex-wrap:nowrap}
+html.v2 .ctrls{order:1;display:flex;gap:var(--s2);flex:1 1 0;min-width:0}
+html.v2 .ctrl{flex:1 1 0;min-width:0;border-radius:var(--r-ctl);padding:3px 4px 3px 10px;background:var(--panel);gap:6px}
+html.v2 .ctrl .cl{line-height:1.2}
+html.v2 .ctrl .cl b{font-size:13px;font-weight:650;flex:none}
+html.v2 .ctrl .csum{font-size:12.5px}
+html.v2 .seg button{padding:6px 11px;font-size:12.5px;min-height:34px}
+html.v2 .seg button.on{background:var(--chip);color:var(--chipink);font-weight:650}
+html.v2 .ctx .note{order:3}
+@media (max-width:760px){html.v2 .ctx{padding:4px 10px 8px}html.v2 .ctop{order:0;margin-left:0;width:100%;padding-top:4px}
+ html.v2 .ctrls{flex-basis:100%;flex-direction:column;gap:0}
+ html.v2 .ctrl{flex:none;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:0;min-height:44px}
+ html.v2 .ctrl:last-child{border-bottom:0}
+ html.v2 .ctrl .cl{flex-direction:row;align-items:baseline;gap:8px}html.v2 .ctrl .btn.sm{min-height:40px}}
+/* cards: 3-up when there is room, 16:10 photos, even rhythm */
+html.v2 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--s5)}
+html.v2 .cards:has(>.card:only-child){grid-template-columns:minmax(0,460px)}
+html.v2 .cards:has(>.card:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,420px))}
+@media (max-width:700px){html.v2 .cards,html.v2 .cards:has(>.card:only-child),html.v2 .cards:has(>.card:nth-child(2):last-child){grid-template-columns:minmax(0,1fr)}}
+html.v2 .card{max-width:none;border-radius:var(--r-card);box-shadow:0 1px 0 var(--line),0 8px 24px rgba(31,36,32,.06)}
+html.v2 .photo{height:auto;aspect-ratio:16/10}
+html.v2 .photo,html.v2 .sh-head .noimg{background:repeating-linear-gradient(135deg,var(--greybg) 0 10px,color-mix(in srgb,var(--greybg) 70%,var(--bg)) 10px 20px)}
+html.v2 .photo .ph,html.v2 .sh-head .noimg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:var(--mute)}
+html.v2 .photo .ph .ic,html.v2 .sh-head .noimg .ic{width:22px;height:22px}
+html.v2 .body{padding:var(--s4) var(--s4) var(--s4);gap:var(--s3)}
+html.v2 .pill{font-size:12.5px;padding:5px 10px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+html.v2 .nut{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 12px}
+/* one status language: tone = colour + shape; links look like links */
+html.v2 .concerns li{font-size:13.5px;line-height:1.35}
+html.v2 .concerns a,html.v2 .ktext a{border-bottom:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+html.v2 .concerns a:hover,html.v2 .ktext a:hover{text-decoration-color:currentColor}
+html.v2 .c-tradeoff{color:var(--ink2)}
+html.v2 .iflag,html.v2 .cst,html.v2 .need{border-radius:var(--r-pill)}
+html.v2 .chk{border:1px solid var(--line);background:var(--paper);border-radius:var(--r-ctl)}
+html.v2 .btn{border-radius:var(--r-ctl)}
+html.v2 .btn.primary{box-shadow:0 1px 0 rgba(0,0,0,.08)}
+html.v2 .qbox .qt{font-family:var(--disp);font-weight:650;font-size:18px;letter-spacing:-.01em}
+/* sheet: header gets food-first weight, sections share card radius */
+html.v2 .sheet{background:var(--bg);padding:var(--s5) var(--s5) var(--s6)}
+html.v2 .sh-head img,html.v2 .sh-head .noimg{width:200px;height:125px;border-radius:var(--r-card)}
+@media (max-width:640px){html.v2 .sh-head{align-items:flex-start}html.v2 .sh-head img,html.v2 .sh-head .noimg{width:88px;height:88px}html.v2 .sheet{padding:var(--s4)}}
+html.v2 .sec{border-radius:var(--r-card);padding:var(--s4) var(--s4);box-shadow:0 1px 0 var(--line)}
+html.v2 .sh-tabs{display:flex;gap:var(--s1);border-bottom:1px solid var(--line);padding:0}
+html.v2 .sh-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;min-height:48px;padding:8px 14px 6px;flex:none}
+html.v2 .sh-tabs button.on{border:0;border-bottom:2px solid var(--primary);padding:8px 14px 6px}
+html.v2 .sh-tabs button b{font-weight:650}
+@media (max-width:640px){html.v2 .sh-tabs button{flex:1 1 0}}
+html.v2 .item{border-radius:var(--r-ctl)}
+html.v2 .histpanel,html.v2 .shared{border-radius:var(--r-card)}
+@media (prefers-reduced-motion:reduce){html.v2 *{animation:none!important;transition:none!important}}
+/* ---- RoboCasa: the verified-demo shortcut and the run view (#<sid>/robocasa/<cid>) ---- */
+.rcd{border:1px solid var(--line2);background:var(--paper);border-radius:var(--r-card);padding:16px 18px;margin:12px 0 4px;display:grid;gap:10px}
+.rcd.slim{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 14px;font-size:13.5px}
+.rcd.slim .btn{margin-left:auto}
+.rcd .eb{font-size:11.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--have)}
+.rcd h3{margin:0;font-family:var(--disp);font-weight:650;font-size:22px;letter-spacing:-.015em;line-height:1.15}
+.rcd .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rcd .two>div{border-radius:var(--r-ctl);padding:10px 12px;font-size:13.5px;background:var(--panel);border:1px solid var(--line)}
+.rcd .two b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.rcd .no b{color:var(--buyic)}.rcd .yes b{color:var(--have)}
+.rcd details{font-size:13.5px}.rcd summary{cursor:pointer;font-weight:600;min-height:28px}
+.rcd ul{margin:6px 0;padding-left:20px}.rcd dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 0;font-size:13px}.rcd dt{color:var(--mute)}.rcd dd{margin:0}
+.rcd .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (max-width:640px){.rcd .two{grid-template-columns:1fr}}
+body.rv-on .wrap,body.rv-on .bar{display:none}
+#rcv{max-width:1180px;margin:0 auto;padding:0 24px 80px}
+@media (max-width:640px){#rcv{padding:0 16px 60px}}
+.rv-top{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:2px 0 4px;font-size:13px}
+.rv-top nav{margin-left:auto;display:flex;gap:6px 16px;flex-wrap:wrap}
+.rv-head{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+.rv-head h2{font-family:var(--disp);font-weight:700;font-size:clamp(24px,3.6vw,36px);letter-spacing:-.028em;line-height:1.04;margin:0}
+.rv-var{grid-column:1/-1;font-size:13.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.rv-tag{font-size:12px;font-weight:650;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--chipink)}
+.rv-tag.warn{background:var(--unkbg);color:var(--unkic)}.rv-tag.bad{background:var(--badbg);color:var(--bad)}
+.rv-ctl{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;justify-content:flex-end}
+.rv-num{font-variant-numeric:tabular-nums;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);line-height:1.1}
+.rv-num b{display:block;font-family:var(--disp);font-size:24px;letter-spacing:-.01em;text-transform:none;color:var(--ink);font-weight:650}
+.btn.stop{border-color:var(--bad);color:var(--bad)}.btn.stop.arm{background:var(--bad);color:#fff}
+/* the signature: the pipeline as a track of six stages, shape + colour + word per status */
+.rail{list-style:none;margin:6px 0 18px;padding:12px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.rail li{position:relative;padding-right:10px;min-width:0}
+.rail li::after{content:"";position:absolute;top:14px;left:34px;right:4px;height:2px;border-radius:2px;background:var(--line)}
+.rail li:last-child::after{display:none}
+.rail li.s-completed::after{background:var(--have)}
+.rail a{display:block;text-decoration:none;color:inherit;border-radius:8px}
+.rail .nd{position:relative;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);background:var(--panel);color:var(--mute);font-weight:700;font-size:12.5px}
+.rail .nd .ic{width:15px;height:15px;stroke-width:2.6}
+.rail b{display:block;margin-top:7px;font-size:13px;font-weight:650;color:var(--ink);line-height:1.2}
+.rail em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-top:2px;color:var(--mute)}
+.rail small{display:block;font-size:12px;color:var(--mute);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-waiting .nd{border-style:dashed}
+.s-completed .nd{background:var(--have);border-color:var(--have);color:#fff}.s-completed em{color:var(--have)}
+.s-running .nd{border-color:color-mix(in srgb,var(--primary) 25%,transparent);color:var(--primary)}.s-running em{color:var(--primary)}
+.s-running .nd::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid transparent;border-top-color:var(--primary);animation:rvspin 1s linear infinite}
+.s-blocked .nd{background:var(--buybg);border-color:var(--buy);color:var(--buyic)}.s-blocked em{color:var(--buyic)}
+.s-failed .nd{background:var(--bad);border-color:var(--bad);color:#fff}.s-failed em{color:var(--bad)}
+.s-review em{color:var(--unkic)}
+@keyframes rvspin{to{transform:rotate(360deg)}}
+@media (max-width:760px){.rail{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}.rail li:nth-child(3)::after{display:none}}
+.rv-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.rv-grid{grid-template-columns:minmax(0,1fr)}}
+.rv-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);padding:16px 18px}
+.rv-card h4,.rv-sec>h3{margin:0 0 8px;font-size:12px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.rv-sec{margin-top:22px}
+.rv-sec>h3{display:flex;gap:10px;align-items:baseline}.rv-sec>h3 span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--mute)}
+.cam{border-radius:var(--r-card);overflow:hidden;background:#0E100F;position:relative;color:#E9EDE9}
+.cam .lbl{position:absolute;top:10px;left:10px;z-index:2;font-size:11px;font-weight:750;letter-spacing:.09em;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.66);display:flex;gap:7px;align-items:center}
+.cam .lbl i{width:8px;height:8px;border-radius:50%;background:#9AA39C}.cam .lbl.live i{background:#FF4D3D;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.cam .frame{position:relative;overflow:hidden;aspect-ratio:2000/520}
+.cam .frame img,.cam .frame video{display:block;width:100%;height:auto}
+.cam .frame.crop{aspect-ratio:640/448}.cam .frame.crop img,.cam .frame.crop video{position:absolute;width:275%;max-width:none;left:0;top:-7.14%}
+.cam .frame.crop.robot img,.cam .frame.crop.robot video{left:-100%}
+.cam .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:14px;color:#B9C1BA}
+.cam .bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#161917;font-size:12.5px;color:#B9C1BA;flex-wrap:wrap}
+.cam .seg2 button{background:none;border:1px solid #39403B;color:#DCE2DD;border-radius:8px;padding:4px 10px;min-height:30px;font-size:12.5px}
+.cam .seg2 button.on{background:#2B332E;border-color:#56635A}
+.now h3{margin:2px 0 8px;font-family:var(--disp);font-weight:650;font-size:21px;letter-spacing:-.015em;line-height:1.2}
+.now .last{display:flex;gap:8px;font-size:13.5px;padding:8px 10px;border-radius:var(--r-ctl);background:var(--bg)}
+.mk{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--have);color:#fff}
+.mk.no{background:var(--bad)}.mk.wait{background:none;border:2px dashed var(--line2);color:var(--mute)}
+.pl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px;counter-reset:pl}
+.pl li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:6px 8px;border-radius:8px;color:var(--ink2)}
+.pl li i{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:700}
+.pl li.done i{background:var(--have);border-color:var(--have);color:#fff}.pl li.cur{background:var(--chip);color:var(--ink)}.pl li.cur i{border-color:var(--primary);color:var(--primary)}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.nums div{background:var(--bg);border-radius:var(--r-ctl);padding:8px 10px}
+.vchk{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.vchk li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.acts2{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.acts2 details{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-ctl)}
+.acts2 summary{display:flex;gap:10px;align-items:center;padding:8px 12px;cursor:pointer;min-height:44px;font-size:13.5px;list-style:none}
+.acts2 summary::-webkit-details-marker{display:none}
+.acts2 summary code{font-size:12.5px;background:var(--chip);color:var(--chipink);padding:2px 7px;border-radius:6px;flex:none}
+.acts2 summary .t{color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px;flex:none;width:52px}
+.acts2 summary .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.absb,.phyb{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:2px 6px;border-radius:5px}
+.absb{background:#6b3fa0;color:#fff}.phyb{border:1px solid var(--line2);color:var(--mute);font-weight:600}
+.rcd.abs{border-left:4px solid #6b3fa0}
+.acts2 .in{padding:0 12px 12px;display:grid;gap:8px;font-size:13px}
+.cell small{display:block;font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.cell pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);border-radius:8px;padding:8px 10px;max-height:320px;overflow:auto}
+.cell.bad pre{background:var(--badbg)}
+.rv-st{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);margin-top:8px}
+.rv-st>summary{display:flex;gap:12px;align-items:center;padding:12px 16px;cursor:pointer;min-height:52px;list-style:none}
+.rv-st>summary::-webkit-details-marker{display:none}
+.rv-st>summary b{font-size:15px}.rv-st>summary span{font-size:13px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-st>summary .nd{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:2px solid var(--line2);position:relative}
+.rv-st .in{padding:0 16px 16px;font-size:13.5px;display:grid;gap:10px}
+.rv-st ul,.rv-st ol{margin:0;padding-left:20px}.rv-st li{margin:2px 0}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:13px}.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
+.tb{width:100%;border-collapse:collapse;font-size:13px}.tb td,.tb th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}.tb th{font-size:11.5px;color:var(--mute);font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.how{font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.how.exact,.how.kept{background:var(--chip);color:var(--chipink)}.how.adapted,.how.stand_in,.how.quantity,.how.merged,.how.form{background:var(--swapbg);color:var(--swapic)}
+.how.omitted{background:var(--greybg);color:var(--grey)}.how.abstract,.how.prep_assumption{background:#efe6f8;color:#5a2f8c}.how.portion,.how.note{background:var(--chip);color:var(--chipink)}.how.blocked{background:var(--badbg);color:var(--bad)}
+.review{border:2px solid var(--primary);border-radius:var(--r-card);padding:16px 18px;background:var(--panel);display:grid;gap:10px}
+.review h4{margin:0;font-family:var(--disp);font-size:20px;font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--ink)}
+.review ol{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14px}
+.review label{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600;padding:10px 12px;border-radius:var(--r-ctl);background:var(--chip);cursor:pointer}
+.review label input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--primary)}
+.rv-err{border-radius:var(--r-ctl);background:var(--badbg);color:var(--bad);padding:10px 14px;font-size:14px;margin:8px 0}
+.rv-warn{border-radius:var(--r-ctl);background:var(--unkbg);color:var(--unkic);padding:10px 14px;font-size:14px;margin:8px 0}
+.rcs{font-size:12.5px;border-radius:8px;padding:5px 9px;display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.rcs b{font-weight:650}.rcs span{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.rcs.ok{background:var(--chip);color:var(--chipink)}.rcs.ok2{background:var(--swapbg);color:var(--swapic)}.rcs.mid{background:var(--unkbg);color:var(--unkic)}.rcs.no{background:var(--badbg);color:var(--bad)}
+.rcno{margin-top:14px}.rcno>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center;color:var(--ink2)}.rcno .cards{margin-top:8px}
+.rv-prev{border:1px dashed var(--line2);border-radius:var(--r-card);padding:14px 16px;background:var(--paper)}
+.rv-prev .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+@media (prefers-color-scheme:dark){html.v2{--paper:#1A1A17}}
+</style>
+</head>
+<body>
+<header><h1>ChefBot</h1>
+<nav><a class="eng" href="/app">Pipeline view (baseline)</a><span class="sep"> · </span><a class="eng" href="/">Trace view</a><span class="sep"> · </span><a id="flowlink" href="/flow">See how this worked</a></nav></header>
+<div class="wrap">
+ <div class="ctx" id="ctx" role="group" aria-label="What to check recommendations against">
+  <div class="ctop"><div class="seg" role="group" aria-label="Presets"><button type="button" data-mode="setup">Use my setup</button><button type="button" data-mode="free">Free thinking</button><span class="custom" id="custom" hidden>Custom</span></div>
+   <button class="btn quiet sm" id="new" type="button">New chat</button></div>
+  <div class="ctrls">
+   <div class="ctrl" data-k="inventory"><div class="cl"><b>Ingredients</b><span class="csum" id="sum-inventory"></span></div>
+    <label class="sw" title="Check against food I have"><input type="checkbox" data-k="inventory" checked aria-label="Ingredients: check against food I have"><span class="swl"></span></label>
+    <button class="btn quiet sm" type="button" data-edit="ingredients">Edit</button></div>
+   <div class="ctrl" data-k="equipment"><div class="cl"><b>Equipment</b><span class="csum" id="sum-equipment"></span></div>
+    <label class="sw" title="Check against my kitchen tools"><input type="checkbox" data-k="equipment" checked aria-label="Equipment: check against my kitchen tools"><span class="swl"></span></label>
+    <button class="btn quiet sm" type="button" data-edit="equipment">Edit</button></div>
+   <div class="ctrl" data-k="robot"><div class="cl"><b>Who's cooking</b><span class="csum" id="sum-robot"></span></div>
+    <label class="sw" title="Check human or robot capabilities"><input type="checkbox" data-k="robot" checked aria-label="Who's cooking: check human or robot capabilities"><span class="swl"></span></label>
+    <button class="btn quiet sm" type="button" data-edit="cook">Edit</button></div>
+  </div>
+  <span class="note" id="ctxnote"></span></div>
+ <div id="rcdemo" hidden></div>
+ <div id="active" class="active" aria-live="polite" hidden></div>
+ <div id="histbar" class="histbar" hidden></div>
+ <div id="histpanel" class="histpanel" hidden role="region" aria-label="Earlier conversation"></div>
+ <div id="chat"></div>
+</div>
+<section id="rcv" hidden aria-label="RoboCasa run"></section>
+<div class="bar">
+ <div class="chips" id="chips"></div>
+ <form id="f"><input id="q" placeholder="What would you like to cook? e.g. something heavy and easy to make" autocomplete="off"><button class="btn primary" id="go">Send</button></form>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(p,b){const r=await fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});
+ let j;try{j=await r.json()}catch(_){j={error:`HTTP ${r.status}`}}if(!r.ok)throw new Error(j.error||r.status);return j}
+// errors go to the trace view (ui_errors.jsonl, shown in /flow), never raw to the user
+function logError(where,e,card){try{console.warn("[chefbot]",where,e);fetch("/api/agent/client_error",{method:"POST",headers:{"Content-Type":"application/json"},
+ body:JSON.stringify({session_id:SID,where,error:String(e&&e.message||e),card})})}catch(_){}}
+let CURW=null,VIEW=null,CURPOS=0,ACTIVE=null;
+let RESTORING=false,SID=null,BUSY=false,CTX={inventory:true,equipment:true,robot:true},SETUP=null,CARRY=false,LASTTURN=0;
+const CARDS={};          // "t<turn>/<id>" -> {c, turn, swap: checked swap in use or null}
+const CTXL={inventory:"ingredients on hand",equipment:"kitchen equipment",robot:"cook/robot abilities"};
+const PLAIN={inventory:"what you have",equipment:"your equipment",robot:"who's cooking"};
+const SV=(p,l)=>`<svg class="ic" viewBox="0 0 24 24" ${l?`role="img" aria-label="${l}"`:'aria-hidden="true"'}>${p}</svg>`;
+const P={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/>',
+ pot:'<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h20"/>',leaf:'<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19l7-7"/>',
+ cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12L22 7H6"/>',swap:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+ ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',check:'<path d="M5 12l5 5L20 7"/>',alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01"/>',shuffle:'<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+ cols:'<path d="M4 5h6v14H4zM14 5h6v14h-6z"/>',steps:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ dash:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-8 7"/>'};
+const BADGE_IC={ready:"check",swap:"swap",buy:"cart",check:"help",blocked:"ban",unchecked:"dash",partial:"dash"};
+const CHIPS=["Different options","Something lighter","No oven","Make it vegetarian"];
+async function init(){
+ try{SETUP=await api("/api/agent/setup")}catch(e){logError("setup",e)}
+ $("#chips").innerHTML=CHIPS.map(c=>`<button class="chip" type="button">${esc(c)}</button>`).join("");
+ $("#chips").onclick=e=>{if(e.target.matches(".chip")&&SID)send(e.target.textContent)};
+ $("#f").onsubmit=e=>{e.preventDefault();send()};
+ // New chat keeps the saved setup (carried into the new conversation as its first revision) and the switches
+ $("#new").onclick=()=>{if(BUSY)return;SID=null;CARRY=!!(SETUP&&SETUP.rev);LASTTURN=0;$("#chat").innerHTML="";CURW=null;VIEW=null;ACTIVE=null;drawActive();drawHist();history.replaceState(null,"","#");setFlow();drawCtx()};
+ $("#ctx").addEventListener("click",e=>{const ed=e.target.closest("[data-edit]");if(ed){openSetup(ed.dataset.edit);return}
+  const b=e.target.closest(".seg button");if(!b)return;const v=b.dataset.mode=="setup";changeCtx({inventory:v,equipment:v,robot:v})});
+ $("#ctx").addEventListener("change",e=>{if(e.target.dataset.k)changeCtx({...CTX,[e.target.dataset.k]:e.target.checked})});
+ drawCtx();
+ $("#q").focus();
+ const [sid,tt,cc]=location.hash.slice(1).split("/");
+ if(/^[\w-]+$/.test(sid||"")){try{const S=await api("/api/agent/session/"+sid);if(S.turns&&S.turns.length){RESTORING=true;SID=sid;
+  try{SETUP=await api("/api/agent/setup/"+sid)}catch(e){logError("setup",e)}
+  CTX=S.context||CTX;drawCtx();setFlow();
+  for(const t of S.turns){newTurn(t.action?actionText(t.action):t.message,t.action?"action":"message",t.turn);
+   if(t.action)note(actionText(t.action));else add(`<span class="bubble">${esc(t.message)}</span>`,"user");if(t.result)show(t.result);settle()}
+  for(const s of S.selections||[]){const el=document.getElementById(`card-t${s.after_turn}-${s.id}`);if(el&&s.result){el.classList.add("chosen");drawPlan(el.querySelector(".seldiv"),s.result)}}
+  RESTORING=false;
+  // a card or trace link (/chat#sid/t3/<card>) opens that turn, even when it is now in the history
+  const tn=tt&&/^t\d+$/.test(tt)?+tt.slice(1):null;
+  if(tn&&tn!=+(latestTurn()||{dataset:{}}).dataset.turn)openTurn(tn,false);
+  if(tt&&cc&&tt!="robocasa"){const el=document.getElementById(`card-${tt}-${cc}`);if(el){el.scrollIntoView({block:"center"});el.classList.add("flash")}}
+  else if(!tn)window.scrollTo(0,0)}
+  else if(S.id){SID=sid;try{SETUP=await api("/api/agent/setup/"+sid)}catch(e){logError("setup",e)}CTX=S.context||CTX;drawCtx();setFlow()}}   // no message yet: its setup
+ catch(e){RESTORING=false;logError("restore",e);note("Couldn't restore this conversation. Start a new chat or reload.")}}
+ // a run view link (/chat#<sid>/robocasa/<cid>) reconnects to that recipe's run, even in a conversation with no turns
+ if(tt=="robocasa"&&cc&&/^[\w-]+$/.test(sid||"")&&/^[\w-]+$/.test(cc)){
+  if(!SID){SID=sid;try{SETUP=await api("/api/agent/setup/"+sid)}catch(e){logError("setup",e)}drawCtx();setFlow()}
+  openRun(sid,cc,false)}
+ drawDemo();
+}
+function setFlow(){$("#flowlink").href=SID?`/flow#${SID}`:"/flow"}
+function offList(ctx){return Object.keys(ctx||{}).filter(k=>ctx[k]===false)}
+function profOf(name){return ((SETUP||{}).profiles||[]).find(p=>p.name==name)}
+function cookName(name){const p=profOf(name);if(!p)return name||"cook";return p.kind=="human"?"Human cook":p.environment=="simulation"?`${name} (simulation)`:`${name} robot`}
+function drawCtx(){
+ const all=Object.values(CTX).every(Boolean),none=!Object.values(CTX).some(Boolean);
+ document.querySelectorAll("#ctx .seg button").forEach(b=>b.classList.toggle("on",b.dataset.mode=="setup"?all:none));
+ $("#custom").hidden=all||none;
+ document.querySelectorAll("#ctx input[data-k]").forEach(i=>{i.checked=CTX[i.dataset.k];i.closest(".ctrl").classList.toggle("off",!CTX[i.dataset.k])});
+ const K=(SETUP||{}).kitchen||{},n=x=>`${x} item${x==1?"":"s"}`;
+ const sum={inventory:n((K.ingredients||[]).length),equipment:n((K.equipment||[]).length),robot:cookName((SETUP||{}).profile)};
+ for(const k in sum)$("#sum-"+k).textContent=`${CTX[k]?"On":"Off"} · ${sum[k]}${CTX[k]?"":" saved"}`;
+ const off=offList(CTX).map(k=>CTXL[k]);
+ const src=SETUP?(SETUP.rev?`your saved setup (revision ${SETUP.rev}${CARRY?", carried into this new chat":""})`:`the example setup ${SETUP.base}`):"the example setup";
+ $("#ctxnote").textContent=off.length?`Not checked: ${off.join(", ")}. Your saved setup is kept; what you say still counts ("no oven", "use my spinach"), and so do your requirements. Cooking plans made now are exploratory.`:
+  `Options are checked against ${src}.`}
+function diffText(d){d=d||{};const j=(a,k)=>a.slice(0,k).join(", ")+(a.length>k?` +${a.length-k}`:"");
+ const p=[d.ingredients_removed&&d.ingredients_removed.length?`removed ${j(d.ingredients_removed,4)}`:"",d.ingredients_added&&d.ingredients_added.length?`added ${j(d.ingredients_added,4)}`:"",
+  d.ingredients_changed&&d.ingredients_changed.length?`changed ${j(d.ingredients_changed,4)}`:"",d.equipment_removed&&d.equipment_removed.length?`equipment removed ${j(d.equipment_removed,3)}`:"",
+  d.equipment_added&&d.equipment_added.length?`equipment added ${j(d.equipment_added,3)}`:"",d.staples_changed&&d.staples_changed.length?"staples changed":"",d.cook?`cook ${cookName(d.cook.to)}`:""].filter(Boolean);
+ return p.join("; ")||"no changes"}
+function actionText(a){if(a.type=="setup")return `Saved setup revision ${a.rev} (${diffText(a.diff)}): rechecking the options`;
+ const ch=a.changes||{};return "Switched "+Object.keys(ch).map(k=>`${CTXL[k]} ${ch[k]?"on":"off"}`).join(", ")+": rechecking the options"}
+function note(t){return add(`<div class="sysnote"><span>${esc(t)}</span></div>`)}
+async function changeCtx(next){
+ if(BUSY){drawCtx();return}
+ const prev=CTX;CTX={...next};drawCtx();
+ if(!SID)return;
+ try{const r=await api("/api/agent/context",{session_id:SID,context:CTX});CTX=r.context;drawCtx();
+  if(!r.job)return;BUSY=true;$("#go").disabled=true;if(VIEW!=null)backToCurrent(true);newTurn(actionText({changes:r.changes}),"action");note(actionText({changes:r.changes}));
+  const live=add(`<div class="live">Rechecking…</div>`);
+  try{const res=await poll(r.job,live);live.remove();show(res)}catch(e){logError("context turn",e);live.innerHTML=`<span class="small">Couldn't recheck the options. Try the switch again.</span>`}
+  finally{BUSY=false;$("#go").disabled=false}
+ }catch(e){logError("context",e);CTX=prev;drawCtx();note("Couldn't change the switches. Try again.")}}
+function add(html,cls){const d=document.createElement("div");d.className="msg "+(cls||"");d.innerHTML=html;(CURW||newTurn("",null)).appendChild(d);
+ if(!RESTORING)d.scrollIntoView({behavior:"smooth",block:"end"});return d}
+async function poll(job,live){
+ for(;;){await new Promise(z=>setTimeout(z,600));const j=await api("/api/agent/job/"+job);
+  if(live)live.innerHTML=progressHtml(j.events||[])+`<div class="small">working… ${j.elapsed_s}s</div>`;
+  if(j.status!="running"){if(j.status=="error")throw new Error(j.error);return j.result}}}
+function progressHtml(evs){
+ const dec=evs.filter(e=>e.stage=="decision").slice(-1);
+ return dec.map(e=>`<div class="d">${esc(e.summary.slice(0,160))}</div>`).join("")}
+async function send(text){
+ const m=(text??$("#q").value).trim();if(!m||BUSY)return;BUSY=true;$("#go").disabled=true;if(text==null)$("#q").value="";
+ if(VIEW!=null)backToCurrent(true);
+ newTurn(m,"message");add(`<span class="bubble">${esc(m)}</span>`,"user");
+ const live=add(`<div class="live">Thinking…</div>`);
+ try{
+  if(!SID&&CARRY&&SETUP&&SETUP.rev){        // a new chat starts from the saved setup, recorded as its revision 1
+   const st=await api("/api/agent/setup",{kitchen:SETUP.kitchen,profile:SETUP.profile,base:SETUP.base,note:"carried over from the previous chat",context:CTX});
+   SETUP=st;SID=st.session_id;CARRY=false}
+  const r=await api("/api/agent/turn",{session_id:SID,message:m,kitchen:(SETUP||{}).base||"home_v1",profile:(SETUP||{}).profile||"home_cook",context:CTX});
+  SID=r.session_id;history.replaceState(null,"","#"+SID);setFlow();
+  const res=await poll(r.job,live);live.remove();show(res);
+ }catch(e){logError("turn",e);live.innerHTML=`<span class="small">Something went wrong while finding options. Send the message again.</span>`}
+ finally{BUSY=false;$("#go").disabled=false;$("#q").focus()}
+}
+// ---------- clarification: buttons + one line saying what the extra choice does
+function qHtml(q,scope){
+ if(!q)return"";
+ const hint=q.kind=="fact"?`"Not sure" keeps this unchecked: nothing is assumed, and the option stays marked as not confirmed.`:
+  `"Either" or "Both" keeps both open.`;
+ return `<div class="qbox" data-q="${esc(q.text)}" data-scope="${esc(scope||"")}"><div class="qt">${esc(q.text)}</div><div class="row">
+  ${q.options.map((o,i)=>`<button type="button" class="btn ${i==0?"primary":"quiet"} qa" data-a="${esc(o)}">${esc(o)}</button>`).join("")}
+  ${q.extra.map(o=>`<button type="button" class="btn quiet qa" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+  <div class="row"><input placeholder="or type an answer" aria-label="type an answer"></div>
+  <div class="hint">${esc(q.detail||hint)}</div></div>`}
+function answer(qel,a){const sc=qel.dataset.scope;send(`${a} (answering "${qel.dataset.q}"${sc?` for ${sc}`:""})`)}
+document.addEventListener("click",e=>{const b=e.target.closest(".qbox .qa");if(b)answer(b.closest(".qbox"),b.dataset.a)});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.matches(".qbox input")&&e.target.value.trim()){e.preventDefault();answer(e.target.closest(".qbox"),e.target.value.trim())}});
+// ---------- what the person asked for: chips only (check counts live in the trace view)
+function needsHtml(rows,cards){
+ if(!rows)return"";
+ const ic=x=>/vegetarian|vegan/i.test(x.text)?P.leaf:x.id=="servings"?P.users:x.id=="time"?P.clock:null;
+ const chips=rows.filter(x=>x.force!="off").map(x=>`<span class="need">${ic(x)?SV(ic(x)):""}${x.force=="hard"?`<span class="must">Must</span>`:""}${esc(x.text)}</span>`);
+ const off=rows.filter(x=>x.force=="off").map(x=>`<span class="need off">${SV(P.dash)}${esc(x.text)}: not checked</span>`);
+ return `<div class="needs">${chips.join("")}${off.join("")}<button class="need add" type="button" onclick="$('#q').focus();$('#q').placeholder='Add a need, e.g. no oven, under 30 minutes'">+ Add a need</button></div>`}
+// ---------- readiness: from the card's own record; older records get a reduced, honest version
+function readinessOf(c){
+ if(c.readiness)return c.readiness;
+ const ctx=c.context||{inventory:true,equipment:true,robot:true},k=c.kitchen||{counts:{}},n=k.counts||{};
+ const inv=ctx.inventory!==false;
+ const kitchen=inv?{checked:true,partial_record:true,have:null,buy:n.missing||0,unknown:n.quantities||0,swaps_checked:0}:{checked:false};
+ const unconf=Object.entries(c.constraint_status||{}).filter(([,v])=>v!="pass").length;
+ let badge;
+ if(ctx.equipment!==false&&(n.equipment||0)&&c.dimensions&&c.dimensions.equipment=="fail")badge={kind:"blocked",text:"Not possible here"};
+ else if(!inv)badge={kind:"unchecked",text:"Kitchen not checked"};
+ else if(kitchen.buy)badge={kind:"buy",text:`Buy ${kitchen.buy}`};
+ else if(kitchen.unknown||unconf||c.label!="eligible")badge={kind:"check",text:"Check first"};
+ else if(offList(ctx).length)badge={kind:"partial",text:"Ingredients on hand"};
+ else badge={kind:"ready",text:"Ready to cook"};
+ return {badge,kitchen,diets:[],legacy:true}}
+function readinessWithSwap(key){const e=CARDS[key];return e&&e.swap?e.swap.readiness_after:readinessOf(e.c)}
+function badgeHtml(rd){const b=rd.badge;return `<span class="pill tl k-${b.kind}" title="${esc(b.why||"")}">${SV(P[BADGE_IC[b.kind]])}${esc(b.text)}</span>`}
+function dietHtml(rd){
+ const ok=(rd.diets||[]).filter(d=>d.status=="pass");
+ if(!ok.length)return"";
+ const lbl=ok.map(d=>d.value.replace(/_/g,"-")).map(v=>v[0].toUpperCase()+v.slice(1));
+ return `<span class="pill tr k-ready" title="Checked: ${esc(lbl.join(", "))}">${SV(P.leaf)}${esc(lbl.join(" · "))}</span>`}
+function kbarHtml(rd,c,turn){
+ const k=rd.kitchen||{};const ev=c.check_event;const href=ev&&SID?`/flow#${SID}/${ev.turn}/${ev.event}`:"";
+ const link=t=>href?`<a href="${href}" title="the check behind this">${t}</a>`:t;
+ if(!k.checked)return `<div class="kbar"><div class="segs"><i class="s-off" style="flex:1"></i></div><div class="ktext">${SV(P.dash)} Ingredients switch was off, so nothing is marked missing</div></div>`;
+ const have=k.have==null?null:(k.have||0)+(k.alternatives||0),sw=k.swaps_checked||0,buy=k.buy||0,unk=k.unknown||0;
+ const segs=[[have||0,"s-have"],[sw,"s-swap"],[buy,"s-buy"],[unk,"s-unk"]].filter(([n])=>n>0);
+ const parts=[have==null?null:`${have} in your kitchen`,sw?`${sw} swap${sw>1?"s":""}`:null,buy?`${buy} to buy`:have!=null?"nothing to buy":null,unk?`${unk} amount${unk>1?"s":""} unknown`:null].filter(Boolean);
+ const legacy=have==null?` <span class="small" title="This result was saved before ChefBot recorded what you already have; only missing items were stored.">· what you have wasn't saved for this earlier result</span>`:"";
+ return `<div class="kbar"><div class="segs" aria-hidden="true">${segs.map(([n,cl])=>`<i class="${cl}" style="flex:${n}"></i>`).join("")||'<i class="s-off" style="flex:1"></i>'}</div>
+  <div class="ktext">${link(esc(parts.join(" · ")))}${legacy}</div></div>`}
+function nutHtml(n,key){
+ if(n===undefined)return `<div class="nut" data-nutfor="${esc(key)}"><div class="small">Loading nutrition…</div></div>`;
+ if(!n)return `<div class="nut"><div class="nutg">${["kcal","Protein","Carbs","Fiber"].map(l=>`<div><b class="na">—</b><span>${l}</span></div>`).join("")}</div>
+  <div class="prov"><span class="dot none"></span>Not published by the recipe page · not estimated</div></div>`;
+ const v=key=>n.values.find(x=>x.key==key);const f=x=>x&&x.amount!=null?`${fmtAmt(x.amount,x.unit,x.key)}${x.key=="calories"?"":esc(x.unit||"")}`:x?esc(x.raw):null;
+ const cells=[["calories","kcal"],["proteinContent","Protein"],["carbohydrateContent","Carbs"],["fiberContent","Fiber"]].map(([k,l])=>{const t=f(v(k));return `<div><b class="${t?"":"na"}">${t||"—"}</b><span>${l}</span></div>`});
+ return `<div class="nut"><div class="nutg">${cells.join("")}</div><div class="prov"><span class="dot src"></span>${esc(n.basis.replace(" as published by the page",""))} · from the recipe page (${esc(n.source)})</div></div>`}
+function fmtNum(x){return Math.abs(x-Math.round(x))<.05?String(Math.round(x)):x.toFixed(1)}
+// display rounding only (stored values are unchanged): kcal and mg whole numbers, grams to 0.1 under 10 g
+function fmtAmt(x,unit,key){if(key=="calories"||/^(mg|kcal)$/i.test(unit||""))return String(Math.round(x));return Math.abs(x)<10?fmtNum(x):String(Math.round(x))}
+function concernsHtml(list){
+ const keep=(list||[]).filter(x=>!(x.dimension=="inventory"&&x.group!="tradeoff"));   // the kitchen bar shows these
+ if(!keep.length)return"";
+ const ic={problem:P.alert,check:P.help,tradeoff:P.swap};
+ return `<ul class="concerns">${keep.slice(0,3).map(x=>{const ev=x.check_event;const href=ev&&SID?`/flow#${SID}/${ev.turn}/${ev.event}`:"";
+  const lab={problem:"Problem",check:"To check",tradeoff:"Tradeoff"}[x.group];
+  return `<li class="c-${x.group}">${SV(ic[x.group],lab)}<span><span class="small" style="color:inherit">${lab}:</span> ${href?`<a href="${href}" title="the check behind this">${esc(x.text)}</a>`:esc(x.text)}</span></li>`}).join("")}${keep.length>3?`<li class="small">+${keep.length-3} more in Swaps &amp; details</li>`:""}</ul>`}
+// ---------- recipe tags (HANDOFF §5a): fact, verification state, asked-for, kitchen availability are separate fields
+const TSTATE={confirmed:"confirmed",unconfirmed:"not confirmed",page_says:"the recipe page says so; not checked by ChefBot",not_met:"not met",fail:"conflicts"};
+const TPHRASE=t=>({HP:"high protein (at least 25 g protein per serving)",HF:"high fiber (at least 8 g fiber per serving)",LC:"low carb (at most 20 g net carbs per serving)",
+ LS:"lower sodium (at most 600 mg sodium per serving)",OP:"a one-pot recipe",AF:"made in an air fryer",PC:"made in a pressure cooker",SC:"made in a slow cooker",
+ NC:"a no-cook recipe",Q:"ready in 30 minutes or less, waits included",MP:"good for meal prep",FM:"freezer friendly",KF:"kid friendly"}[t.code]||t.name.toLowerCase());
+const KITCHEN_TXT={available:"checked: your kitchen has it",missing:"checked: your kitchen doesn't list it",unknown:"checked: not listed, and the kitchen list may be incomplete",
+ not_assessed:"not assessed (equipment switch off)",not_modeled:"not checked: the equipment checker doesn't model this appliance, so this tag only says the recipe uses one"};
+function tagLabel(t){return `${t.name}: ${TSTATE[t.state]||t.state}${t.requested?`; you asked for this (${t.requested=="require"?"required":"preferred"})`:""}${t.kitchen=="missing"?"; not in your kitchen":t.kitchen?"; your equipment "+(t.kitchen=="available"?"has it":"not checked"):""}`}
+function tagHtml(t,key,i){
+ const cls=["tag","f-"+t.family,"s-"+t.state,t.requested?"req":"",t.kitchen=="missing"?"k-missing":""].join(" ");
+ return `<button type="button" class="${cls}" aria-label="${esc(tagLabel(t))}" title="${esc(tagLabel(t))}" onclick="tagPop(event,'${esc(key)}',${i})"><abbr title="${esc(t.name)}">${esc(t.code)}</abbr>${t.state=="unconfirmed"?"?":""}</button>`}
+function tagsHtml(tags,key,all){
+ if(tags===undefined)return `<div class="tags small" data-tagsfor="${esc(key)}">…</div>`;
+ const vis=(tags||[]).map((t,i)=>[t,i]).filter(([t])=>t.show);
+ // card: what you asked for first, then one tag per family in turn (diet, nutrition, method, planning), so five
+ // slots aren't spent on one family; the sheet lists every tag
+ const pick=[...vis.filter(([t])=>t.requested)],fam=["diet","nutrition","method","planning"];
+ const rest=fam.map(f=>vis.filter(([t])=>!t.requested&&t.family==f));
+ while(rest.some(r=>r.length))for(const r of rest)if(r.length)pick.push(r.shift());
+ const lim=all?pick:pick.slice(0,5),more=vis.length-lim.length;
+ return `<div class="tags">${lim.map(([t,i])=>tagHtml(t,key,i)).join("")}${more>0?`<button type="button" class="tag more" aria-label="${more} more tags, in Swaps and details" onclick="openSheet('${esc(key)}')">+${more}</button>`:""}${!vis.length?`<span class="small">No confirmed tags</span>`:""}</div>`}
+function tagsOf(key){const e=CARDS[key];return (SHEET&&SHEET.key==key&&SHEET.d&&SHEET.d.tags)||e.c.tags||[]}
+function closePop(){document.querySelectorAll(".pop").forEach(p=>p.remove())}
+document.addEventListener("click",e=>{if(!e.target.closest(".pop,.tag"))closePop()});
+function tagPop(ev,key,i){
+ ev.stopPropagation();closePop();const t=tagsOf(key)[i];if(!t)return;
+ const diet=t.family=="diet";
+ const acts=t.requested=="require"?`<span class="k">Required in this chat${diet?" (a dietary restriction keeps its scope; say so in the chat to change it)":""}.</span>`:
+  `${t.requested=="prefer"?`<span class="k">Preferred in this chat.</span>`:`<button class="btn" type="button" onclick="tagAsk('${esc(key)}',${i},'prefer')">Prefer this</button>`}
+   <button class="btn" type="button" onclick="tagAsk('${esc(key)}',${i},'require')">Require this</button>`;
+ const p=document.createElement("div");p.className="pop";p.setAttribute("role","dialog");p.setAttribute("aria-label",t.name);
+ p.innerHTML=`<b>${esc(t.code)} · ${esc(t.name)}</b><span>${esc(cap(TSTATE[t.state]||t.state))}${t.why_unconfirmed?`: ${esc(t.why_unconfirmed)}`:""}</span>
+  ${t.definition?`<span class="k">Definition: ${esc(t.definition)}</span>`:""}<span class="k">Basis: ${esc(t.basis||"")}</span>
+  ${(t.evidence||[]).length?`<span class="k">Evidence: ${t.evidence.map(x=>`“${esc(x)}”`).join(", ")}</span>`:""}
+  ${t.kitchen?`<span class="k">Your equipment: ${esc(KITCHEN_TXT[t.kitchen]||t.kitchen)}</span>`:""}
+  ${SID?`<div class="row2">${acts}</div>`:""}`;
+ document.body.appendChild(p);
+ const r=ev.currentTarget.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
+ p.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left))+"px";p.style.top=(r.bottom+8+h>innerHeight?Math.max(12,r.top-h-8):r.bottom+8)+"px"}
+function tagAsk(key,i,how){const t=tagsOf(key)[i];closePop();closeSheet();if(!t)return;
+ send(how=="require"?`It must be ${TPHRASE(t)}.`:`I'd prefer ${TPHRASE(t)}.`)}
+function tagKey(){closePop();const scrim=document.createElement("div");scrim.className="scrim";scrim.setAttribute("role","dialog");scrim.setAttribute("aria-label","Tag key");
+ const fam=[["diet","Diet",[["V","Vegetarian"],["VG","Vegan"],["GF","Gluten-free"],["DF","Dairy-free"],["NF","Nut-free"]]],["nutrition","Nutrition (per serving, as published)",[["HP","High protein"],["HF","High fiber"],["LC","Low carb"],["LS","Lower sodium"]]],
+  ["method","Cooking method",[["OP","One pot"],["AF","Air fryer"],["PC","Pressure cooker"],["SC","Slow cooker"],["NC","No cooking"]]],["planning","Planning",[["Q","Under 30 minutes, waits included"],["MP","Good for meal prep"],["FM","Freezer friendly"],["KF","Kid friendly"]]]];
+ const st=[["s-confirmed","V","Confirmed: the reviewed rule passed on every item"],["s-unconfirmed","GF?","Not confirmed: shown only when you asked for it"],["s-page_says","FM","The recipe page says so; not checked"],["req","V","You asked for this"],["k-missing","AF","Needs an appliance your kitchen doesn't list"]];
+ scrim.innerHTML=`<div class="sheet" style="max-width:560px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">Tag key</h2><button class="btn quiet" aria-label="Close" type="button" onclick="this.closest('.scrim').remove()" style="width:44px;padding:0">${SV(P.x)}</button></div>
+  ${fam.map(([f,n,list])=>`<section class="sec"><h3>${n}</h3><div class="keygrid">${list.map(([c,l])=>`<span class="tag f-${f}" style="cursor:default"><abbr title="${l}">${c}</abbr></span><span>${l}</span>`).join("")}</div></section>`).join("")}
+  <section class="sec"><h3>States</h3><div class="keygrid">${st.map(([c,code,l])=>`<span class="tag f-diet ${c}" style="cursor:default">${code}</span><span>${l}</span>`).join("")}</div>
+  <div class="small">Tags describe this recipe under ChefBot's definitions (nutrition thresholds are product settings, not health standards). DF and NF are ingredient checks only, not allergen or cross-contact statements. Tap a tag to prefer or require it.</div></section></div>`;
+ document.body.appendChild(scrim);scrim.addEventListener("click",ev=>{if(ev.target==scrim)scrim.remove()})}
+const PHOTO_NONE=(t)=>`<div class="ph">${SV(P.img)}<span>${t}</span></div>`;
+function photoFail(img){img.insertAdjacentHTML("afterend",PHOTO_NONE("Photo didn't load"));img.remove()}
+function card(c,turn){
+ const key=`t${turn}/${c.id}`;CARDS[key]=CARDS[key]||{c,turn,swap:null};CARDS[key].c=c;
+ try{
+  const rd=readinessWithSwap(key);
+  const img=c.image?`<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="photoFail(this)">`:"";
+  const f=c.facts||{};
+  const stats=[`<span class="stat">${SV(P.clock)}${c.total_time_min?`${Math.round(c.total_time_min)} min`:"time not stated"}</span>`,
+   c.servings?`<span class="stat">${SV(P.users)}Serves ${esc(fmtNum(+c.servings))}</span>`:`<span class="stat">${SV(P.users)}servings not stated</span>`,
+   f.steps?`<span class="stat" title="Difficulty is not rated yet; this is the recipe's step count">${SV(P.steps)}${f.steps} steps</span>`:"",
+   (c.equipment||[]).length?`<span class="stat">${SV(P.pot)}${esc(c.equipment.slice(0,2).join(", "))}</span>`:""].join("");
+  return `<article class="card" id="card-t${turn}-${esc(c.id)}" data-key="${esc(key)}" data-id="${esc(c.id)}" data-turn="${turn}">
+  <div class="photo">${img||PHOTO_NONE("No photo on the recipe page")}<span class="bslot">${badgeHtml(rd)}</span>${dietHtml(rd)}${c.alternative?`<span class="pill bl k-check">${esc(c.alternative)}</span>`:""}</div>
+  <div class="body">
+   <div class="title"><h3>${esc(c.title)}${c.shown_before?`<span class="seen">· shown earlier</span>`:""}</h3><a class="src" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.site)}</a><span class="tslot">${tagsHtml(c.tags,key)}</span></div>
+   ${c.robocasa?rcChip(c.robocasa):""}
+   <div class="stats">${stats}</div>
+   <span class="nslot">${nutHtml(c.nutrition,key)}</span>
+   <span class="kslot">${kbarHtml(rd,c,turn)}</span>
+   <p class="why">${esc(c.why)}</p>
+   ${concernsHtml(c.concerns)}
+   ${qHtml(c.question,c.title)}
+   <div class="actions"><button type="button" class="btn primary choose" onclick="choose(this)">Choose</button>
+    <button type="button" class="btn" onclick="openSheet('${esc(key)}')">Swaps &amp; details</button></div>
+   <div class="seldiv"></div></div></article>`}
+ catch(e){logError("card",e,c&&c.id);
+  return `<article class="card" id="card-t${turn}-${esc(c.id)}"><div class="fallback"><b>${esc(c.title||"This option")}</b><span>Couldn't load this option's kitchen checks.</span>
+   <button class="btn" type="button" onclick="this.closest('.card').outerHTML=card(CARDS['${esc(key)}'].c,${turn})">Retry</button></div></article>`}}
+function refreshCard(key){const el=document.querySelector(`.card[data-key="${key}"]`),e=CARDS[key];if(!el||!e)return;
+ const rd=readinessWithSwap(key);el.querySelector(".bslot").innerHTML=badgeHtml(rd);el.querySelector(".kslot").innerHTML=kbarHtml(rd,e.c,e.turn)}
+async function fillNutrition(root){
+ const keys=new Set([...root.querySelectorAll("[data-nutfor]")].map(x=>x.dataset.nutfor).concat([...root.querySelectorAll("[data-tagsfor]")].map(x=>x.dataset.tagsfor)));
+ for(const key of keys){const e=CARDS[key],el=document.querySelector(`.card[data-key="${key}"]`);if(!e||!el)continue;
+  try{const d=await api(`/api/agent/recipe/${SID}/${e.c.id}?turn=${e.turn}`);
+   if(e.c.nutrition===undefined){e.c.nutrition=d.nutrition;el.querySelector(".nslot").innerHTML=nutHtml(d.nutrition,key)}
+   e.c.facts=e.c.facts||d.facts;
+   if(e.c.tags===undefined){e.c.tags=d.tags;e.c.tags_now=!d.tags_recorded;el.querySelector(".tslot").innerHTML=tagsHtml(d.tags,key)+
+    (d.tags_recorded?"":`<span class="small" title="This earlier result had no tags. Computed now from the stored recipe with tag rules ${esc(d.tags_how.rules)}, under that turn's switches; ${d.tags_how.asked_from?"“asked for” comes from "+esc(d.tags_how.asked_from):"the request at that time isn't recorded, so “asked for” isn't shown"}.">Tags added later from the saved recipe</span>`)}}
+  catch(err){logError("card details",err,e.c.id);
+   el.querySelectorAll("[data-nutfor]").forEach(x=>x.innerHTML=`<div class="small">Couldn't load nutrition.</div>`);
+   el.querySelectorAll("[data-tagsfor]").forEach(x=>x.textContent="")}}}
+function show(r){
+ let h="";if(r.turn)LASTTURN=Math.max(LASTTURN,r.turn);
+ if(r.type=="question")h+=qHtml(r.question,"")||`<div class="reply">${esc(r.message)}</div>`;
+ else h+=`<div class="reply">${esc(r.message)}</div>`;
+ if(r.cards&&r.cards.length){
+  const tc=r.context||{},cur=CTX;const diff=Object.keys(CTXL).filter(k=>tc[k]!==undefined&&tc[k]!==cur[k]);
+  const setupMoved=SETUP&&("setup_rev" in r)&&(r.setup_rev??null)!==(SETUP.rev??null);
+  const tctx=(diff.length?`<div class="turnctx">${SV(P.alert)}These were checked with ${Object.keys(PLAIN).map(k=>`${PLAIN[k]} ${tc[k]===false?"off":"on"}`).join(", ")}. Your switches have changed since.</div>`:"")+
+   (setupMoved?`<div class="turnctx">${SV(P.alert)}These were checked against ${r.setup_rev?`your setup as saved then (version ${r.setup_rev})`:"the example kitchen"}. You've changed your setup since; open Details to recheck.</div>`:"");
+  const sh=(r.shared_concerns||[]).length?`<div class="shared"><div class="h">Applies to every option</div>${concernsHtml(r.shared_concerns.map(x=>({...x,dimension:x.dimension=="inventory"?"inventory_shared":x.dimension})))}</div>`:"";
+  h+=needsHtml(r.looking_for,r.cards)+tctx+sh+(r.type!="question"?qHtml(r.question,""):"")+`${rcCards(r)}
+  <div class="below"><div class="l"><button class="btn quiet" type="button" onclick="send('Different options')">${SV(P.shuffle)}Show ${r.cards.length} different</button>
+   <button class="btn quiet" type="button" disabled title="Not available yet">${SV(P.cols)}Compare side by side <span class="small">(not available yet)</span></button>
+   <button class="tagkey" type="button" onclick="tagKey()">Tag key</button></div>
+   <a class="how" href="/flow#${esc(SID)}/${r.turn}">How these were picked</a></div>`}
+ else if(r.type!="question")h+=`<div class="below"><span></span><a class="how" href="/flow#${esc(SID)}/${r.turn}">How this was decided</a></div>`;
+ const d=add(h);fillNutrition(d);
+ if(CURW&&r.turn){CURW.dataset.turn=r.turn;CURW.dataset.kind=r.type||"";CURW.dataset.ncards=(r.cards||[]).length}
+ if(r.looking_for){ACTIVE={rows:r.looking_for,cards:r.cards||[],turn:r.turn};drawActive()}
+ if(DEMO)drawDemo();
+ settle()}
+// ---------- choose, then (separately) prepare the cooking plan
+function choose(btn){
+ const el=btn.closest(".card"),box=el.querySelector(".seldiv");
+ document.querySelectorAll(".card.chosen").forEach(x=>{if(x!=el)x.classList.remove("chosen")});el.classList.add("chosen");
+ const off=offList(CTX).map(k=>CTXL[k]);
+ box.innerHTML=`<div class="plan"><b>Chosen.</b><span>${off.length?`The cooking plan would be <b>exploratory</b>: ${esc(off.join(", "))} not checked. Turn the switches back on to validate it for this kitchen and cook.`:
+  `The cooking plan will be validated for ${esc(SETUP&&SETUP.rev?`your saved setup (revision ${SETUP.rev})`:`the example setup ${(SETUP||{}).base||""}`)} and ${esc(cookName((SETUP||{}).profile))}.`}</span>
+  ${isRC((SETUP||{}).profile)&&!off.length?`<div class="actions"><button type="button" class="btn primary" onclick="rcPrepare('${esc(el.dataset.id)}',this)">Prepare and open the RoboCasa pipeline</button></div>
+  <span class="small">Opens the pipeline view at once: a quick compatibility check first, then the detailed step check only if nothing already blocks it.</span>`:
+  `<div class="actions"><button type="button" class="btn primary" onclick="selectRecipe('${esc(el.dataset.id)}',this)">Prepare ${off.length?"exploratory ":""}cooking plan</button></div>
+  <span class="small">Runs the detailed step check (reused if already done, otherwise up to 2 minutes).</span>`}
+  ${(CARDS[el.dataset.key]||{}).swap?`<span class="small">The plan is prepared for the recipe as published; the swap you checked is not applied to its steps or amounts.</span>`:""}</div>`}
+function drawPlan(box,s){
+ const ir=s.recipe_ir||{};const ex=s.plan_kind=="exploratory";
+ const head=ex?"Exploratory cooking plan":s.eligibility=="eligible"?"Validated plan: ready to hand off":"Validated plan: blocked";
+ box.innerHTML=`<div class="plan"><b>${head}</b><span class="small">${esc(s.plan_note||"")} · ${s.steps.length} steps${ir.status?` · detailed step check ${esc(ir.status)}${ir.cached?" (reused)":""}`:""}</span>
+  ${s.unresolved_requirements.length?`<span>Not confirmed: ${s.unresolved_requirements.map(esc).join(", ")}</span>`:""}
+  ${s.blockers.length?`<details><summary>${ex?"Open issues":"What blocks it"} (${s.blockers.length})</summary><ul>${s.blockers.slice(0,12).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></details>`:""}
+  <details><summary>Steps</summary><ol>${s.steps.map(x=>`<li>${esc(x.text)}</li>`).join("")}</ol></details>
+  <a class="small" href="/flow#${esc(SID)}/select/${esc(s.id)}">How this plan was prepared</a></div>
+  ${!ex&&isRC((SETUP||{}).profile)?`<div class="plan rc"><b>RoboCasa simulation${SETUP.profile=="chefbot_robocasa_abstract"?" · abstract cooking mode":""}</b>
+   <span class="small">Map this validated plan to a RoboCasa job, review its adaptations and start the simulation in the run view. Nothing runs until you press Start simulation.</span>
+   <div class="actions"><button type="button" class="btn primary" onclick="openRun(SID,'${esc(s.id)}',true)">Open the RoboCasa run view</button></div></div>`:""}`}
+async function selectRecipe(id,btn){
+ const box=btn.closest(".card").querySelector(".seldiv");btn.disabled=true;
+ box.innerHTML=`<div class="plan"><span class="small">Preparing the cooking plan: recheck and detailed step check (reused if already done, otherwise up to 2 minutes)…</span></div>`;
+ try{const r=await api("/api/agent/select",{session_id:SID,candidate_id:id});const s=await poll(r.job,null);drawPlan(box,s)}
+ catch(e){logError("select",e,id);box.innerHTML=`<div class="plan"><span>Couldn't prepare the cooking plan.</span><button class="btn" type="button" onclick="selectRecipe('${esc(id)}',this)">Retry</button></div>`}}
+// ---------- swaps & details sheet
+let SHEET=null;
+async function openSheet(key){
+ const e=CARDS[key];if(!e)return;closeSheet();
+ const scrim=document.createElement("div");scrim.className="scrim";scrim.setAttribute("role","dialog");scrim.setAttribute("aria-modal","true");
+ scrim.innerHTML=`<div class="sheet"><div class="small">Loading details…</div></div>`;document.body.appendChild(scrim);SHEET={key,el:scrim};
+ scrim.addEventListener("click",ev=>{if(ev.target==scrim)closeSheet()});
+ try{const d=await api(`/api/agent/recipe/${SID}/${e.c.id}?turn=${e.turn}`);SHEET.d=d;drawSheet()}
+ catch(err){logError("details",err,e.c.id);scrim.querySelector(".sheet").innerHTML=`<div class="fallback"><span>Couldn't load the details for this recipe.</span>
+  <div class="sh-foot"><button class="btn" type="button" onclick="closeSheet()">Back to options</button><button class="btn primary" type="button" onclick="openSheet('${esc(key)}')">Retry</button></div></div>`}}
+function closeSheet(){if(SHEET){SHEET.el.remove();SHEET=null}}
+document.addEventListener("keydown",e=>{if(e.key=="Escape")closeSheet()});
+function drawSheet(){
+ const {key}=SHEET,d=SHEET.view=="re"&&SHEET.re?SHEET.re:SHEET.d,e=CARDS[key],c=e.c;
+ try{
+ const rd=e.swap&&SHEET.view!="re"?e.swap.readiness_after:d.readiness,f=d.facts||{};
+ const facts=[f.prep_min?`${Math.round(f.prep_min)} min prep (from the page)`:null,f.total_min?`${Math.round(f.total_min)} min total`:"total time not stated",
+  f.steps?`${f.steps} steps${f.steps_from=="recipe IR"?" (detailed check)":""}`:null,d.equipment.length?esc(d.equipment.slice(0,4).join(", ")):null].filter(Boolean);
+ const n=d.nutrition;
+ const nv=k=>n&&n.values.find(x=>x.key==k);const g=k=>{const x=nv(k);return x&&x.amount!=null?x.amount:null};
+ const pg=g("proteinContent"),cg=g("carbohydrateContent"),fg=g("fatContent"),tot=(pg||0)+(cg||0)+(fg||0);
+ const nutSec=n?`<section class="sec"><h3>Per serving</h3>
+   <div class="big"><b>${nv("calories")?esc(nv("calories").amount!=null?fmtAmt(nv("calories").amount,"kcal","calories"):nv("calories").raw):"—"}</b><span class="small">kcal</span></div>
+   ${tot&&pg!=null&&cg!=null&&fg!=null?`<div class="macro" aria-hidden="true"><i style="flex:${pg};background:var(--swapic)"></i><i style="flex:${cg};background:#D9A441"></i><i style="flex:${fg};background:#B4531A"></i></div>
+   <div class="small">Protein ${Math.round(pg/tot*100)}% · carbs ${Math.round(cg/tot*100)}% · fat ${Math.round(fg/tot*100)}% of the listed grams</div>`:""}
+   <div>${[["proteinContent","Protein"],["carbohydrateContent","Carbs"],["fatContent","Fat"],["fiberContent","Fiber"],["sodiumContent","Sodium"],["sugarContent","Sugar"]].map(([k,l])=>{const x=nv(k);
+    return `<div class="row"><span>${l}</span><span style="display:flex;align-items:center;gap:6px">${x?`<span class="dot src" title="from the recipe page"></span><b>${x.amount!=null?fmtAmt(x.amount,x.unit,k)+" "+esc(x.unit||""):esc(x.raw)}</b>`:`<span class="na">not published</span>`}</span></div>`}).join("")}</div>
+   <div class="prov"><span class="dot src"></span>From the recipe page (${esc(n.source)}), ${esc(n.basis)}. Not calculated or verified by ChefBot.</div>
+   <div class="unavail">Portion: values are for the page's stated serving${n.servings_stated?` (the recipe makes ${esc(fmtNum(+n.servings_stated))})`:""}. Adjusting portions isn't available yet.</div></section>`
+  :`<section class="sec"><h3>Per serving</h3><div class="big"><b style="color:var(--mute)">—</b><span class="small">kcal</span></div>
+   <div class="prov"><span class="dot none"></span>The recipe page doesn't publish nutrition.</div><div class="unavail">No estimate is made: no nutrition database is connected.</div></section>`;
+ const rs=d.restrictions.filter(x=>x.kind=="diet"||x.kind=="exclude_ingredient");
+ const why=id=>d.restriction_checks.filter(x=>x.constraint==id&&x.verdict!="pass").map(x=>x.subject?cleanName(x.subject):x.text);
+ const dietSec=`<section class="sec"><h3>Diet checks</h3>${rs.length?rs.map(x=>{const w=[...new Set(why(x.id))];const ok=x.status=="pass";
+   return `<div class="row" style="border:0;padding:3px 0"><span style="display:flex;align-items:center;gap:8px" class="${ok?"yes":"no"}">${SV(ok?P.check:P.alert)}<span style="color:var(--ink)">${esc(cap(x.value))}${ok?"":" · not confirmed"}</span></span>
+   <span class="small" style="text-align:right">${ok?"confirmed by the checker":esc(w.slice(0,3).join(", ")+(w.length>3?` +${w.length-3}`:""))}</span></div>`}).join("")+
+   `<div class="unavail">Only the restrictions you asked for are checked; other allergens aren't listed.</div>`:`<div class="small">No dietary restriction in your request.</div>`}</section>`;
+ const ki=d.kitchen_items||[],kc=(rd.kitchen||{}).checked;
+ const buy=ki.filter(x=>x.status=="buy"&&!(e.swap&&x.line==e.swap.for));
+ const buySec=`<section class="sec"><h3 style="color:var(--buyic)">${SV(P.cart)}To buy · ${kc?buy.length:"—"}</h3>${!kc?`<div class="small">The ingredients switch was off, so nothing is marked missing.</div>`:
+  buy.length?buy.map(x=>`<div class="item buy"><div class="t"><div>${esc(cap(x.name))}</div><div class="s">${esc(x.line)} · as written in the recipe · price unknown</div></div>
+   <button class="btn" type="button" disabled title="Shopping list not available yet">Add to list</button></div>`).join("")+`<div class="unavail">Shopping list and prices aren't available yet.</div>`:`<div class="small">Nothing to buy.</div>`}</section>`;
+ const sw=d.swaps||{};const prop=sw.proposed||[],alts=sw.recipe_alternatives||[];
+ const swapSec=`<section class="sec"><h3 style="color:var(--swapic)">${SV(P.swap)}Swaps · ${prop.length+alts.length}</h3>
+  ${alts.map(a=>`<div class="item swap"><div class="t"><div>${esc(cleanName(a.line))} → ${esc(a.uses)}</div><div class="s">The recipe itself allows this, and it's in your kitchen (already counted)</div></div></div>`).join("")}
+  ${prop.map((p,i)=>swapItem(p,i,sw.checked||[])).join("")}
+  ${!prop.length&&!alts.length?`<div class="small">No swaps suggested for this recipe.</div>`:""}
+  <div class="unavail">Suggested swaps come from ChefBot and stay unchecked until you check them. A check reruns the restriction and kitchen checks only; amounts and nutrition are not recalculated.</div></section>`;
+ const have=ki.filter(x=>["have","alternative"].includes(x.status)),low=ki.filter(x=>x.status=="unknown"),st=ki.filter(x=>x.status=="staple");
+ const kitSec=`<section class="sec"><h3 style="color:var(--haveic)">${SV(P.check)}In your kitchen · ${kc?have.length:"—"}</h3>${!kc?`<div class="small">Not checked: ingredients on hand switch is off.</div>`:
+  `<div class="kchips">${have.map(x=>`<span class="kchip">${esc(cap(x.name))}${x.uses?` (as ${esc(x.uses)})`:""}</span>`).join("")}${low.map(x=>`<span class="kchip low" title="${esc(x.text)}">${esc(cap(x.name))} · amount unknown</span>`).join("")}${st.map(x=>`<span class="kchip staple">${esc(cap(x.name))} · staple</span>`).join("")}</div>
+  ${low.map(x=>`<div class="small">${esc(cap(x.name))}: ${esc(x.text.replace(/^[^:]*:\s*/,""))}</div>`).join("")}`}
+  ${d.check_event?`<a class="small" href="/flow#${SID}/${d.check_event.turn}/${d.check_event.event}">The checks behind this</a>`:""}</section>`;
+ const conc=SHEET.view=="re"?[]:(c.concerns||[]);
+ const concSec=conc.length?`<section class="sec"><h3>Concerns</h3>${conc.map(x=>`<div class="row" style="border:0;padding:2px 0"><span class="c-${x.group}" style="display:flex;gap:7px;align-items:center">${SV(x.group=="problem"?P.alert:x.group=="check"?P.help:P.swap)}<span>${esc({problem:"Problem",check:"To check",tradeoff:"Tradeoff"}[x.group])}: ${x.check_event?`<a href="/flow#${SID}/${x.check_event.turn}/${x.check_event.event}" style="color:inherit">${esc(x.text)}</a>`:esc(x.text)}</span></span></div>`).join("")}</section>`:"";
+ SHEET.el.querySelector(".sheet").innerHTML=`
+  <div class="sh-head">${d.image?`<img src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML=NOIMG">`:NOIMG}
+   <div style="flex:1;min-width:0"><h2>${esc(d.title)}</h2><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" class="small">${esc(d.site)}</a>
+   <div class="facts">${facts.map(x=>`<span>${x}</span>`).join("")}</div>${tagsHtml(d.tags,key,true)}</div>
+   <button class="btn quiet" aria-label="Close" type="button" onclick="closeSheet()" style="width:44px;padding:0">${SV(P.x)}</button></div>
+  ${checkedWith(d)}${SHEET.view=="re"?`<div>Now: ${badgeHtml(d.readiness).replace("pill tl","pill")}</div>`:""}
+  ${sheetTabs(d,prop.length+alts.length)}
+  <div class="sh-view" role="tabpanel" aria-labelledby="tab-${SHEET.tab||"ov"}">${(SHEET.tab||"ov")=="ing"
+   ?`<div class="ing-grid"><div class="g-list">${ingSec(d,key)}</div><div class="g-conc">${concBreak(d)}</div><div class="g-ins">${insSec(d)}</div></div>`
+   :`<div class="sh-cols"><div class="left">${nutSec}${dietSec}${tagSec(d)}</div><div class="right">${buySec}${swapSec}${kitSec}${concSec}</div></div>`}</div>
+  <div class="sh-foot"><button class="btn" type="button" onclick="closeSheet()">Back to options</button>
+   <button class="btn primary" type="button" onclick="chooseFromSheet()">Choose this recipe</button></div>`}
+ catch(err){logError("sheet render",err,c.id);SHEET.el.querySelector(".sheet").innerHTML=`<div class="fallback"><span>Couldn't show the details for this recipe.</span><div class="sh-foot"><button class="btn" type="button" onclick="closeSheet()">Back to options</button></div></div>`}}
+const FLAGCLS={conflict:"f-conflict",choice:"f-conflict",check:"f-check",missing:"f-missing",amount:"f-check"};
+function ingSec(d,key){
+ const rows=d.ingredient_rows||[],inv=d.context.inventory!==false;
+ const nflag=rows.reduce((a,r)=>a+r.flags.length,0);
+ return `<section class="sec ing"><h3>Ingredients · ${rows.length}${nflag?` <span class="small" style="text-transform:none;letter-spacing:0">· ${nflag} flag${nflag>1?"s":""}</span>`:""}</h3>
+  <ul class="inglist">${rows.map((r,ri)=>`<li id="ing-${ri}"><div class="iline"><span>${esc(r.line)}${r.optional?` <span class="small">(optional)</span>`:""}</span>
+    <span class="iflags">${r.flags.map((f,fi)=>`<button type="button" class="iflag ${FLAGCLS[f.kind]||""}" aria-expanded="false" onclick="flagInfo(this,${ri},${fi})">${esc(f.label)}</button>`).join("")}
+    ${inv&&r.kitchen&&!r.flags.some(f=>f.kind=="missing"||f.kind=="amount")?`<span class="ihave">${r.kitchen=="staple"?"staple":"in your kitchen"}</span>`:""}</span></div>
+    ${r.choices?`<div class="small ichoice">Choices: ${r.choices.options.map(o=>`${esc(o.option)}${o.results.length?" ("+o.results.map(x=>`${x.verdict=="pass"?"✓":x.verdict=="fail"?"✗":"?"} ${esc(x.diet)}`).join(", ")+")":""}`).join(" · ")}${Object.values(r.choices.used).some(Boolean)?` · checked with: ${esc([...new Set(Object.values(r.choices.used).filter(Boolean))].join(", "))}`:""}</div>`:""}
+    ${r.swaps.map(w=>`<div class="small iswap">${SV(P.swap)} Swap: → ${esc(w.use)} <span class="${w.status.startsWith("checked: usable")?"yes":w.status.startsWith("checked")?"no":""}">(${esc(w.status)})</span></div>`).join("")}
+    <div class="finfo" hidden></div></li>`).join("")}</ul>
+  <div class="small">As written on the recipe page. ${inv?"Kitchen flags come from the ingredients check.":"Ingredients switch off: nothing is checked against your kitchen."} Diet flags come from the restrictions in this conversation${(d.restrictions||[]).some(x=>x.kind=="diet")?"":" (none stated)"}. Tap a flag for the reason.</div></section>`}
+function flagInfo(btn,ri,fi){
+ const f=SHEET.d.ingredient_rows[ri].flags[fi],box=btn.closest("li").querySelector(".finfo");
+ const same=!box.hidden&&box.dataset.f==fi;box.hidden=same;box.dataset.f=fi;btn.closest("li").querySelectorAll(".iflag").forEach(b=>b.setAttribute("aria-expanded","false"));
+ if(same)return;btn.setAttribute("aria-expanded","true");
+ box.innerHTML=`<b>${esc(cap(f.certainty))}${f.force?` · ${f.force=="hard"?"required":"preferred"} in this chat`:""}</b><br>${esc(f.reason)}${(f.evidence||[]).length?`<br><span class="small">Evidence: ${f.evidence.map(x=>`“${esc(x)}”`).join(", ")}</span>`:""}`}
+function insSec(d){
+ const I=d.instructions||{};
+ if(!I.saved)return `<section class="sec"><h3>Published recipe instructions</h3><div class="small">${esc(I.note||"Not saved.")} <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open the original recipe</a></div></section>`;
+ const n=I.groups.reduce((a,g)=>a+g.steps.length,0);let k=0;
+ return `<section class="sec"><h3>Published recipe instructions · ${n} steps</h3>
+  ${I.groups.map(g=>`${g.name?`<div style="font-weight:600;margin-top:8px">${esc(g.name)}</div>`:""}<ol start="${k+1}" class="steps">${g.steps.map(x=>(k++,`<li>${esc(x)}</li>`)).join("")}</ol>`).join("")}
+  <div class="small">From ${esc(I.source)}, as published. This isn't the cooking plan: the plan and the robot checks come from "Prepare cooking plan". <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Original recipe</a></div></section>`}
+function tagSec(d){
+ const T=d.tags||[],vis=T.filter(t=>t.show),hid=T.filter(t=>!t.show&&t.state!="fail");
+ const line=t=>`<div class="row" style="padding:5px 0"><span><b>${esc(t.code)}</b> ${esc(t.name)}<br><span class="small">${esc(cap(TSTATE[t.state]||t.state))}${t.why_unconfirmed?`: ${esc(t.why_unconfirmed)}`:""} · ${esc(t.basis||"")}${(t.evidence||[]).length?` · ${t.evidence.map(x=>`“${esc(x)}”`).join(", ")}`:""}${t.definition?`<br>${esc(cap(t.definition))}`:""}</span></span></div>`;
+ return `<section class="sec"><h3>Tags</h3>${vis.map(line).join("")||`<div class="small">No confirmed tags.</div>`}
+  ${hid.length?`<details><summary class="small">Not on the card (${hid.length}): not confirmed or not met</summary>${hid.map(line).join("")}</details>`:""}
+  <div class="small">${d.tags_recorded?`Recorded when these options were shown (tag rules ${esc(d.tags_how.rules)}).`:`Computed now with tag rules ${esc(d.tags_how.rules)}, under that turn's switches; ${d.tags_how.asked_from?"“asked for” from "+esc(d.tags_how.asked_from):"“asked for” not shown: that turn's request isn't recorded"}.`}${d.checks_version?` The card's original checks: ${esc(d.checks_version)}.`:""} <button class="tagkey" type="button" onclick="tagKey()">Tag key</button></div></section>`}
+function cap(s){s=String(s||"");return s?s[0].toUpperCase()+s.slice(1):s}
+function cleanName(s){return String(s||"").replace(/\((about|or|optional|approx|~|\d|\$|plus)[^)]*\)/gi,"").replace(/^[\d\s\/.½¼¾⅓⅔-]+((to|or)\s+[\d\/.½¼¾⅓⅔-]+\s*)?/,"")
+ .replace(/^(cups?|tbsps?\.?|tsps?\.?|tablespoons?|teaspoons?|lbs?\.?|pounds?|oz\.?|ounces?|grams?|g|kg|ml|cans?|pinch|cloves?)\s+/i,"").replace(/\s+/g," ").trim().slice(0,40)}
+function swapItem(p,i,done){
+ const e=CARDS[SHEET.key],res=(SHEET.res||{})[i];const inUse=e.swap&&e.swap.use==p.use&&e.swap.forText==p.for;
+ const prev=done.find(x=>x.use==p.use);
+ let status=`<div class="s">Suggested by ChefBot · not checked${prev?` (checked earlier: ${prev.usable?"usable":"not usable"}; check again to see why)`:""}</div>`,btn=`<button class="btn" type="button" onclick="checkSwap(${i})">Check this swap</button>`;
+ if(res&&res.error){status=`<div class="s">Couldn't check this swap.</div>`;btn=`<button class="btn" type="button" onclick="checkSwap(${i})">Retry</button>`}
+ else if(res){const R=res.reassessed;const y=(ok,t)=>`<span class="${ok===true?"yes":ok===false?"no":"na"}">${ok===true?"✓":ok===false?"✗":"–"}</span><span>${esc(t)}</span>`;
+  const kit=R.kitchen.checked?y(R.kitchen.verdict=="pass",`Kitchen: ${R.kitchen.text}`):y(null,"Kitchen: not checked (switch off)");
+  status=`<div class="reas">${y(R.restrictions.ok,`Restrictions: ${R.restrictions.ok?(R.restrictions.note||"confirmed"):"not confirmed"}`)}${kit}
+   ${y(null,"Amount: not reassessed, no amount given")}${y(null,"Nutrition: not recalculated")}${y(null,"Steps: still name the original")}</div>
+   ${res.question?`<div class="s" style="color:var(--bad);margin-top:4px">${esc(res.question)}</div>`:""}
+   <a class="small" href="/flow#${SID}/swap/${esc(res.check_event.group)}">How this swap was checked</a>`;
+  btn=res.usable?`<button class="btn ${inUse?"primary":""}" aria-pressed="${inUse}" type="button" onclick="toggleSwap(${i})">${inUse?SV(P.check)+"Using":"Use swap"}</button>`:`<button class="btn" type="button" disabled>Not usable</button>`}
+ return `<div class="item swap"><div class="t"><div><span class="strike">${esc(cap(p.for))}</span> → ${esc(p.use)}</div>${status}</div>${btn}</div>`}
+async function checkSwap(i){
+ const {key,d}=SHEET,e=CARDS[key],p=d.swaps.proposed[i];SHEET.res=SHEET.res||{};
+ try{const r=await api("/api/agent/swap",{session_id:SID,candidate_id:e.c.id,for:p.for,use:p.use,turn:e.turn});r.forText=p.for;SHEET.res[i]=r}
+ catch(err){logError("swap check",err,e.c.id);SHEET.res[i]={error:true}}
+ drawSheet()}
+function toggleSwap(i){
+ const {key}=SHEET,e=CARDS[key],r=SHEET.res[i];
+ e.swap=(e.swap&&e.swap.use==r.use)?null:r;   // one checked swap at a time: each check is a single-swap variant
+ refreshCard(key);drawSheet()}
+function chooseFromSheet(){const key=SHEET.key;closeSheet();const el=document.querySelector(`.card[data-key="${key}"] .choose`);if(el){choose(el);el.closest(".card").scrollIntoView({block:"center"})}}
+init();
+// ---------- setup editor: Ingredients, Equipment, Who's cooking. Editing works with a switch off. Save = a new
+// setup revision (server-validated) and, mid-conversation, a recheck of the shown recipes before any new search.
+let ED=null;
+function qParts(q){if(q==null||q==="")return {qty:"",unit:"",unknown:true};if(typeof q=="number")return {qty:String(q),unit:"",unknown:false};
+ if(typeof q=="object")return {qty:q.amount!=null?String(q.amount):"",unit:q.unit||"",unknown:q.amount==null};
+ const m=String(q).trim().match(/^(\d+(?:\.\d+)?(?:\/\d+)?)\s*(.*)$/);return m?{qty:m[1],unit:m[2],unknown:false}:{qty:"",unit:String(q),unknown:false}}
+function qJoin(r){if(r.unknown)return null;const u=r.unit.trim(),q=r.qty.trim();if(!q&&!u)return null;if(!q)return u;return u?`${q} ${u}`:(isNaN(+q)?q:+q)}
+function openSetup(tab){
+ if(!SETUP)return;closeSheet();
+ const K=SETUP.kitchen;
+ ED={tab:tab||"ingredients",q:"",eq:"",profile:SETUP.profile,err:"",
+  ing:(K.ingredients||[]).map(i=>({...i,...qParts(i.quantity)})),staples:[...(K.staples||[])],equipment:(K.equipment||[]).map(e=>typeof e=="string"?e:e.name)};
+ const scrim=document.createElement("div");scrim.className="scrim";scrim.setAttribute("role","dialog");scrim.setAttribute("aria-modal","true");scrim.setAttribute("aria-label","Edit setup");
+ scrim.innerHTML=`<div class="sheet" id="edsheet"></div>`;document.body.appendChild(scrim);SHEET={el:scrim,editor:true};
+ scrim.addEventListener("click",ev=>{if(ev.target==scrim)closeSheet()});drawSetup()}
+function edTab(t){ED.tab=t;drawSetup()}
+function drawSetup(){
+ const box=$("#edsheet");if(!box)return;
+ const T={ingredients:"Ingredients",equipment:"Equipment",cook:"Who's cooking"};
+ const sw=k=>CTX[k]?"Check is on":"Check is off: edits are saved and apply when you turn it on";
+ const body=ED.tab=="ingredients"?edIng(sw("inventory")):ED.tab=="equipment"?edEq(sw("equipment")):edCook(sw("robot"));
+ box.innerHTML=`<div class="sh-head" style="align-items:flex-start"><div style="flex:1"><h2>Your setup</h2>
+   <div class="small" title="${esc(SETUP.kitchen_ref||"")}">${SETUP.rev?`Your saved setup, version ${SETUP.rev}`:`The example kitchen (not edited yet)`}. Saving makes a new version; cards shown earlier keep the setup they were checked against.</div></div>
+   <button class="btn quiet" aria-label="Close" type="button" onclick="closeSheet()" style="width:44px;padding:0">${SV(P.x)}</button></div>
+  <div class="ed-tabs" role="tablist">${Object.entries(T).map(([k,l])=>`<button type="button" role="tab" aria-selected="${ED.tab==k}" class="${ED.tab==k?"on":""}" onclick="edTab('${k}')">${l}</button>`).join("")}</div>
+  ${body}
+  <details class="sec"><summary class="small">Advanced: load example setup</summary>
+   <div class="ed-add"><select id="exsel" class="ed-search" style="width:auto">${(SETUP.examples||[]).map(x=>`<option ${x==SETUP.base?"selected":""}>${esc(x)}</option>`).join("")}</select>
+   <button class="btn sm" type="button" onclick="loadExample()">Load as a new revision</button></div>
+   <div class="small">Example setups are hand-written fixtures. Loading one replaces the edits above and is saved as its own revision.</div></details>
+  ${ED.err?`<div class="no" role="alert">${esc(ED.err)}</div>`:""}
+  <div class="sh-foot"><button class="btn" type="button" onclick="closeSheet()">Cancel</button><button class="btn primary" type="button" id="edsave" onclick="saveSetup()">Save</button></div>`;
+ const q=$("#edq");if(q&&ED.focus){q.focus();q.setSelectionRange(q.value.length,q.value.length);ED.focus=false}}
+function edIng(note){
+ const f=ED.q.toLowerCase(),rows=ED.ing.map((r,i)=>[r,i]).filter(([r])=>!f||String(r.name).toLowerCase().includes(f));
+ return `<section class="sec"><div class="small">${esc(note)}.</div>
+  <input id="edq" class="ed-search" type="search" placeholder="Search ${ED.ing.length} ingredients" value="${esc(ED.q)}" oninput="ED.q=this.value;ED.focus=true;drawSetup()" aria-label="Search ingredients">
+  <div role="list">${rows.map(([r,i])=>`<div class="ed-row" role="listitem"><span class="nm" title="${esc(r.name)}">${esc(r.name)}${r.state?` <span class="small">· ${esc(r.state)}</span>`:""}</span>
+   <input type="text" inputmode="decimal" aria-label="${esc(r.name)} quantity" placeholder="qty" value="${esc(r.qty)}" ${r.unknown?"disabled":""} oninput="ED.ing[${i}].qty=this.value">
+   <input type="text" aria-label="${esc(r.name)} unit" placeholder="unit" value="${esc(r.unit)}" ${r.unknown?"disabled":""} oninput="ED.ing[${i}].unit=this.value">
+   <label><input type="checkbox" ${r.unknown?"checked":""} onchange="ED.ing[${i}].unknown=this.checked;drawSetup()">amount unknown</label>
+   <button class="btn quiet sm rm" type="button" aria-label="Remove ${esc(r.name)}" onclick="ED.ing.splice(${i},1);drawSetup()">Remove</button></div>`).join("")||`<div class="small">No ingredient matches.</div>`}</div>
+  <div class="ed-add"><input id="ain" placeholder="Add an ingredient" aria-label="New ingredient name"><input id="aiq" placeholder="qty" style="flex:0 1 70px" aria-label="New ingredient quantity"><input id="aiu" placeholder="unit" style="flex:0 1 90px" aria-label="New ingredient unit">
+   <button class="btn sm" type="button" onclick="addIng()">Add</button></div>
+  <div class="small">Leave the quantity empty for "amount unknown": nothing is assumed about how much you have.</div></section>
+  <section class="sec"><h3>Staples (treated as always on hand)</h3><div class="kchips">${ED.staples.map((x,i)=>`<span class="kchip staple">${esc(x)} <button type="button" class="tagkey" aria-label="Remove staple ${esc(x)}" onclick="ED.staples.splice(${i},1);drawSetup()">×</button></span>`).join("")}</div>
+   <div class="ed-add"><input id="ast" placeholder="Add a staple" aria-label="New staple"><button class="btn sm" type="button" onclick="addStaple()">Add</button></div></section>`}
+function addIng(){const n=$("#ain").value.trim().toLowerCase();if(!n)return;
+ if(ED.ing.some(r=>String(r.name).toLowerCase()==n)){ED.err=`${n} is already in the list: edit its amount instead.`;drawSetup();return}
+ const q=$("#aiq").value.trim(),u=$("#aiu").value.trim();ED.err="";ED.ing.unshift({name:n,qty:q,unit:u,unknown:!q&&!u});ED.q="";drawSetup()}
+function addStaple(){const n=$("#ast").value.trim().toLowerCase();if(n&&!ED.staples.includes(n))ED.staples.push(n);drawSetup()}
+function edEq(note){
+ const have=new Set(ED.equipment.map(x=>x.toLowerCase())),f=ED.eq.toLowerCase();
+ const all=[...new Set([...ED.equipment.map(x=>x.toLowerCase()),...(SETUP.equipment_vocab||[])])].sort().filter(x=>!f||x.includes(f));
+ return `<section class="sec"><div class="small">${esc(note)}. Checked = in your kitchen (${have.size}).</div>
+  <input id="edq" class="ed-search" type="search" placeholder="Search equipment" value="${esc(ED.eq)}" oninput="ED.eq=this.value;ED.focus=true;drawSetup()" aria-label="Search equipment">
+  <div class="eqlist">${all.map(x=>`<label><input type="checkbox" ${have.has(x)?"checked":""} onchange="eqToggle('${esc(x.replace(/'/g,"\\'"))}',this.checked)">${esc(x)}</label>`).join("")}</div>
+  <div class="ed-add"><input id="aeq" placeholder="Add other equipment" aria-label="New equipment"><button class="btn sm" type="button" onclick="addEq()">Add</button></div>
+  <div class="small">Names the equipment check doesn't know are kept but may not be matched to recipe wording.</div></section>`}
+function eqToggle(x,on){ED.equipment=ED.equipment.filter(e=>e.toLowerCase()!=x);if(on)ED.equipment.push(x);drawSetup()}
+function addEq(){const n=$("#aeq").value.trim().toLowerCase();if(n)eqToggle(n,true)}
+function edCook(note){
+ const P2=SETUP.profiles||[],cur=P2.find(p=>p.name==ED.profile);
+ const grp=st=>Object.entries(cur.operations).filter(([,v])=>v.status==st).map(([k,v])=>`<div><b>${esc(k)}</b>${v.note?` <span class="small">${esc(v.note)}</span>`:""}</div>`).join("");
+ return `<section class="sec"><div class="small">${esc(note)}.</div>
+  ${P2.map(p=>`<label class="prof ${p.environment=="simulation"?"sim":""}"><input type="radio" name="cook" ${p.name==ED.profile?"checked":""} onchange="ED.profile='${esc(p.name)}';drawSetup()">
+   <span><b>${esc(cookName(p.name))}</b>${p.environment=="simulation"?`<span class="simtag">SIMULATION</span>`:""}<br><span class="small">${esc(p.label)} · profile ${esc(p.name)} v${esc(p.version)}</span></span></label>`).join("")}
+  ${cur?`<details class="sec" open><summary><h3 style="display:inline">What ${esc(cookName(cur.name))} can do (read-only)</h3></summary>
+   ${["supported","conditional","unknown","unsupported"].map(st=>{const g=grp(st);return g?`<div style="margin-top:8px"><span class="small" style="text-transform:uppercase;letter-spacing:.04em">${st}</span><div class="ops">${g}</div></div>`:""}).join("")}
+   <div class="small" style="margin-top:8px">Unlisted operations: ${esc(cur.default_status)}. These facts come from ${esc((cur.evidence||[]).join(", "))} and can't be edited here.${cur.environment=="simulation"?" This is a simulation profile: its abilities are not real-hardware facts.":""}</div></details>`:""}</section>`}
+async function saveSetup(){
+ const names=ED.ing.map(r=>String(r.name).trim().toLowerCase());
+ if(names.some(n=>!n)){ED.err="Every ingredient needs a name.";drawSetup();return}
+ const bad=ED.ing.find(r=>!r.unknown&&r.qty.trim()&&!(+r.qty>0)&&!/^\d+\/\d+$/.test(r.qty.trim()));
+ if(bad){ED.err=`The amount for ${bad.name} isn't a number. Fix it or mark it "amount unknown".`;drawSetup();return}
+ const K=SETUP.kitchen,kitchen={...K,ingredients:ED.ing.map(({qty,unit,unknown,...r})=>{const o={...r,quantity:qJoin({qty,unit,unknown})};delete o.id;return o}),
+  staples:ED.staples,equipment:ED.equipment};
+ await commitSetup({kitchen,profile:ED.profile,note:"edited in the setup sheet",base:SETUP.base})}
+async function loadExample(){await commitSetup({example:$("#exsel").value})}
+async function commitSetup(body){
+ if(BUSY){if(ED&&SHEET&&SHEET.editor){ED.err="Wait for the current answer to finish, then save.";drawSetup()}return}
+ const btn=$("#edsave");if(btn)btn.disabled=true;
+ try{const r=await api("/api/agent/setup",{...body,session_id:SID,context:CTX});
+  SETUP=r;SID=r.session_id;CARRY=false;history.replaceState(null,"","#"+SID);setFlow();closeSheet();drawCtx();drawDemo();
+  if(!r.job){note(`Saved setup revision ${r.saved.rev} (${diffText(r.saved.diff)}).`);return}
+  BUSY=true;$("#go").disabled=true;if(VIEW!=null)backToCurrent(true);newTurn(actionText({type:"setup",rev:r.saved.rev,diff:r.saved.diff}),"action");note(actionText({type:"setup",rev:r.saved.rev,diff:r.saved.diff}));
+  const live=add(`<div class="live">Rechecking…</div>`);
+  try{const res=await poll(r.job,live);live.remove();show(res)}catch(e){logError("setup turn",e);live.innerHTML=`<span class="small">Saved, but couldn't recheck the options. Send a message to continue.</span>`}
+  finally{BUSY=false;$("#go").disabled=false}}
+ catch(e){logError("setup save",e);if(!ED||!SHEET||!SHEET.editor){note("Couldn't load that setup. Try again, or open Edit to choose it.");return}
+  ED.err="Couldn't save this setup. Check the names and amounts, then try again.";if(btn)btn.disabled=false;drawSetup()}}
+// ---------- the Details sheet's recorded context, and the explicit recheck
+const NOIMG=`<div class="noimg" role="img" aria-label="No photo">${SV(P.img)}</div>`;
+function checkedWith(d){
+ const cw=d.checked_with||{},rc=SHEET.re;
+ const stale=!cw.recheck&&((cw.setup_rev??null)!==(cw.current_setup_rev??null)||!d.context_is_current||(cw.turn&&cw.turn<LASTTURN));
+ const what=`${cw.turn?`what you asked in turn ${cw.turn}`:"your current request"}, against ${cw.setup_rev?`your setup as saved then (version ${cw.setup_rev})`:"the example kitchen"}${offList(d.context).length?`, with ${offList(d.context).map(k=>PLAIN[k]).join(", ")} switched off`:""}`;
+ const seg=rc?`<div class="seg" role="group" aria-label="Which check to show"><button type="button" class="${SHEET.view!="re"?"on":""}" onclick="SHEET.view='orig';drawSheet()">Original check</button><button type="button" class="${SHEET.view=="re"?"on":""}" onclick="SHEET.view='re';drawSheet()">Recheck now</button></div>`:"";
+ if(SHEET.view=="re"&&rc)return `<div class="chk rcbox"><span><b>Rechecked with your current setup</b> (${cw.setup_rev?`version ${cw.setup_rev}`:"the example kitchen"}), request and switches. This is a new result; the card keeps its original check.</span>${seg}</div>`;
+ return `<div class="chk"><span title="${esc(cw.kitchen?`Kitchen record: ${cw.kitchen}`:"")}">Checked with ${what}.${stale?" Your request or setup has changed since.":""}</span>
+  ${seg}${stale&&!rc?`<button class="btn sm" type="button" onclick="recheckSheet()">Recheck with my current setup</button>`:""}</div>`}
+async function recheckSheet(){
+ const e=CARDS[SHEET.key];
+ try{const r=await api("/api/agent/recheck",{session_id:SID,candidate_id:e.c.id,turn:e.turn});SHEET.re=r;SHEET.view="re";drawSheet()}
+ catch(err){logError("recheck",err,e.c.id);note("Couldn't recheck this recipe. Try again.")}}
+
+// ---------- sheet navigation (Ingredients is a peer of Nutrition / Checks / Swaps / Tags) and the concern breakdown
+function sheetTabs(d,nsw){
+ const rows=d.ingredient_rows||[],nfl=rows.reduce((a,r)=>a+r.flags.length,0),n=d.nutrition;
+ const kc=n&&n.values.find(x=>x.key=="calories");
+ const rs=(d.restrictions||[]).filter(x=>x.kind=="diet"||x.kind=="exclude_ingredient"),bad=rs.filter(x=>x.status!="pass").length;
+ const T=[["ov","Overview",[n?(kc&&kc.amount!=null?`${fmtAmt(kc.amount,"kcal","calories")} kcal`:"nutrition published"):"no nutrition published",
+   rs.length?(bad?`${bad} diet not confirmed`:"diet confirmed"):null,`${nsw} swap${nsw==1?"":"s"}`].filter(Boolean).join(" · ")],
+  ["ing","Ingredients & instructions",`${rows.length} ingredients${nfl?` · ${nfl} flag${nfl>1?"s":""}`:""}${(d.instructions||{}).saved?` · ${(d.instructions.groups||[]).reduce((a,g)=>a+g.steps.length,0)} steps`:""}`]];
+ const cur=SHEET.tab||"ov";
+ return `<div class="sh-tabs" role="tablist" aria-label="Recipe details">${T.map(([k,l,c])=>`<button type="button" role="tab" id="tab-${k}" aria-selected="${cur==k}" class="${cur==k?"on":""}" onclick="SHEET.tab='${k}';drawSheet()"><b>${l}</b><span>${esc(c)}</span></button>`).join("")}</div>`}
+// groups = the diet restrictions of the request this sheet was checked with; members = existing flags on the
+// ingredient rows (checker evidence). One ingredient may sit in several groups; the list itself is not duplicated.
+function concBreak(d){
+ const rs=(d.restrictions||[]).filter(x=>x.kind=="diet"||x.kind=="exclude_ingredient"),rows=d.ingredient_rows||[];
+ const cw=d.checked_with||{},src=cw.recheck?"the current request (recheck)":cw.turn?`this card's request (turn ${cw.turn})`:"the current request";
+ if(!rs.length)return `<section class="sec conc"><h3>Diet concerns</h3><div class="small">No dietary restriction in ${esc(src)}, so no ingredient is checked for diet. An empty list here means not checked, not "free of".</div></section>`;
+ const grp=rs.map(x=>{const items=[];rows.forEach((r,ri)=>r.flags.forEach(f=>{
+   if(!["conflict","check","choice"].includes(f.kind))return;
+   if(f.constraint?f.constraint==x.id:(f.group||f.label||"").toLowerCase().includes(x.value.replace(/_/g,"-").toLowerCase()))
+    items.push({ri,kind:f.kind=="check"?"check":"conflict",name:cleanName(r.line),why:f.reason})}));return {x,items}});
+ return `<section class="sec conc"><h3>Diet concerns</h3>
+  ${grp.map(({x,items})=>{const nc=items.filter(i=>i.kind=="conflict").length,nk=items.length-nc;
+   const cnt=[nc?`${nc} conflict${nc>1?"s":""}`:"",nk?`${nk} to check`:""].filter(Boolean).join(" · ")||(x.status=="pass"?"every line passed the rules":"no line flagged");
+   return `<div class="cg"><div class="cgh"><b>${esc(cap(x.value))}</b><span class="small">${x.force=="hard"?"required":"preferred"} · ${cnt}</span></div>
+    ${items.map(i=>`<button type="button" class="cgi" onclick="jumpIng(${i.ri})" title="${esc(i.why)}"><span class="cst ${i.kind=="conflict"?"f-conflict":"f-check"}">${i.kind=="conflict"?"Conflict":"Check"}</span><span>${esc(i.name)}</span></button>`).join("")}</div>`}).join("")}
+  <div class="small">From the checker's evidence for ${esc(src)}: the ingredient text against the reviewed diet rules. Not an allergen list; a group without flags is not verified absence.</div></section>`}
+function jumpIng(ri){if(SHEET.tab!="ing"){SHEET.tab="ing";drawSheet()}const li=document.getElementById("ing-"+ri);if(!li)return;li.scrollIntoView({behavior:"smooth",block:"center"});
+ li.classList.remove("flash");void li.offsetWidth;li.classList.add("flash");
+ const b=li.querySelector(".iflag");if(b&&li.querySelector(".finfo").hidden)b.click()}
+
+// ---------- conversation history (presentation only: every turn stays in the page, the session and the traces)
+function turns(){return [...document.querySelectorAll("#chat > .turn")]}
+function newTurn(preview,kind,turn){
+ const w=document.createElement("section");w.className="turn";w.dataset.preview=preview||"";w.dataset.kind=kind||"";if(turn)w.dataset.turn=turn;
+ $("#chat").appendChild(w);CURW=w;return w}
+// the newest turn that has its answer; a turn still loading is not "latest" yet, so the previous options stay open
+function latestTurn(){const T=turns().filter(t=>t.querySelector(".reply,.qbox,.cards,.sysnote"));
+ const done=T.filter(t=>!t.querySelector(".live"));return done[done.length-1]||T[T.length-1]}
+function settle(){
+ const T=turns(),L=latestTurn();
+ T.forEach(t=>{const pending=!!t.querySelector(".live")&&T.indexOf(t)>T.indexOf(L);
+  t.classList.toggle("latest",t==L);
+  if(VIEW==null)t.hidden=!(t==L||pending);});
+ drawHist()}
+function drawActive(){
+ const a=$("#active");if(!ACTIVE||!ACTIVE.rows||!ACTIVE.rows.length){a.hidden=true;a.innerHTML="";return}
+ a.hidden=false;a.innerHTML=`<div class="ah">Active requirements${ACTIVE.turn?` · as of turn ${ACTIVE.turn}`:""}</div>${needsHtml(ACTIVE.rows,ACTIVE.cards)}`}
+function drawHist(){
+ const T=turns(),L=latestTurn(),earlier=T.filter(t=>T.indexOf(t)<T.indexOf(L)),bar=$("#histbar"),pan=$("#histpanel");
+ if(!earlier.length&&VIEW==null){bar.hidden=true;pan.hidden=true;return}
+ bar.hidden=false;
+ const open=!pan.hidden;
+ bar.innerHTML=VIEW!=null?`<span class="viewing">Viewing ${VIEW.dataset.turn?`turn ${esc(VIEW.dataset.turn)}`:"an earlier step"} (earlier). Its cards keep their original checks and setup.</span>
+   <button class="btn primary sm" type="button" onclick="backToCurrent()">Back to current options</button>
+   <button class="btn quiet sm" type="button" aria-expanded="${open}" onclick="toggleHist()">${open?"Hide":"Show"} earlier conversation</button>`
+  :`<button class="btn quiet sm" type="button" aria-expanded="${open}" aria-controls="histpanel" onclick="toggleHist()">${SV(P.steps)}Earlier conversation · ${earlier.length} turn${earlier.length>1?"s":""}</button>`;
+ pan.innerHTML=earlier.map(t=>{const n=t.dataset.turn,k=t.dataset.kind,nc=+t.dataset.ncards||0;
+  const what=k=="question"?"question":nc?`${nc} option${nc>1?"s":""}`:t.querySelector(".reply")?"answer":"";
+  return `<button type="button" class="hitem ${VIEW==t?"on":""}" onclick="openTurn(${n?n:`'i${T.indexOf(t)}'`})"><span class="tn">${n?`Turn ${esc(n)}`:"Step"}</span>
+   <span class="pv">${esc(t.dataset.preview||"(no message)")}</span><span class="ht">${esc(what)}</span></button>`}).join("")}
+function toggleHist(){const p=$("#histpanel");p.hidden=!p.hidden;drawHist()}
+function openTurn(n,scroll=true){
+ const T=turns(),t=typeof n=="string"?T[+n.slice(1)]:T.find(x=>+x.dataset.turn==n);if(!t)return;
+ if(t==latestTurn()){backToCurrent();return}
+ if(VIEW==null)CURPOS=window.scrollY;
+ VIEW=t;T.forEach(x=>x.hidden=x!=t);$("#histpanel").hidden=true;drawHist();if(scroll)$("#active").hidden?$("#histbar").scrollIntoView({block:"start"}):$("#active").scrollIntoView({block:"start"})}
+// ---------- RoboCasa: the verified demo shortcut, and the run view (#<sid>/robocasa/<cid>): one place for the whole
+// pipeline. It reads our files and the teammate's viewer (/api/live: plan, actions, frames); the viewer runs the cook.
+const isRC=p=>p=="chefbot_robocasa"||p=="chefbot_robocasa_abstract";
+const ABS_TOOLS=new Set(["cut","add_ingredient"]);
+const rcHost=p=>`${location.protocol}//${location.hostname}:${p}`;
+const media=(port,path,bust)=>`${rcHost(port)}/media?path=${encodeURIComponent(path)}${bust?`&t=${bust}`:""}`;
+let DEMO=null,RV=null;
+function rcCap(t){t=String(t??"").replace(/\(cracked_\)\?|\(_\\d\+\)\?|_/g," ").replace(/\\w\+/g,"any").replace(/\s+/g," ").trim();return t.charAt(0).toUpperCase()+t.slice(1)}
+function rcRule(r){r=String(r||"");
+ if(/^none of:/.test(r))return "Nothing left on, burnt or overcooked; fridge closed";
+ let d=r.match(/^dish needs (.+): met$/);if(d)return `ABSTRACT · the dish has ${d[1].replace(/\\(.)/g,"$1")}`;
+ let m=r.match(/^(.+?): on (\w+)$/);if(m)return `${rcCap(m[1])} on the ${m[2]}`;
+ m=r.match(/^(.+?): cook state = (.+)$/);if(m)return `${rcCap(m[1])} cooked to “${m[2]}”`;
+ m=r.match(/^(.+?): (.+)$/);if(m)return `${rcCap(m[1])}: ${m[2]}`;return rcCap(r)}
+const mmss=s=>s==null?"–":`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+const usd=x=>x==null?"–":`$${(+x).toFixed(2)}`;
+const site=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(_){return u||""}};
+// the shortcut, in the RoboCasa setup
+async function drawDemo(){const el=$("#rcdemo");if(!el)return;
+ if(!DEMO){try{DEMO=await api("/api/robocasa/demo")}catch(e){DEMO={error:String(e)}}}
+ if(DEMO.error||!SETUP){el.hidden=true;return}
+ const busy=!!document.querySelector("#chat .bubble"),rc=SETUP.profile=="chefbot_robocasa",D=DEMO,T=D.tested_with||{};
+ if(SETUP.profile=="chefbot_robocasa_abstract"){el.hidden=false;el.innerHTML=`<div class="rcd slim abs"><span><b>Abstract cooking mode.</b> Cutting, measured pantry additions, draining and the pot water are abstract: the robot positions itself, then the kitchen state changes without simulated physics. Cook stages (boiling, cooked, simmered) are simulated seconds of heat, not a food-safety measurement. Every abstract step is labelled ABSTRACT.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Back to the verified RoboCasa setup</button></div>`;return}
+ if(!rc){el.hidden=busy;el.innerHTML=`<div class="rcd slim"><span><b>RoboCasa demo.</b> One recipe variant has run in the simulator and passed its check. Switch to the RoboCasa setup to try it.</span><button class="btn sm" type="button" onclick="useRoboCasa(this)">Use the RoboCasa setup</button><button class="btn sm quiet" type="button" onclick="useAbstract(this)">Use RoboCasa with abstract cooking</button></div>`;return}
+ el.hidden=false;
+ const watch=`<a class="btn quiet" href="${rcHost(8791)}/?replay=${encodeURIComponent(D.run)}&jump=end" target="_blank" rel="noopener">Watch previous verified run</a>`;
+ if(busy){el.innerHTML=`<div class="rcd slim"><span><b>Verified demo recipe:</b> ${esc(D.recipe.title)}, adapted variant (${D.adaptations.length} changes)</span><button class="btn sm primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button></div>`;return}
+ el.innerHTML=`<div class="rcd"><span class="eb">Verified demo recipe · RoboCasa</span>
+  <h3>${esc(D.recipe.title)}</h3><span class="small">${esc(site(D.recipe.url))} · the adapted variant ran on ${esc(D.verified_at)} and passed every final-state check</span>
+  <div class="two"><div class="no"><b>As published</b>Doesn't run in RoboCasa: ${esc((D.as_published.why_not||[]).join("; ")||"not compatible")}.</div>
+   <div class="yes"><b>Adapted variant</b>${D.adaptations.length} labelled changes; ran once and passed (${D.verdict.turns} actions, ${mmss(D.verdict.sim_s)} kitchen time, ${usd(D.verdict.cost_usd)}).</div></div>
+  <details><summary>The ${D.adaptations.length} changes in this variant</summary><ul>${D.adaptations.map(a=>`<li><b>${esc(a.kind.replace("_"," "))}</b> · ${esc(a.subject)}: ${esc(a.change)}</li>`).join("")}</ul></details>
+  <details><summary>Tested with</summary><dl>${[["Setup",T.setup],["Cook profile",T.cook_profile],["Simulator",T.simulator],["Seed",T.seed],["Skill library",T.library],["Planner model",T.agent_model],["Judge model",T.judge_model],["LLM cap",usd(T.llm_cap_usd)],["Code",T.code],["Machine",T.machine]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??"–")}</dd>`).join("")}</dl></details>
+  <div class="acts"><button class="btn primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button>${watch}<button class="btn quiet" type="button" onclick="useAbstract(this)">Use RoboCasa with abstract cooking</button></div>
+  <span class="small">Trying it rechecks the recipe against your current setup and maps it to a RoboCasa job again. Nothing runs until you review the changes and press Start simulation. An earlier success is evidence, not a guarantee.</span></div>`}
+async function useRoboCasa(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa"});btn.disabled=false;drawDemo()}
+async function useAbstract(btn){btn.disabled=true;await commitSetup({example:"chefbot_robocasa_abstract"});btn.disabled=false;drawDemo()}
+async function tryDemo(btn){btn.disabled=true;const t=btn.textContent;btn.textContent="Opening…";
+ try{const r=await api("/api/robocasa/demo",{session_id:SID});
+  if(r.session_id!==SID){SID=r.session_id;try{SETUP=await api("/api/agent/setup/"+SID)}catch(_){};setFlow();drawCtx()}
+  btn.disabled=false;btn.textContent=t;openRun(SID,r.candidate_id,true)}
+ catch(e){logError("robocasa demo",e);btn.disabled=false;btn.textContent=t;btn.insertAdjacentHTML("afterend",`<span class="c-problem small">${esc(e.message||e)}</span>`)}}
+// ---------- the run view
+function rvPut(id,html){const el=document.getElementById(id);if(el&&el._h!==html){el._h=html;el.innerHTML=html}}
+function openRun(sid,cid,push){if(!sid||!cid)return;
+ if(push)history.pushState(null,"",`#${sid}/robocasa/${cid}`);
+ if(RV)clearTimeout(RV.timer);
+ RV={sid,cid,P:null,open:new Set(),crop:"all",stopArm:0,mapped:false};
+ document.body.classList.add("rv-on");const v=$("#rcv");v.hidden=false;window.scrollTo(0,0);
+ v.innerHTML=`<div class="rv-top"><a href="#${esc(sid)}" onclick="event.preventDefault();closeRun(true)">← Back to the conversation</a><nav id="rv-links"></nav></div>
+  <div class="rv-head" id="rv-head"><h2>Loading the run…</h2></div><ol class="rail" id="rv-rail" aria-label="Pipeline stages"></ol><div id="rv-msg" aria-live="polite"></div>
+  <div class="rv-grid"><div id="rv-mainw"><div id="rv-review"></div><div class="cam" id="rv-cam" hidden><span class="lbl" id="rv-lbl"><i></i><span></span></span>
+   <div class="frame" id="rv-frame"><img id="rv-img" alt="Robot camera, latest frame" hidden><video id="rv-vid" controls muted playsinline hidden></video><div class="ph" id="rv-ph"></div></div>
+   <div class="bar2"><span id="rv-camnote"></span><span class="seg2" role="group" aria-label="Camera view"><button type="button" data-c="all" class="on">Whole frame</button><button type="button" data-c="kitchen">Kitchen</button><button type="button" data-c="robot">Robot camera</button></span></div></div></div>
+   <aside id="rv-side"></aside></div>
+  <section class="rv-sec" id="rv-verify"></section><section class="rv-sec" id="rv-actions"></section><section class="rv-sec" id="rv-stages"></section><section class="rv-sec" id="rv-prev"></section>`;
+ v.querySelector(".seg2").onclick=e=>{const b=e.target.closest("button");if(!b)return;RV.crop=b.dataset.c;v.querySelectorAll(".seg2 button").forEach(x=>x.classList.toggle("on",x==b));
+  const f=$("#rv-frame");f.classList.toggle("crop",RV.crop!="all");f.classList.toggle("robot",RV.crop=="robot")};
+ v.addEventListener("toggle",e=>{const k=e.target.dataset&&e.target.dataset.k;if(k&&RV){e.target.open?RV.open.add(k):RV.open.delete(k)}},true);
+ rvLoad()}
+function closeRun(push){if(RV)clearTimeout(RV.timer);const sid=RV&&RV.sid;RV=null;document.body.classList.remove("rv-on");$("#rcv").hidden=true;$("#rcv").innerHTML="";
+ if(push)history.pushState(null,"",`#${sid||SID||""}`);drawDemo()}
+window.addEventListener("popstate",()=>{const [sid,k,cid]=location.hash.slice(1).split("/");if(k=="robocasa"&&cid){if(!RV||RV.cid!=cid||RV.sid!=sid)openRun(sid,cid,false)}else if(RV)closeRun(false)});
+async function rvLoad(){const me=RV;if(!me)return;clearTimeout(me.timer);
+ let P;try{P=await api(`/api/robocasa/pipeline/${me.sid}/${me.cid}`)}
+ catch(e){if(RV!==me)return;logError("run view",e,me.cid);rvPut("rv-msg",`<div class="rv-err">Couldn't load this run (${esc(e.message||e)}). Retrying…</div>`);me.timer=setTimeout(rvLoad,5000);return}
+ if(RV!==me)return;
+ // a validated selection that isn't mapped yet: map it now (code only, no search, no model call)
+ if(!P.conversion&&P.selection&&P.selection.plan_kind=="validated"&&!me.mapped&&!(P.prepare&&P.prepare.status=="running")){me.mapped=true;
+  try{await api("/api/robocasa/map",{session_id:me.sid,candidate_id:me.cid})}catch(e){me.mapErr=String(e.message||e)}return rvLoad()}
+ me.P=P;me.at=Date.now();rvDraw();
+ const st=(P.run||{}).status;me.timer=setTimeout(rvLoad,st=="running"?2000:P.prepare&&P.prepare.status=="running"?1200:12000)}
+function rvTick(){if(!RV||!RV.P)return;const r=RV.P.run||{};const el=document.getElementById("rv-el");
+ if(el&&r.status=="running")el.textContent=mmss(r.elapsed_s+(Date.now()-RV.at)/1000);
+ const pe=document.getElementById("rv-pel"),pp=RV.P.prepare;if(pe&&pp&&pp.status=="running")pe.textContent=mmss(pp.elapsed_s+(Date.now()-RV.at)/1000)}
+setInterval(rvTick,1000);
+const STW={waiting:"Waiting",running:"Running",completed:"Completed",blocked:"Blocked",failed:"Failed"};
+const STI={completed:SV(P.check),failed:SV(P.x),blocked:SV(P.ban)};
+function rvDraw(){const P=RV.P,c=P.conversion,r=P.run||{},sel=P.selection,port=P.viewer_port;
+ const title=(c&&c.recipe.title)||(sel&&sel.title)||(P.prepare&&P.prepare.title)||"Recipe";
+ const a=c&&c.adapted,started=r.status&&r.status!="none",running=r.status=="running",ended=r.status=="ended",failed=r.status=="failed";
+ // links: our trace, the viewer's run id, its back view
+ rvPut("rv-links",`<a href="/flow#${esc(RV.sid)}/robocasa/robocasa_${esc(RV.cid)}">How this run was decided (trace)</a>${r.run?`<span class="small">Run ID ${esc(r.run)}</span><a href="${rcHost(port)}/back?run=${encodeURIComponent(r.run)}" target="_blank" rel="noopener">Open in ChefBot's back view</a>`:r.viewer_id?`<span class="small">Viewer job ${esc(r.viewer_id)}</span>`:""}`);
+ // head: title + variant, always visible
+ const ver=c&&c.verified;const fp=c&&c.fingerprint;
+ const varTags=!c?`<span class="rv-tag warn">Not mapped yet</span>`:!a.compatible?`<span class="rv-tag bad">No runnable variant: ${a.blockers.length} blocker${a.blockers.length==1?"":"s"}</span>`:
+  `<span class="rv-tag">Adapted variant · ${a.adaptations.length} change${a.adaptations.length==1?"":"s"}</span>${ver?ver.matches?`<span class="rv-tag" title="fingerprint ${esc(fp)}">Same variant as the verified run</span>`:`<span class="rv-tag warn" title="fingerprint ${esc(fp)}">Differs from the verified variant: not verified</span>`:""}`;
+ const pill=!started?"":running?`<span class="rv-tag">Running · ${esc(r.stage||"starting")}</span>`:ended?(r.verified_success?`<span class="rv-tag">Verified</span>`:`<span class="rv-tag bad">Check failed</span>`):`<span class="rv-tag bad">Stopped</span>`;
+ const cost=r.cost_usd;
+ rvPut("rv-head",`<div><h2>${esc(title)}</h2></div>
+  <div class="rv-ctl">${started?`<div class="rv-num">${r.wall_s!=null&&!running?"Run time":"Elapsed"}<b id="rv-el">${mmss(r.wall_s!=null&&!running?r.wall_s:r.elapsed_s)}</b></div><div class="rv-num">LLM cost<b>${usd(cost)}<span class="small"> / ${usd(r.max_cost)}</span></b></div>`:""}
+   ${running?`<button class="btn stop" type="button" id="rv-stop" onclick="rvStop(this)">Stop</button>`:""}</div>
+  <div class="rv-var">${varTags}${pill}<span class="small">${esc(site(c?c.recipe.url:""))}${(P.setup.rev??P.setup.current_rev)!=null?` · setup revision ${P.setup.rev??P.setup.current_rev}`:" · example setup"} · cook ${esc(P.setup.profile||"")}</span></div>`);
+ // the rail
+ rvPut("rv-rail",P.stages.map((s,i)=>{const rv=s.needs_review;const w=rv?"Your review":STW[s.status];
+  return `<li class="s-${s.status}${rv?" s-review":""}"><a href="#rv-s-${s.key}" onclick="event.preventDefault();rvJump('${s.key}')"><span class="nd">${STI[s.status]||i+1}</span><b>${esc(s.label)}</b><em>${w}</em><small title="${esc(s.summary)}">${esc(s.summary||"")}</small></a></li>`}).join(""));
+ // messages: stale setup, mapping error, run failure
+ let msg="";if(RV.mapErr)msg+=`<div class="rv-err">Mapping failed: ${esc(RV.mapErr)}</div>`;
+ if(P.setup.stale)msg+=`<div class="rv-warn">Your setup changed since this was mapped (revision ${esc(P.setup.rev)} → ${esc(P.setup.current_rev)}). Choose the recipe again in the conversation to revalidate it before it can run.</div>`;
+ if(failed)msg+=`<div class="rv-err"><b>The run stopped at “${esc(P.stages.find(s=>s.status=="failed")?.label||"robot actions")}”.</b> ${esc(r.error||"")}${r.log?`<details style="margin-top:6px"><summary>Last lines of the run's log</summary><div class="cell"><pre>${esc(r.log)}</pre></div></details>`:""}</div>`;
+ if(ended&&r.executed_matches_reviewed===false)msg+=`<div class="rv-err">The job this run executed is not the variant you reviewed (fingerprint mismatch).</div>`;
+ rvPut("rv-msg",msg);
+ // main column: review + start before a run; the camera once there is one
+ const pr=P.prepare,prepHtml=pr&&(pr.status!="done"||!c)?rvPrepHtml(P):"";
+ if(prepHtml)rvPut("rv-review",prepHtml);else rvPut("rv-review",(!started||((ended||failed)&&RV.again))&&c&&a.compatible?rvReviewHtml(P):!c||a.compatible?"":`<div class="rv-card"><h4>Can't run in RoboCasa</h4><ul>${a.blockers.map(b=>`<li><b>${esc(b.subject)}</b>: ${esc(b.why)}. <span class="small">Needs: ${esc(b.change_needed||"")}</span></li>`).join("")}</ul><p class="small">No job was written and nothing can start. Choose another recipe in the conversation.</p></div>`);
+ const ok=document.getElementById("rv-ok"),go=document.getElementById("rv-go");if(ok&&go&&!ok._w){ok._w=1;ok.onchange=()=>{go.disabled=!ok.checked||P.setup.stale}}
+ rvCam(P,started,running);
+ rvPut("rv-side",rvSide(P,started));
+ rvPut("rv-verify",rvVerify(P));
+ rvPut("rv-actions",started?rvActions(P):"");
+ rvPut("rv-stages",rvStages(P));
+ rvPut("rv-prev",rvPrev(P));
+ rvTick()}
+function rvPrepHtml(P){const p=P.prepare,q=p.quick||{},x=p.extraction||{};
+ const qline=q.status=="incompatible"?`<b>Quick check: ${q.n_blockers} blocker${q.n_blockers==1?"":"s"}.</b>`:q.status=="verified"?`<b>Quick check: the verified demo recipe.</b>`:`<b>Quick check: no blocker found</b> <span class="small">(from ${esc(q.basis)})</span>.`;
+ const bl=(q.blockers||[]).length?`<ul>${q.blockers.map(b=>`<li><b>${esc(b.subject)}</b>: ${esc(b.why)}</li>`).join("")}</ul>`:"";
+ const att=(p.attempts||[]).map(a=>`<li>${esc({extract:"Model call",retry:"Retry",repair:"Repair call"}[a.kind]||a.kind)} ${a.n}: ${a.ended?`${a.error?`<span class="c-problem">failed (${esc(a.error)})</span>`:"done"} after ${Math.round(a.latency_s||0)} s · ${usd(a.cost_usd)}`:"running…"}</li>`).join("");
+ if(p.status=="blocked_quick")return `<div class="rv-card"><h4>Can't run in RoboCasa (quick check)</h4>${qline}${bl}
+  <p class="small">Found from ${esc(q.basis)}, without spending anything on a detailed extraction. Nothing was written and nothing can start.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" onclick="rvPrepare(true,this)">Run the detailed check anyway</button><a class="btn quiet" href="#${esc(RV.sid)}" onclick="event.preventDefault();closeRun(true)">Choose another recipe</a></div></div>`;
+ const run=p.status=="running";
+ return `<div class="rv-card"><h4>${run?"Preparing the plan":p.status=="done"?"Prepared":p.status=="cancelled"?"Cancelled":"Preparation stopped"} · <span id="rv-pel">${mmss(p.elapsed_s)}</span></h4>
+  <p style="margin:0 0 8px">${qline}${q.status=="incompatible"&&p.force?" You asked for the detailed check anyway.":""}</p>${bl}
+  <p style="margin:0 0 4px"><b>Detailed step check:</b> ${esc(x.state=="needed"?`new extraction with ${x.model}`:x.how)}${x.state=="needed"?` <span class="small">(${esc(x.how)})</span>`:""}</p>
+  ${att?`<ul>${att}</ul>`:""}<p class="small" style="margin:6px 0 0">Now: ${esc(p.phase)}</p>
+  ${p.error&&!run?`<div class="rv-err">${esc(p.error)}</div>`:""}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${run&&x.state=="needed"?`<button class="btn stop" type="button" onclick="rvCancel(this)">Cancel extraction</button>`:""}${!run&&p.status!="done"?`<button class="btn" type="button" onclick="rvPrepare(false,this)">Prepare again</button>`:""}</div></div>`}
+async function rvPrepare(force,btn){if(btn)btn.disabled=true;try{await api("/api/robocasa/prepare",{session_id:RV.sid,candidate_id:RV.cid,force});RV.mapped=false;rvLoad()}catch(e){logError("robocasa prepare",e,RV.cid);rvPut("rv-msg",`<div class="rv-err">${esc(e.message||e)}</div>`);if(btn)btn.disabled=false}}
+async function rvCancel(btn){btn.disabled=true;btn.textContent="Cancelling…";try{await api("/api/robocasa/cancel",{session_id:RV.sid,candidate_id:RV.cid});rvLoad()}catch(e){btn.disabled=false;btn.textContent="Cancel extraction";rvPut("rv-msg",`<div class="rv-err">${esc(e.message||e)}</div>`)}}
+async function rcPrepare(id,btn){btn.disabled=true;
+ try{await api("/api/robocasa/prepare",{session_id:SID,candidate_id:id});openRun(SID,id,true)}
+ catch(e){logError("robocasa prepare",e,id);btn.disabled=false;btn.insertAdjacentHTML("afterend",`<span class="c-problem small">${esc(e.message||e)}</span>`)}}
+// RoboCasa on the cards: what the quick check found, and a shortlist that leads with what can run
+const RCS={verified:["Ran successfully in RoboCasa","ok"],compatible:["Compatible with RoboCasa, not run yet","ok2"],needs_check:["RoboCasa: needs the detailed check","mid"],incompatible:["Can't run in RoboCasa","no"]};
+function rcChip(q){const [t,k]=RCS[q.status]||["RoboCasa: unknown","mid"];const why=q.status=="incompatible"?(q.blockers||[]).slice(0,3).map(b=>b.subject).join("; "):q.status=="verified"?"the adapted variant ran and passed; rechecked when you prepare it":q.basis;
+ return `<div class="rcs ${k}" title="${esc(why)}"><b>${esc(t)}</b>${why?` <span>${esc(why)}</span>`:""}</div>`}
+function rcCards(r){const cs=r.cards,rc=cs.some(c=>c.robocasa);if(!rc)return `<div class="cards">${cs.map(c=>card(c,r.turn)).join("")}</div>`;
+ const ord={verified:0,compatible:1,needs_check:2};const ok=cs.filter(c=>c.robocasa.status!="incompatible").sort((a,b)=>ord[a.robocasa.status]-ord[b.robocasa.status]),no=cs.filter(c=>c.robocasa.status=="incompatible");
+ const D=DEMO&&!DEMO.error?DEMO:null,demoIn=D&&cs.some(c=>c.url==D.recipe.url);
+ const lead=D&&!demoIn?`<div class="rcd slim"><span><b>Ran successfully in RoboCasa:</b> ${esc(D.recipe.title)}, adapted variant (${D.adaptations.length} changes). Rechecked against your setup when you open it.</span><button class="btn sm primary" type="button" onclick="tryDemo(this)">Try verified demo recipe</button></div>`:"";
+ const none=!ok.length?`<div class="turnctx">${SV(P.alert)}${cs.length==1?"This recipe can't run in RoboCasa (the quick check found a blocker).":`None of these ${cs.length} recipes can run in RoboCasa (the quick check found a blocker in each).`} The verified demo variant can.</div>`:"";
+ return none+lead+(ok.length?`<div class="cards">${ok.map(c=>card(c,r.turn)).join("")}</div>`:"")+
+  (no.length?`<details class="rcno"><summary>Show ${no.length} incompatible recipe${no.length==1?"":"s"}</summary><div class="cards">${no.map(c=>card(c,r.turn)).join("")}</div></details>`:"")}
+function rvJump(k){const el=document.getElementById("rv-s-"+k)||document.getElementById("rv-"+({actions:"actions",verify:"verify"}[k]||""));if(!el)return;if(el.tagName=="DETAILS")el.open=true;el.scrollIntoView({behavior:"smooth",block:"start"})}
+function rvReviewHtml(P){const c=P.conversion,a=c.adapted,n=a.adaptations.length;
+ return `<div class="review"><h4>${RV.again?"Run it again":"Review the adapted variant, then start"}</h4>
+  <span class="small">This is not the recipe as published. RoboCasa will cook this variant, checked against your setup${P.setup.rev!=null?` (revision ${P.setup.rev})`:""}:</span>
+  ${n?`<ol>${a.adaptations.map(x=>`<li><b>${esc(x.kind.replace("_"," "))}</b> · ${esc(x.subject)}: ${esc(x.change)} <span class="small">(${esc(x.why)})</span></li>`).join("")}</ol>`:`<span>No changes: it runs as published.</span>`}
+  <span class="small">ChefBot's planner and robot run job <code>${esc(c.job_name)}</code>, seed 0, video on, up to ${usd(2)} of model calls (shared budget: ${usd(P.budget.spent_usd)} of ${usd(P.budget.cap_usd)} spent). A run takes about 3–5 minutes.</span>
+  ${n?`<label><input type="checkbox" id="rv-ok"> I reviewed these ${n} changes and want to run this variant.</label>`:""}
+  <div class="acts" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="button" id="rv-go" ${n||P.setup.stale?"disabled":""} onclick="rvStart(this)">Start simulation</button><span class="small" id="rv-goerr"></span></div></div>`}
+async function rvStart(btn){const P=RV.P,c=P.conversion,ok=document.getElementById("rv-ok");btn.disabled=true;btn.textContent="Starting…";
+ try{await api("/api/robocasa/run",{session_id:RV.sid,candidate_id:RV.cid,accept_adaptations:!ok||ok.checked,fingerprint:c.fingerprint,setup_rev:c.setup_rev});RV.again=false;rvLoad()}
+ catch(e){logError("robocasa start",e,RV.cid);btn.textContent="Start simulation";btn.disabled=false;const el=document.getElementById("rv-goerr");if(el)el.innerHTML=`<span class="c-problem">${esc(e.message||e)}</span>`}}
+async function rvStop(btn){if(!btn.classList.contains("arm")){btn.classList.add("arm");btn.textContent="Confirm stop";setTimeout(()=>{btn.classList.remove("arm");btn.textContent="Stop"},4000);return}
+ btn.disabled=true;btn.textContent="Stopping…";try{await api("/api/robocasa/stop",{session_id:RV.sid,candidate_id:RV.cid});rvLoad()}catch(e){logError("robocasa stop",e,RV.cid);btn.disabled=false;btn.textContent="Stop"}}
+function rvCam(P,started,running){const cam=$("#rv-cam");if(!cam)return;const r=P.run||{};cam.hidden=!started;if(!started)return;
+ const img=$("#rv-img"),vid=$("#rv-vid"),ph=$("#rv-ph"),lbl=$("#rv-lbl"),note=$("#rv-camnote");
+ if(running){vid.hidden=true;lbl.className="lbl live";lbl.lastChild.textContent="LIVE";
+  if(r.frame){const u=media(P.viewer_port,r.frame,Date.now());const pre=new Image();pre.onload=()=>{img.src=u;img.hidden=false;ph.textContent=""};pre.src=u;note.textContent="Robot camera, latest frame (about once a second)"}
+  else{ph.textContent=r.stage&&/plan/i.test(r.stage)?"The planner is writing the plan. The camera starts when the robot moves.":"Starting the simulator. The camera starts when the robot moves.";note.textContent="Waiting for the first frame"}}
+ else if(r.video&&typeof r.video=="string"){img.hidden=true;ph.textContent="";lbl.className="lbl";lbl.lastChild.textContent="RECORDED";
+  const u=media(P.viewer_port,r.video);if(vid.dataset.src!==u){vid.dataset.src=u;vid.src=u;vid.hidden=false}note.textContent="Recorded video of the whole run"}
+ else{vid.hidden=true;lbl.className="lbl";lbl.lastChild.textContent=img.src?"LAST FRAME":"NO VIDEO";note.textContent=img.src?"Last frame before the run stopped":"";if(!img.src)ph.textContent="No video for this run."}}
+function curStep(r){const plan=r.plan||[],b=(r.beats||[]).slice(-1)[0];let i=b?plan.findIndex(p=>p.id===b.step):-1;
+ if(i<0)i=plan.findIndex(p=>p.status!=="done"&&p.status!=="skipped");return {plan,b,i}}
+function rvSide(P,started){const r=P.run||{};if(!started&&!(P.conversion&&P.conversion.adapted.compatible))return "";if(!started){const v=P.demo&&P.conversion&&P.demo.recipe.url==P.conversion.recipe.url;
+  return `<div class="rv-card"><h4>What happens when you start</h4><ol class="pl">${["ChefBot's planner writes an execution plan for this kitchen","The robot carries it out, one tool call at a time","The final kitchen state is checked against the job's required outcomes"].map((t,i)=>`<li><i>${i+4}</i><span>${t}</span></li>`).join("")}</ol>
+   ${v?`<p class="small" style="margin:12px 0 0">This recipe has a previous verified run (below). Starting a new simulation is separate from watching it.</p>`:""}</div>`}
+ const {plan,b,i}=curStep(r),ended=r.status!="running";
+ return `<div class="rv-card now"><h4>${ended?"Plan, as it ended":plan.length?`Now · step ${Math.max(i,0)+1} of ${plan.length}`:"Planning"}</h4>
+  <h3>${esc(ended?(r.outcome?`Finished: ${r.outcome}`:"Stopped"):plan.length?(plan[i]||{}).goal||"Working":"Writing the plan for this kitchen")}</h3>
+  ${b?`<div class="last"><span class="mk ${b.ok?"":"no"}">${b.ok?"✓":"✕"}</span><div><div>${esc(b.say||b.did)}</div><div class="small">${esc(b.tool)} → ${esc(b.did)}</div></div></div>`:""}
+  ${plan.length?`<ol class="pl">${plan.map((p,k)=>{const done=p.status=="done"||(ended&&p.last!=null&&r.verified_success);return `<li class="${done?"done":!ended&&k==i?"cur":""}"><i>${done?"✓":k+1}</i><span>${esc(p.goal)}${p.failed?` <span class="small">(${p.failed} failed attempt${p.failed==1?"":"s"})</span>`:""}</span></li>`}).join("")}</ol>`:""}
+  <div class="nums"><div class="rv-num">Kitchen time<b>${mmss(b?b.t:r.sim_s)}</b></div><div class="rv-num">Robot actions<b>${(r.beats||[]).length}</b></div></div></div>`}
+function rvVerify(P){const c=P.conversion,r=P.run||{};if(!c||!c.job)return "";
+ const sr=(c.job.robocasa||{}).success||{};const res=r.result;
+ const rows=res&&res.checks?res.checks.map((x,i)=>({t:rcRule(/^dish needs/.test(x.rule)&&/^dish needs/.test((sr.require||[])[i]||"")?sr.require[i]:x.rule),ok:x.ok})):[...(sr.require||[]).map(x=>({t:rcRule(x),ok:null})),{t:"Nothing left on, burnt or overcooked; fridge closed",ok:null}];
+ const verdict=r.outcome==null?(r.status=="failed"?"Not checked: the run stopped first":"Checked on the true kitchen state when the run ends"):r.verified_success?"Every required outcome passed":"Not every required outcome passed";
+ return `<h3>6 · Final-state verification <span>${esc(verdict)}</span></h3><div class="rv-card"><ul class="vchk">${rows.map(x=>`<li><span class="mk ${x.ok==null?"wait":x.ok?"":"no"}">${x.ok==null?"":x.ok?"✓":"✕"}</span><span>${esc(x.t)}${x.ok==null?' <span class="small">· pending</span>':""}</span></li>`).join("")}</ul>
+  ${r.outcome!=null?`<p class="small" style="margin:10px 0 0">${esc(r.outcome)} · ${r.turns} actions · ${mmss(r.sim_s)} kitchen time · ${Math.round(r.wall_s||0)} s wall · ${usd(r.cost_usd)} · ${r.executed_matches_reviewed?"executed exactly the reviewed variant":"executed variant not confirmed"}</p>
+   ${(res&&res.food||[]).length?`<p class="small" style="margin:4px 0 0">Food at the end: ${res.food.map(esc).join("; ")}</p>`:""}
+   <details data-k="world" ${RV.open.has("world")?"open":""}><summary class="small">Final kitchen state (${(r.world||[]).length} facts)</summary><div class="cell"><pre>${esc((r.world||[]).join("\n"))}</pre></div></details>`:""}</div>`}
+function cellsHtml(cells){return (cells||[]).map(x=>`<div class="cell ${x.bad?"bad":""}"><small>${esc(x.head)}</small><pre>${esc(x.body)}</pre></div>`).join("")}
+function rvActions(P){const r=P.run||{},beats=r.beats||[],steps=r.steps||[];
+ const byTurn={};for(const s of steps)if(s.section=="exec"&&s.turn!=null)(byTurn[s.turn]=byTurn[s.turn]||[]).push(s);
+ const stopped=steps.filter(s=>s.key=="stopped");
+ return `<h3>5 · Robot actions <span>${beats.length} tool call${beats.length==1?"":"s"}, newest first · open one for the technical details</span></h3>
+  ${beats.length?"":`<div class="rv-card small">${r.status=="running"?"No action yet: the planner is still working.":"No robot action was taken."}</div>`}
+  <ul class="acts2">${stopped.map(s=>`<li><details data-k="stop" open><summary><span class="mk no">✕</span><b>${esc(s.title)}</b><span class="d">${esc(s.summary)}</span></summary><div class="in">${cellsHtml(s.cells)}</div></details></li>`).join("")}
+  ${beats.slice().reverse().map(b=>{const k="b"+b.turn;return `<li><details data-k="${k}" ${RV.open.has(k)?"open":""}><summary><span class="mk ${b.ok?"":"no"}">${b.ok?"✓":"✕"}</span><span class="t">${mmss(b.t)}</span><code>${esc(b.tool)}</code>${ABS_TOOLS.has(b.tool)||(b.data||{}).abstract?`<span class="absb" title="State change only, no simulated physics">ABSTRACT</span>`:`<span class="phyb" title="Simulated in RoboCasa physics">physical</span>`}<span class="d">${esc(b.did)}</span></summary>
+   <div class="in">${b.say?`<div class="cell"><small>why (the agent's words)</small><pre>${esc(b.say)}</pre></div>`:""}${(byTurn[b.turn]||[]).map(s=>`<div class="small">${esc(s.title)}${s.meta?` · ${esc(s.meta)}`:""}</div>${cellsHtml(s.cells)}`).join("")}</div></details></li>`}).join("")}</ul>`}
+function stDet(P,key,n,inner,openDefault){const s=P.stages.find(x=>x.key==key)||{};const k="st-"+key;const open=RV.open.has(k)||(openDefault&&!RV.open.has("closed-"+key));
+ return `<details class="rv-st s-${s.status}" id="rv-s-${key}" data-k="${k}" ${open?"open":""}><summary><span class="nd">${STI[s.status]||n}</span><b>${n} · ${esc(s.label)}</b><span>${esc(STW[s.status]||"")}${s.summary?` · ${esc(s.summary)}`:""}</span></summary><div class="in">${inner}</div></details>`}
+function rvStages(P){const sel=P.selection,c=P.conversion,r=P.run||{};
+ const s1=sel?`<dl class="kv"><dt>Recipe</dt><dd><a href="${esc(c?c.recipe.url:"#")}" target="_blank" rel="noopener">${esc(sel.title)}</a></dd><dt>Recipe id</dt><dd>${esc(RV.cid)}</dd><dt>Conversation</dt><dd><a href="/chat#${esc(RV.sid)}" onclick="event.preventDefault();closeRun(true)">${esc(RV.sid)}</a></dd>
+   <dt>Validated for</dt><dd>${esc(sel.plan_note||"")}</dd><dt>Recipe IR</dt><dd>${esc((sel.recipe_ir||{}).status||"")}${(sel.recipe_ir||{}).cached?" (reused)":""}</dd></dl>`:`<span class="small">Choose the recipe in the conversation first.</span>`;
+ const reqs=(sel&&sel.requirements)||[];
+ const s2=sel?`<span>As published, for this cook and kitchen: <b>${esc(sel.eligibility)}</b>. ${sel.eligibility!="eligible"?"Expected in RoboCasa: the robot can't do every step as written; the next stage decides whether an adapted variant can run.":""}</span>
+   ${reqs.length?`<table class="tb"><tr><th>Your requirement</th><th>Force</th><th>Status</th></tr>${reqs.map(q=>`<tr><td>${esc(q.requirement)}</td><td>${esc(q.force)}</td><td>${esc(q.status)}</td></tr>`).join("")}</table>`:`<span class="small">No requirements from a request (none typed${sel.title?"":""}).</span>`}
+   ${(sel.blockers||[]).length?`<div><b>Why the published recipe isn't ready for this cook</b><ul>${sel.blockers.slice(0,20).map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`:""}
+   ${(sel.unresolved_requirements||[]).length?`<div class="rv-err">Not confirmed: ${sel.unresolved_requirements.map(esc).join(", ")}. These hard requirements are never mapped away.</div>`:""}`:"";
+ let s3=`<span class="small">${RV.mapErr?esc(RV.mapErr):"Not mapped yet."}</span>`;
+ if(c){const a=c.adapted;
+  s3=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div class="rv-card"><h4>As published</h4>${c.original.compatible?"Runs as written.":`Doesn't run as written: ${esc(c.original.why_not.join("; "))}.`}</div>
+   <div class="rv-card"><h4>Adapted variant</h4>${a.compatible?`Runs with ${a.adaptations.length} labelled change${a.adaptations.length==1?"":"s"}.`:`Can't run: ${a.blockers.length} hard requirement${a.blockers.length==1?"":"s"} RoboCasa can't meet.`}</div></div>
+   ${a.blockers.length?`<div><b>What blocks it</b><ul>${a.blockers.map(b=>`<li>${esc(b.subject)}: ${esc(b.why)}. <span class="small">Needs: ${esc(b.change_needed||"")}</span></li>`).join("")}</ul></div>`:""}
+   ${a.adaptations.length?`<div><b>Changes</b><ul>${a.adaptations.map(x=>`<li><span class="how ${esc(x.kind)}">${esc(x.kind.replace("_"," "))}</span> ${esc(x.subject)}: ${esc(x.change)} <span class="small">(${esc(x.why)})</span></li>`).join("")}</ul></div>`:""}
+   <table class="tb"><tr><th>Recipe line</th><th>In RoboCasa</th><th>How</th></tr>${c.mapping.map(m=>`<tr><td>${esc(m.line)}</td><td>${esc(m.kind||"—")}</td><td><span class="how ${esc(m.how)}">${esc(m.how.replace("_"," "))}</span></td></tr>`).join("")}</table>
+   <table class="tb"><tr><th>Step</th><th>In RoboCasa</th></tr>${c.steps.map(s=>`<tr><td>${esc(s.id)}. ${esc(s.text)}</td><td><span class="how ${esc(s.status)}">${esc({kept:"runs",adapted:"adapted",omitted:"left out",blocked:"blocked"}[s.status]||s.status)}</span>${s.note?` <span class="small">${esc(s.note)}</span>`:""}</td></tr>`).join("")}</table>
+   ${c.job?`<dl class="kv"><dt>Job</dt><dd><code>${esc(c.job_name)}</code></dd><dt>Variant fingerprint</dt><dd><code>${esc(c.fingerprint)}</code></dd><dt>Mapped</dt><dd>${esc(c.mapped_at)} against setup ${c.setup_rev!=null?"revision "+esc(c.setup_rev):"(example)"}, profile ${esc(c.setup.profile)}@${esc(c.setup.profile_version)}</dd>
+    <dt>Kitchen</dt><dd>layout ${esc(c.job.robocasa.layout)}, style ${esc(c.job.robocasa.style)}; objects ${c.job.robocasa.objects.map(o=>esc(o.category)).join(", ")}</dd></dl>
+    <details data-k="prompt" ${RV.open.has("prompt")?"open":""}><summary class="small">The job's prompt to ChefBot's planner</summary><div class="cell"><pre>${esc(c.job.prompt)}</pre></div></details>`:""}
+   ${(r.status=="ended"||r.status=="failed")&&a.compatible&&!RV.again?`<div><button class="btn" type="button" onclick="RV.again=true;rvDraw();window.scrollTo({top:0,behavior:'smooth'})">Start another simulation…</button> <span class="small">Shows the review again first.</span></div>`:""}`}
+ const plan=r.plan||[],pre=(r.steps||[]).filter(s=>s.section!="exec"&&s.section!="after");
+ const s4=!r.status||r.status=="none"?`<span class="small">ChefBot's planner writes it when the simulation starts.</span>`:
+  `${plan.length?`<ol>${plan.map(p=>`<li>${esc(p.goal)} <span class="small">· ${esc(p.status||"")}</span></li>`).join("")}</ol>`:`<span class="small">${r.status=="running"?"Planning…":"No plan was made."}</span>`}
+   ${pre.length?`<details data-k="pre" ${RV.open.has("pre")?"open":""}><summary class="small">Before the robot moved: ${pre.length} recorded steps (recipe, planner calls)</summary><div class="in" style="padding:6px 0 0">${pre.map(s=>`<div class="small"><b>${esc(s.title)}</b>${s.meta?` · ${esc(s.meta)}`:""}</div>${cellsHtml(s.cells)}`).join("")}</div></details>`:""}`;
+ const notStarted=!r.status||r.status=="none";
+ return `<h3>The pipeline, stage by stage</h3>${stDet(P,"selected",1,s1)}${stDet(P,"checks",2,s2)}${stDet(P,"mapping",3,s3,notStarted)}${stDet(P,"plan",4,s4,false)}`}
+function rvPrev(P){const D=P.demo,c=P.conversion;if(!D||!c||D.recipe.url!=c.recipe.url)return "";
+ return `<div class="rv-prev"><h3 style="margin:0 0 6px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)">Previous verified run · recorded earlier, not this run</h3>
+  <div style="font-size:14px">${esc(D.run)} · ${D.verdict.success?"passed every final-state check":"failed"} · ${D.verdict.turns} actions · ${mmss(D.verdict.sim_s)} kitchen time · ${usd(D.verdict.cost_usd)}</div>
+  <ul class="vchk" style="margin-top:8px">${D.verdict.checks.map(x=>`<li><span class="mk ${x.ok?"":"no"}">${x.ok?"✓":"✕"}</span><span>${esc(rcRule(x.rule))}</span></li>`).join("")}</ul>
+  <div class="small" style="margin-top:6px">Tested with: ${esc(D.tested_with.simulator)}; seed ${esc(D.tested_with.seed)}; library ${esc(D.tested_with.library)}; planner ${esc(D.tested_with.agent_model)}; ${esc(D.tested_with.setup)}.</div>
+  <div class="acts"><a class="btn quiet" href="${rcHost(P.viewer_port)}/?replay=${encodeURIComponent(D.run)}&jump=end" target="_blank" rel="noopener">Watch previous verified run</a><span class="small">Opens the recorded replay in ChefBot's viewer. It does not start a simulation.</span></div></div>`}
+function backToCurrent(silent){
+ VIEW=null;settle();$("#histpanel").hidden=true;drawHist();if(!silent)window.scrollTo(0,CURPOS)}
+</script>
+</body>
+</html>

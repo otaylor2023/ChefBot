@@ -1,0 +1,42 @@
+# Scrambled egg in RoboCasa with the crack tool (chefbot library: environments/robocasa/crack.py). RoboCasa has no egg
+# cracker: the robot picks up the egg, stands in front of the pan holding it and cracks it in (scripted). Stirred
+# while it cooks it scrambles (timing.yaml scrambled_after). RoboCasa only: the symbolic kitchen cracks eggs with
+# its egg cracker (fritatta / omelette jobs).
+name: scrambled_egg
+goal: "A scrambled egg, served on the plate"
+prompt: "Make me a scrambled egg: crack the egg into the pan, cook it stirring with the wooden spoon, and serve it on the plate."
+steps:
+  - id: s1
+    goal: "Put the pan on a burner"
+    done_when: "the pan is on a burner"
+  - id: s2
+    goal: "Crack the egg into the pan"
+    done_when: "the egg is inside the pan and cracked (out of its shell)"
+    depends_on: [s1]
+    hint: "pick_up the egg, align to the pan while holding it, then crack the pan"
+  - id: s3
+    goal: "Cook the egg, stirring it with the wooden spoon, until it is set"
+    done_when: "the egg is cooked through (its cook state is 'set') and scrambled"
+    depends_on: [s2]
+    hint: "turn the burner under the pan on, pick up the wooden spoon and stir now and then; a cracked egg sets in about 2 minutes and overcooks after about 5"
+  - id: s4
+    goal: "Turn off the burner"
+    done_when: "every burner is off"
+    depends_on: [s3]
+  - id: s5
+    goal: "Serve the egg on the plate"
+    done_when: "the egg is on the plate"
+    depends_on: [s4]
+    hint: "pick up the pan and pour it out over the plate"
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: egg, model: aigen_objs/egg/egg_0, surface: counter}
+    - {category: wooden_spoon, model: lightwheel/wooden_spoon/WoodenSpoon001, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["egg: (on|inside) plate", "egg: cracked", "egg: cook state = set", "egg: scrambled"]
+    forbid: ["burner_\\w+: on", "overcooked", "burnt"]
+    expect_tools: [crack]

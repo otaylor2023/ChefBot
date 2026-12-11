@@ -1,0 +1,263 @@
+{
+ "executable": false,
+ "variant": "published",
+ "adaptations": [],
+ "blockers": [
+  {
+   "kind": "ingredient",
+   "subject": "extra virgin olive oil",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "ingredient",
+   "subject": "Kosher salt",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "ingredient",
+   "subject": "za'atar",
+   "why": "not a simulator object kind (the sim's foods: bacon, bread, broccoli, butter, carrot, cheese, chicken breast, corn, cracked egg, egg, fish, hot dog, milk, mushroom, onion, pancake, pasta, pork chop, potato, rice, sausage, steak, tomato, water)",
+   "change_needed": "omit it (adaptation) or add the kind to the simulator"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s4 other",
+   "why": "'turn the heat to medium': no simulator skill for 'other' (verb outside the vocabulary)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s5 other",
+   "why": "'Tilt the pan around to spread the oil, and watch for it to shimmer.': no simulator skill for 'other' (verb outside the vocabulary)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  },
+  {
+   "kind": "unsupported_operation",
+   "subject": "s7 season",
+   "why": "'Season with Kosher salt and the za'atar.': no simulator skill for 'season' (no shaker/sprinkle skill)",
+   "change_needed": "omit the step explicitly (adapted variant) or add a sim skill"
+  }
+ ],
+ "assumptions": [
+  "large egg (1 large egg) is the sim's single egg item: the simulator has no amounts",
+  "'ramekin or small dish' is the sim's bowl (the sim has one kind of bowl)",
+  "'nonstick skillet' is the sim's pan (the sim has one kind of pan)",
+  "s2: 'medium-high' heat is not represented: the sim's burners are on or off (its cooking times are for a medium burner)",
+  "preheating is not modelled: an empty pan does not heat; food heats while it is in cookware on a lit burner. The burner is lit right before the food goes in (an empty lit burner turns itself off after 30 s)"
+ ],
+ "ingredients": [
+  {
+   "id": "egg",
+   "recipe": "large egg",
+   "quantity": "1 large egg",
+   "binding": "egg",
+   "chose": null,
+   "need": 1,
+   "in_scene": 1,
+   "objects": [
+    "egg"
+   ]
+  },
+  {
+   "id": "olive_oil",
+   "recipe": "extra virgin olive oil",
+   "quantity": "1 to 2 tbsp",
+   "binding": "none"
+  },
+  {
+   "id": "kosher_salt",
+   "recipe": "Kosher salt",
+   "quantity": "1/4 tsp",
+   "binding": "none"
+  },
+  {
+   "id": "za_atar",
+   "recipe": "za'atar",
+   "quantity": "2 tsp",
+   "binding": "none"
+  }
+ ],
+ "equipment": [
+  {
+   "recipe": "ramekin or small dish",
+   "id": "ramekin",
+   "role": "container",
+   "binding": "bowl",
+   "object": "bowl"
+  },
+  {
+   "recipe": "nonstick skillet",
+   "id": "skillet",
+   "role": "container",
+   "binding": "pan",
+   "object": "pan"
+  }
+ ],
+ "steps": [
+  {
+   "id": "s9",
+   "verb": "cover",
+   "recipe": "if you like, you can cover the pan for a few seconds to help it",
+   "binding": "not on the main path (optional / garnish): not compiled",
+   "ops": []
+  },
+  {
+   "id": "s1",
+   "verb": "crack",
+   "recipe": "Crack your egg in a ramekin or small dish.",
+   "after": [],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "1 cracked egg(s) inside the bowl, no eggshell in it",
+   "truth": [
+    "cracked_egg_1: inside bowl"
+   ],
+   "ops": [
+    [
+     "crack",
+     "egg",
+     "egg_cracker",
+     "bowl"
+    ]
+   ]
+  },
+  {
+   "id": "s2",
+   "verb": "heat",
+   "recipe": "Over medium-high heat, warm a nonstick skillet.",
+   "after": [],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "the pan is on a burner (lit right before the food goes in)",
+   "truth": [
+    "pan: on burner_"
+   ],
+   "ops": [
+    [
+     "on_burner",
+     "pan",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "s3",
+   "verb": "transfer",
+   "recipe": "Add the olive oil",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pan",
+   "truth": [],
+   "ops": []
+  },
+  {
+   "id": "s4",
+   "verb": "other",
+   "recipe": "turn the heat to medium",
+   "after": [
+    "s2"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s5",
+   "verb": "other",
+   "recipe": "Tilt the pan around to spread the oil, and watch for it to shimmer.",
+   "after": [
+    "s2",
+    "s3"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s6",
+   "verb": "transfer",
+   "recipe": "Carefully slide the eggs in the heated oil.",
+   "after": [
+    "s1",
+    "s2"
+   ],
+   "profile_status": "supported",
+   "binding": "bound",
+   "sim_done_when": "it is all inside the pan",
+   "truth": [
+    "cracked_egg_1: inside pan"
+   ],
+   "ops": [
+    [
+     "burner_on",
+     "pan"
+    ],
+    [
+     "complete",
+     "s2"
+    ],
+    [
+     "pour",
+     "bowl",
+     "pan"
+    ]
+   ]
+  },
+  {
+   "id": "s7",
+   "verb": "season",
+   "recipe": "Season with Kosher salt and the za'atar.",
+   "after": [
+    "s6"
+   ],
+   "profile_status": "unsupported",
+   "binding": "BLOCKED",
+   "ops": []
+  },
+  {
+   "id": "s8",
+   "verb": "cook",
+   "recipe": "Cook for about 2 to 3 minutes over medium heat, spooning some of the olive oil on top",
+   "after": [
+    "s2",
+    "s7"
+   ],
+   "profile_status": "partial",
+   "binding": "bound",
+   "sim_done_when": "cooked to the sim's 'set' stage (150 s of heat in all)",
+   "truth": [
+    "cracked_egg_1: cook state = set",
+    "cracked_egg_1: set in one piece, not scrambled"
+   ],
+   "ops": [
+    [
+     "wait_until_heat",
+     null,
+     "pan",
+     150.0,
+     0,
+     300
+    ]
+   ]
+  }
+ ],
+ "job": null,
+ "script": null,
+ "constraints_source": {
+  "repo": "ChefBot",
+  "commit": "c5fac1a",
+  "dirty": false,
+  "files": [
+   "chefbot/environments/symbolic/world.py",
+   "chefbot/environments/symbolic/timing.yaml",
+   "chefbot/environments/symbolic/kitchens/default.yaml",
+   "chefbot/skills/*/robotapi_v1/skill.yaml",
+   "chefbot/tools/*/*.yaml"
+  ]
+ }
+}

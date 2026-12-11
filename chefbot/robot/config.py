@@ -120,6 +120,10 @@ class RobotConfig:
     transient_wait_s: float = 10.0
     # Goal handling
     snap_radius: float = 0.5
+    # A drive that starts with the base inside the map's obstacles: refused (0, the real robot), or the base first
+    # leaves in a straight line to the nearest pose clear for its footprint, at most this far (the simulator, whose
+    # base spawns a few cm into a counter's cells, as the map counts the counter's overhang).
+    escape_collision_m: float = 0.0
     reach_clearance: float = 0.20
     top_down_max_height: float = 1.2
     standoff_min: float = 0.45
@@ -244,6 +248,7 @@ class RobotConfig:
             deviation_threshold=raw["deviation_threshold"],
             motion_timeout_s=raw["motion_timeout_s"],
             snap_radius=raw["snap_radius"],
+            escape_collision_m=raw.get("escape_collision_m", 0.0),
             reach_clearance=raw["reach_clearance"],
             top_down_max_height=raw["top_down_max_height"],
             standoff_min=standoff["min"],

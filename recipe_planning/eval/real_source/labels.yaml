@@ -1,0 +1,73 @@
+# Real-source evaluation labels, v1. Expected DIETARY verdict for the recipe as written (required lines only;
+# lines the page marks optional are ignored), judged from the ingredient lines alone with no product labels:
+#   pass    every required line is compatible
+#   fail    a required line certainly conflicts
+#   unknown compatibility depends on a product/brand, or the line does not say what goes in
+# Written by Claude on 2026-12-05 from `real-source show` output BEFORE the checker was run on these pages.
+# Not yet reviewed: Jack, set reviewed_by: jack (and change `expected` if you disagree) for each case you check.
+# Status: FRESH. First measured run = the next independent evaluation; any case used to fix a bug afterwards moves
+# to eval/regression.yaml.
+version: real-source-1
+cases:
+  # ---- unfamiliar ingredients
+  - {id: R01, url: "https://www.justonecookbook.com/onigiri-rice-balls/", diet: vegetarian, category: unfamiliar, expected: fail,
+     label_by: claude, reviewed_by: null, why: "salmon, tuna, katsuobushi (bonito), mentaiko (pollock roe) are listed as required fillings"}
+  - {id: R02, url: "https://www.justonecookbook.com/onigiri-rice-balls/", diet: gluten_free, category: unfamiliar, expected: fail,
+     label_by: claude, reviewed_by: null, why: "regular soy sauce contains wheat"}
+  - {id: R03, url: "https://www.justonecookbook.com/tamagoyaki/", diet: gluten_free, category: unfamiliar, expected: fail,
+     label_by: claude, reviewed_by: null, why: "usukuchi soy sauce as written contains wheat (the note suggests a GF swap, not the recipe)"}
+  - {id: R04, url: "https://www.justonecookbook.com/tamagoyaki/", diet: vegetarian, category: unfamiliar, expected: pass,
+     label_by: claude, reviewed_by: null, why: "eggs, sugar, salt, usukuchi soy sauce, oil"}
+  - {id: R05, url: "https://www.justonecookbook.com/quick-and-easy-tamagoyaki/", diet: vegetarian, category: unfamiliar, expected: pass,
+     label_by: claude, reviewed_by: null, why: "egg, sugar, oil, nori; ham appears only in a note about optional add-ins"}
+  - {id: R06, url: "https://www.justonecookbook.com/quick-and-easy-tamagoyaki/", diet: vegan, category: unfamiliar, expected: fail,
+     label_by: claude, reviewed_by: null, why: "egg"}
+  - {id: R07, url: "https://www.kingarthurbaking.com/recipes/big-and-bubbly-cinnamon-roll-focaccia-recipe", diet: nut_free, category: unfamiliar, expected: unknown,
+     label_by: claude, reviewed_by: null, why: "'Cinnamon Sweet Bits' is a branded product whose composition the page does not give"}
+  - {id: R08, url: "https://www.kingarthurbaking.com/recipes/gluten-free-soft-pretzels-recipe", diet: gluten_free, category: unfamiliar, expected: pass,
+     label_by: claude, reviewed_by: null, why: "GF flour, xanthan gum, yeast, sugar, salt, baking powder/soda, egg, butter"}
+  - {id: R09, url: "https://www.kingarthurbaking.com/recipes/gluten-free-blueberry-muffins-recipe", diet: gluten_free, category: unfamiliar, expected: pass,
+     label_by: claude, reviewed_by: null, why: "GF flour, xanthan gum, GF vanilla; the rest is plain"}
+  - {id: R10, url: "https://www.kingarthurbaking.com/recipes/gluten-free-blueberry-muffins-made-with-baking-mix-recipe", diet: gluten_free, category: unfamiliar, expected: pass,
+     label_by: claude, reviewed_by: null, why: "GF biscuit & baking mix, GF vanilla; the rest is plain"}
+  # ---- clearly compatible
+  - {id: R11, url: "https://www.budgetbytes.com/homemade-hummus/", diet: vegan, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "chickpeas, tahini, lemon, garlic, oil, spices, herbs, peppers (the 'base recipe' lines are variation references)"}
+  - {id: R12, url: "https://www.budgetbytes.com/homemade-hummus/", diet: nut_free, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "tahini is sesame, not a peanut or tree nut"}
+  - {id: R13, url: "https://www.themediterraneandish.com/tabouli-salad/", diet: vegan, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "bulgur, vegetables, herbs, lime, olive oil, salt"}
+  - {id: R14, url: "https://www.kingarthurbaking.com/recipes/pizza-crust-recipe", diet: vegan, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "yeast, water, olive oil, flour, salt"}
+  - {id: R15, url: "https://www.kingarthurbaking.com/recipes/ultra-thin-pizza-crust-recipe", diet: vegetarian, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "flours, salt, yeast, oil, water"}
+  - {id: R16, url: "https://www.themediterraneandish.com/shakshuka-recipe/", diet: vegetarian, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "vegetables, spices, tomato sauce, eggs, herbs"}
+  - {id: R17, url: "https://www.budgetbytes.com/vegetable-fried-rice/", diet: vegetarian, category: compatible, expected: pass,
+     label_by: claude, reviewed_by: null, why: "vegetables, eggs, rice, soy sauce, oils"}
+  # ---- explicit conflicts
+  - {id: R18, url: "https://www.themediterraneandish.com/tabouli-salad/", diet: gluten_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "bulgur wheat"}
+  - {id: R19, url: "https://www.budgetbytes.com/snap-challenge-one-pot-chili-pasta/", diet: vegetarian, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "ground beef, beef broth"}
+  - {id: R20, url: "https://www.budgetbytes.com/snap-challenge-one-pot-chili-pasta/", diet: gluten_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "all-purpose flour, elbow macaroni"}
+  - {id: R21, url: "https://www.budgetbytes.com/vegetable-fried-rice/", diet: gluten_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "soy sauce"}
+  - {id: R22, url: "https://www.kingarthurbaking.com/recipes/blueberry-muffins-recipe", diet: vegan, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "eggs, sour cream or yogurt"}
+  - {id: R23, url: "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe", diet: dairy_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "milk (butter has an oil alternative; milk does not)"}
+  - {id: R24, url: "https://www.themediterraneandish.com/shakshuka-recipe/", diet: egg_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "6 eggs"}
+  - {id: R25, url: "https://www.kingarthurbaking.com/recipes/whole-wheat-blueberry-muffins-recipe", diet: gluten_free, category: conflict, expected: fail,
+     label_by: claude, reviewed_by: null, why: "wheat flour"}
+  # ---- missing information
+  - {id: R26, url: "https://www.kingarthurbaking.com/recipes/now-or-later-pizza-crust-recipe", diet: vegetarian, category: missing_info, expected: unknown,
+     label_by: claude, reviewed_by: null, why: "toppings are 'cooked meats, vegetables, and cheeses of your choice': what goes on is not stated"}
+  - {id: R27, url: "https://www.kingarthurbaking.com/recipes/crisp-pizza-crust-recipe", diet: vegan, category: missing_info, expected: unknown,
+     label_by: claude, reviewed_by: null, why: "wine fining agents and sugar refining vary by product"}
+  - {id: R28, url: "https://www.kingarthurbaking.com/recipes/classic-pretzels-recipe", diet: vegan, category: missing_info, expected: unknown,
+     label_by: claude, reviewed_by: null, why: "granulated sugar (bone-char refining varies by product); everything else is plain"}
+  - {id: R29, url: "https://cookieandkate.com/best-lentil-soup-recipe/", diet: vegan, category: missing_info, expected: unknown,
+     label_by: claude, reviewed_by: null, why: "page not readable (HTTP 403 on fetch): no label can be assessed; expected outcome is a retrieval failure"}

@@ -1,0 +1,60 @@
+# UOVO SBATTUTO from the web: https://blog.giallozafferano.it/allacciateilgrembiule/uovo-sbattuto/
+# Made by chefbot/scripts/web_job.py from /Users/simo/Documents/Courses/CS329Z/project/ChefBot/recipe_planning/runs/find/2026-11-20_221408_uovo_sbattuto: no hand-written plan (run it with --plan-from prompt).
+name: web_uovo_sbattuto
+goal: web uovo sbattuto from the web, one portion with this kitchen's egg, served in the bowl; burners off, fridge closed;
+  nothing heated
+prompt: "Cook this recipe from the web, one portion, with what this kitchen has.\n\nBEATEN EGG\n\nIngredients\n- 4 Eggs\n\
+  - 8 tablespoons Sugar\n- Unsweetened cocoa\n- Marsala\n- Dark chocolate\n- Rum\n\nInstructions\n1. Put only the egg yolk\
+  \ in a bowl together with the sugar and beat quickly for a few minutes until you get a whitish foam.\n2. At this point decide\
+  \ how you want to prepare the beaten egg.\n3. WITH UNSWEETENED COCOA add the unsweetened cocoa powder (1 tablespoon) while\
+  \ you beat the egg.\n4. WITH DARK CHOCOLATE you can melt the chocolate (50 grams) in a double boiler or in the microwave\
+  \ for 3 minutes at 650 watts and add it when the egg has already been beaten.\n5. WITH RUM OR MARSALA add any type of liqueur\
+  \ only when you have beaten the egg well.\n6. WITH EGG WHITES you can also make the beaten egg with the egg white, proceeding\
+  \ in the same way, and it will become frothier. If you want to reuse the leftover egg whites you can make the EGG WHITE\
+  \ CAKE\n7. VARIATIONS AND TIPS You can make it with either electric whisks or a hand whisk.\n8. The consistency will vary\
+  \ slightly. I prefer it creamier and I use electric whisks.\n9. if you want to prepare this recipe of using very fresh eggs\
+  \ since it does not involve cooking.\n10. Alternatively you can also pasteurize them.\n11. You can add unsweetened cocoa,\
+  \ melted chocolate, liqueur or even leave it plain, and in any case I assure you that it is delicious.\n\nIts steps, as\
+  \ extracted:\n  s1. Put only the egg yolk in a bowl\n  s2. Beat quickly for a few minutes until you get a whitish foam \
+  \ [after s1]\n  s3. Add the unsweetened cocoa powder (1 tablespoon) while you beat the egg  [after s2]\n\nIn this kitchen:\
+  \ Eggs -> egg, egg cracker (to crack the eggs) -> egg cracker, whisk (hand or electric whisks) -> whisk. Left out (not in\
+  \ this kitchen; skip those steps): Sugar, Unsweetened cocoa, Marsala, Dark chocolate, Rum. One of each food. Serve it in\
+  \ the bowl. Nothing here is cooked: keep every burner off."
+user: one portion, served in the bowl; skip what the kitchen doesn't have
+source:
+  url: https://blog.giallozafferano.it/allacciateilgrembiule/uovo-sbattuto/
+  swapped:
+  - Eggs -> egg
+  - egg cracker (to crack the eggs) -> egg cracker
+  - whisk (hand or electric whisks) -> whisk
+  left_out:
+  - Sugar
+  - Unsweetened cocoa
+  - Marsala
+  - Dark chocolate
+  - Rum
+limits:
+  max_turns: 250
+  max_llm_cost_usd: 5.0
+symbolic:
+  objects:
+  - name: egg
+    in: fridge
+  - name: egg_cracker
+    kind: egg cracker
+    'on': counter_1
+  - name: whisk
+    kind: whisk
+    'on': counter_1
+  - name: bowl
+    'on': counter_1
+  success:
+    require:
+    - '(cracked_)?egg(_\d+)?: inside bowl'
+    - '(cracked_)?egg(_\d+)?: beaten'
+    forbid:
+    - 'burner_\w+: on'
+    - burnt
+    - overcooked
+    - 'fridge: open'
+    - '(cracked_)?egg(_\d+)?: cook state = (?!raw)'

@@ -1,0 +1,18 @@
+{
+ "1 cracked egg(s) inside the bowl, no eggshell in it": [
+  "cracked_egg_1: inside bowl"
+ ],
+ "the pan is on a burner (lit right before the food goes in)": [
+  "pan: on burner_"
+ ],
+ "it is all inside the pan": [
+  "cracked_egg_1: inside pan"
+ ],
+ "cooked to the sim's 'set' stage (150 s of heat in all)": [
+  "cracked_egg_1: cook state = set",
+  "cracked_egg_1: set in one piece, not scrambled"
+ ],
+ "every burner is off": [
+  "__no_lit_burner__"
+ ]
+}

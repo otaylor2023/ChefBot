@@ -1,0 +1,17 @@
+# Lessons across runs, episode 3 of 3 (see lessons_egg_1.yaml): two eggs, things start elsewhere.
+name: lessons_egg_3
+goal: "Both eggs in the pan"
+prompt: "Put both eggs in the pan."
+limits: {max_turns: 50}
+steps:
+  - {id: s1, goal: "Get both eggs into the pan", done_when: "egg: inside pan; egg_2: inside pan"}
+symbolic:
+  objects:
+    - {name: egg, on: counter_2}
+    - {name: egg_2, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: bowl, on: table}
+  affordances:
+    - {skill: place, object: egg, where: pan, error: timeout, message: "the arm did not reach its target"}
+  success:
+    require: ["egg: inside pan", "egg_2: inside pan"]

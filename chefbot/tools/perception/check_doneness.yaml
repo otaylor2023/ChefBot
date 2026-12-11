@@ -1,0 +1,15 @@
+name: check_doneness
+description: >-
+  Look into a visible pan, pot, saucepan, bowl or appliance (the toaster, the oven) and say how cooked each food in
+  it is, e.g. "egg: set (stages: raw, cooking, set, overcooked)". Does not move the robot; stand where the camera sees
+  it (after go_to and detect). Fails with unknown_id, not_visible, or unsupported (this camera cannot tell).
+parameters:
+  id:
+    type: string
+    description: A visible id from the last detect, e.g. "pan" or "toaster".
+required:
+- id
+entry: manip.check_doneness
+needs: []
+interfaces:
+- robot-api-v1

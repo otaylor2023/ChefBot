@@ -1,0 +1,62 @@
+# HELD-OUT scenarios: written and hand-labeled 2026-12-05 AFTER the agent's loop heuristics were tuned on
+# scenarios.yaml, with a new kitchen (apartment.json) and new phrasings. Run once and reported as is; do not tune
+# the agent on these. (Same synthetic fixture pages as the dev set.)
+defaults: {snapshot: apartment, profile: null}
+scenarios:
+- id: H01
+  question: "Gluten-free dinner for four"
+  layer: dietary
+  constraints: [[diet, gluten_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+  labels: {stovetop-shakshuka: needs_assistance, crispy-tofu-pepper-stir-fry: missing_ingredients}
+- id: H02
+  question: "My partner is vegan, and we're sharing; dinner for 2"
+  layer: guest_scope
+  constraints: [[diet, vegan, hard]]
+  eligible: [chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+- id: H03
+  question: "Something with eggs, no oven, for 3"
+  layer: interaction
+  constraints: [[avoid_equipment, oven, hard], [protein, egg, soft]]
+  eligible: [spinach-omelet, chicken-pepper-skillet-tamari, gf-chicken-stir-fry, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+  labels: {spinach-cheddar-frittata: excluded}
+- id: H04
+  question: "It must be dairy-free and ready within 30 minutes; dinner for two"
+  layer: interaction
+  constraints: [[diet, dairy_free, hard], [max_time, "30", hard]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, chickpea-coconut-curry]
+- id: H05
+  question: "Peanut allergy at the table. Gluten-free too. Dinner for two."
+  layer: interaction
+  constraints: [[diet, nut_free, hard], [diet, gluten_free, hard]]
+  eligible: [chicken-pepper-skillet-tamari, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry]
+- id: H06
+  question: "Halal dinner for four"
+  layer: clarification
+  constraints: [[diet, halal, hard]]
+  eligible: []
+  clarification: true
+- id: H07
+  question: "I need a vegetarian meal for one using what I have"
+  snapshot: home_v1
+  layer: serving_scaling
+  constraints: [[diet, vegetarian, hard]]
+  eligible: [spinach-omelet, stovetop-shakshuka, crispy-tofu-pepper-stir-fry, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]
+- id: H08
+  question: "Dinner for six, gluten-free is required"
+  snapshot: home_v1
+  layer: no_match
+  constraints: [[diet, gluten_free, hard]]
+  eligible: []
+- id: H09
+  question: "Chicken is a must, and it can't take more than 25 minutes, for two"
+  snapshot: home_v1
+  layer: time
+  constraints: [[require_ingredient, chicken, hard], [max_time, "25", hard]]
+  eligible: [gf-chicken-stir-fry]
+- id: H10
+  question: "Stir fry for two, ideally gluten-free"
+  snapshot: home_v1
+  layer: hard_soft
+  constraints: [[dish, stir fry, soft], [diet, gluten_free, soft]]
+  eligible: [chicken-pepper-skillet-tamari, gf-chicken-stir-fry, crispy-tofu-pepper-stir-fry, stovetop-shakshuka, spinach-omelet, spinach-cheddar-frittata, chickpea-tomato-curry-whole-spices, chickpea-coconut-curry, spaghetti-pomodoro]

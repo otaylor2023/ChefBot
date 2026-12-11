@@ -1,0 +1,740 @@
+{
+ "instructions": {
+  "title": "Easy Caramelized Onions (Oil-Free!)",
+  "status": "valid",
+  "final_items": [
+   "onion_cooked"
+  ],
+  "inventory": {
+   "ingredients": [
+    {
+     "id": "onion",
+     "name": "yellow or white onion",
+     "quantity": "1 large",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "water",
+     "name": "water",
+     "quantity": "3-4 Tbsp",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "sea_salt",
+     "name": "sea salt",
+     "quantity": "1 pinch",
+     "optional": true,
+     "needs_cooking": false
+    },
+    {
+     "id": "vegan_mac_cheese",
+     "name": "Vegan Caramelized Onion Mac n Cheese (serving idea recipe)",
+     "quantity": null,
+     "optional": true,
+     "needs_cooking": false
+    },
+    {
+     "id": "goat_cheese_pizza",
+     "name": "Goat Cheese & Caramelized Onion Pizza (serving idea recipe)",
+     "quantity": null,
+     "optional": true,
+     "needs_cooking": false
+    },
+    {
+     "id": "eggplant_dip",
+     "name": "Creamy Eggplant & Caramelized Onion Dip (serving idea recipe)",
+     "quantity": null,
+     "optional": true,
+     "needs_cooking": false
+    }
+   ],
+   "containers": [
+    {
+     "id": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    }
+   ],
+   "tools": [
+    {
+     "tool": "knife",
+     "how": "implied",
+     "steps": [
+      "s1"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "cutting board",
+     "how": "implied",
+     "steps": [
+      "s1"
+     ],
+     "optional_only": false
+    },
+    {
+     "tool": "spoon",
+     "how": "implied",
+     "steps": [
+      "s5"
+     ],
+     "optional_only": false
+    }
+   ]
+  },
+  "stages": [
+   [
+    "s1",
+    "s2",
+    "s3"
+   ],
+   [
+    "s4",
+    "s6"
+   ],
+   [
+    "s5",
+    "s8"
+   ],
+   [
+    "s7"
+   ],
+   [
+    "s9"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "s1",
+    "verb": "cut",
+    "style": "thin rounds",
+    "verb_raw": "sliced",
+    "instruction": "sliced into thin rounds",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "onion",
+      "kind": "ingredient",
+      "name": "yellow or white onion",
+      "made_of": [
+       "onion"
+      ],
+      "amount": "1 large"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "onion_sliced",
+     "properties": {
+      "form": "cut"
+     },
+     "made_of": [
+      "onion"
+     ],
+     "cooked": []
+    },
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [
+     {
+      "tool": "knife",
+      "how": "implied"
+     },
+     {
+      "tool": "cutting board",
+      "how": "implied"
+     }
+    ],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s2",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": "Heat",
+    "instruction": "over medium heat",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pan",
+      "type": "rimmed stainless steel or nonstick pan",
+      "must_be": {},
+      "state": {
+       "heat": "medium"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "medium"
+    },
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": "Add",
+    "instruction": "Add a little water to the pan",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "water",
+      "kind": "ingredient",
+      "name": "water",
+      "made_of": [
+       "water"
+      ],
+      "amount": "3 Tbsp"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "water_in_pan",
+     "properties": {},
+     "made_of": [
+      "water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "water: unknown allocation"
+    ]
+   },
+   {
+    "id": "s4",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": "Add",
+    "instruction": "Add sliced onions",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "onion_sliced",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "onion"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "water_in_pan",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "onion_in_pan",
+     "properties": {},
+     "made_of": [
+      "onion",
+      "water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s1",
+     "s3"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s5",
+    "verb": "mix",
+    "style": null,
+    "verb_raw": "stir",
+    "instruction": "and stir",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "onion_in_pan",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "onion",
+       "water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "onion_stirred",
+     "properties": {},
+     "made_of": [
+      "onion",
+      "water"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s4"
+    ],
+    "stage": 2,
+    "tools": [
+     {
+      "tool": "spoon",
+      "how": "implied"
+     }
+    ],
+    "rules": [
+     {
+      "kind": "repeat",
+      "text": "Open the lid and stir every 5 minutes during cooking, then cover again after stirring."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s6",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": "cover",
+    "instruction": "Then cover.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pan",
+      "type": "rimmed stainless steel or nonstick pan",
+      "must_be": {},
+      "state": {
+       "heat": "medium",
+       "covered": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "repeat",
+      "text": "Open the lid and stir every 5 minutes during cooking, then cover again after stirring."
+     }
+    ],
+    "open_questions": []
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": "Cook",
+    "instruction": "Cook for a total of 30-40 minutes",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "onion_stirred",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "onion",
+       "water"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "pan",
+      "type": "rimmed stainless steel or nonstick pan",
+      "must_be": {},
+      "state": {
+       "heat": "medium",
+       "covered": true
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "onion_cooked",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "onion",
+      "water"
+     ],
+     "cooked": [
+      "onion",
+      "water"
+     ]
+    },
+    "goes_to": {
+     "ref": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    },
+    "done_when": {
+     "kind": "time",
+     "target": "30-40 minutes",
+     "raw": "for a total of 30-40 minutes",
+     "sensed_by": "timer"
+    },
+    "after": [
+     "s5",
+     "s6"
+    ],
+    "stage": 3,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "contingency",
+      "text": "Add more water one tablespoon at a time as needed to prevent sticking or burning."
+     },
+     {
+      "kind": "repeat",
+      "text": "Open the lid and stir every 5 minutes during cooking, then cover again after stirring."
+     },
+     {
+      "kind": "avoid",
+      "text": "Do not burn the onions; keep the heat on low and add water only as needed."
+     }
+    ],
+    "open_questions": [
+     "exact duration depends on desired caramelization; 30-40 minutes stated"
+    ]
+   },
+   {
+    "id": "s8",
+    "verb": "other",
+    "style": null,
+    "verb_raw": "turn heat to low",
+    "instruction": "turn heat to low",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "pan",
+      "type": "rimmed stainless steel or nonstick pan",
+      "must_be": {},
+      "state": {
+       "heat": "medium",
+       "covered": true
+      }
+     }
+    ],
+    "settings": {
+     "heat": "low"
+    },
+    "result": null,
+    "goes_to": null,
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s6"
+    ],
+    "stage": 2,
+    "tools": [],
+    "rules": [
+     {
+      "kind": "avoid",
+      "text": "Do not burn the onions; keep the heat on low and add water only as needed."
+     }
+    ],
+    "open_questions": [
+     "turn heat to low"
+    ]
+   },
+   {
+    "id": "s9",
+    "verb": "season",
+    "style": null,
+    "verb_raw": "add a pinch of salt and stir",
+    "instruction": "add a pinch of salt and stir",
+    "provenance": "stated",
+    "optional": true,
+    "choice": null,
+    "on_main_path": false,
+    "engine_status": "not run (optional or other branch)",
+    "acts_on": [
+     {
+      "ref": "onion_cooked",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "onion",
+       "water"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "sea_salt",
+      "kind": "ingredient",
+      "name": "sea salt",
+      "made_of": [
+       "sea_salt"
+      ],
+      "amount": "a pinch"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "onion_seasoned",
+     "properties": {},
+     "made_of": [],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "pan",
+     "type": "rimmed stainless steel or nonstick pan"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s7"
+    ],
+    "stage": 4,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   }
+  ],
+  "recipe_rules": [],
+  "open_questions": [
+   "The recipe says to turn the heat to low once the onions start browning, but the cook step is written as a single 30-40 minute cook; the heat reduction is placed after the cook step, so the exact timing relative to browning is not represented.",
+   "The total cooking time is given as a range (30-40 minutes), so no duration_s is set.",
+   "The three serving-idea recipes are listed as ingredients but are references to other dishes, not inputs to this recipe; they are declared as optional and not used by any step.",
+   "The ingredient list gives 3-4 Tbsp water; the instructions start with 3 Tbsp, which is used in the water step.",
+   "The sea salt in step 5 of the notes (a pinch added at 21 minutes) is a reference example and is not represented as a separate step."
+  ],
+  "counts": {
+   "steps": 9,
+   "main_path": 8,
+   "stages": 5,
+   "open_questions": 3,
+   "completion_needs_sensing": 0
+  }
+ },
+ "feasibility": {
+  "profile": "chefbot_sim",
+  "profile_version": 1,
+  "supported": 4,
+  "partial": 1,
+  "unsupported": 3,
+  "steps": 8,
+  "supported_share": 0.5,
+  "fully_supported": false,
+  "first_gap": "s1",
+  "gaps_by_verb": {
+   "cut": [
+    "s1"
+   ],
+   "cover": [
+    "s6"
+   ],
+   "cook": [
+    "s7"
+   ],
+   "other": [
+    "s8"
+   ]
+  },
+  "per_step": [
+   {
+    "id": "s1",
+    "verb": "cut",
+    "style": "thin rounds",
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no knife skill"
+   },
+   {
+    "id": "s2",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s4",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s5",
+    "verb": "mix",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "lower_into",
+     "stir",
+     "lift_out"
+    ],
+    "note": "spoon stir in a pan or bowl"
+   },
+   {
+    "id": "s6",
+    "verb": "cover",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no lid objects in tasks"
+   },
+   {
+    "id": "s7",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   },
+   {
+    "id": "s8",
+    "verb": "other",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "verb outside the vocabulary"
+   }
+  ]
+ }
+}

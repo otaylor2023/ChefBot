@@ -9,3 +9,32 @@ rollouts/
 .env
 runs/
 experiments/
+
+# Recipe evaluation outputs
+recipe_planning/runs/
+recipe_planning/recipe_runs/
+recipe_planning/recipes/web/
+
+# Recipe agent: third-party page captures, raw model responses and local run copies stay local (replay only).
+# Shareable per-case summary: eval/manual_cases/<id>/case.json + manifest.json; real-source set: manifest + labels.
+recipe_planning/eval/manual_cases/*/recording/
+recipe_planning/eval/manual_cases/*/result.json
+recipe_planning/eval/manual_cases/*/trace.jsonl
+recipe_planning/eval/manual_cases/*/handoff_*.json
+recipe_planning/eval/real_source/captures/
+recipe_planning/eval/real_source/runs/
+recipe_planning/catalog/
+recipe_planning/eval/parser_cases/results/*/raw/
+recipe_planning/eval/parser_cases/results/*/responses.json
+# local run artifacts and model outputs (kept on disk, not committed)
+recipe_planning/eval/results/
+recipe_planning/eval/exploratory/results/
+recipe_planning/eval/real_source/results/
+recipe_planning/eval/real_source/results_postfix/
+recipe_planning/eval/campaign/runs/
+recipe_planning/py_files.tar.gz
+
+# Mockup photos of unknown provenance (likely recipe-site images): keep local
+chefbot-ui-handoff/mockups/img/
+recipe_planning/eval/results_heldout/
+recipe_planning/eval/results_heldout_postfix/

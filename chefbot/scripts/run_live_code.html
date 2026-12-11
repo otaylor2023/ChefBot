@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChefBot code</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Inter,system-ui,-apple-system,sans-serif;color:#15171C;background:#F4F5F7;height:100vh;display:flex;flex-direction:column}
+.mono,pre,code{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+header{display:flex;gap:14px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #E2E4E9;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+input{font:inherit;padding:6px 9px;border:1px solid #CBD2DD;border-radius:7px}
+.body{flex:1;display:flex;min-height:0}
+nav{width:340px;min-width:240px;border-right:1px solid #E2E4E9;background:#fff;overflow:auto;font-size:12.5px;padding:6px 0}
+nav .dir{padding:3px 10px;color:#6B7280;cursor:pointer;user-select:none;white-space:nowrap}
+nav .f{padding:2px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#15171C;text-decoration:none;display:block}
+nav .f:hover{background:#EFF6FF}
+nav .f.on{background:#DBEAFE;font-weight:600}
+main{flex:1;overflow:auto;background:#fff;min-width:0}
+.path{position:sticky;top:0;background:#F7F8FA;border-bottom:1px solid #E2E4E9;padding:7px 14px;font-size:12.5px;z-index:1}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td{padding:0 10px;vertical-align:top;white-space:pre;line-height:1.55}
+td.n{color:#9CA3AF;text-align:right;user-select:none;width:1%;border-right:1px solid #EEF0F3}
+tr.hit{background:#FEF9C3}
+tr:target{background:#FEF3C7}
+.res{padding:8px 14px;font-size:12.5px}
+.res a{display:block;color:#15171C;text-decoration:none;padding:3px 0;border-bottom:1px solid #F1F2F4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res a:hover{background:#EFF6FF}
+.res b{color:#1D4ED8;font-weight:500}
+.hint{padding:20px;color:#6B7280}
+</style>
+</head>
+<body>
+<header>
+  <h1>ChefBot code</h1>
+  <input id="filter" placeholder="filter files…" style="width:220px">
+  <form id="gform" style="display:flex;gap:6px"><input id="grep" placeholder="search the code (exact text)…" style="width:280px"><button style="font:inherit;padding:5px 12px;border:1px solid #CBD2DD;border-radius:7px;background:#fff">Search</button></form>
+  <span style="flex:1"></span>
+  <a href="/">← run viewer</a>
+</header>
+<div class="body">
+  <nav id="tree" aria-label="Files"></nav>
+  <main id="view"><div class="hint">Pick a file on the left, or search. Links from the run viewer open the file that ran the step.<br><br>Read-only: the files tracked by git in this checkout (.env and other secret files are not shown).</div></main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let FILES=[], closed=new Set(), cur=null;
+const START=['chefbot/agent','chefbot/scripts','recipe_planning'];
+function tree(){
+  const q=$('filter').value.toLowerCase();
+  const fs=FILES.filter(f=>!q||f.toLowerCase().includes(q));
+  let h='',last=[];
+  for(const f of fs){
+    const parts=f.split('/'),dirs=parts.slice(0,-1);
+    let i=0;while(i<dirs.length&&dirs[i]===last[i])i++;
+    for(let k=i;k<dirs.length;k++){const d=dirs.slice(0,k+1).join('/');
+      const hidden=[...closed].some(c=>d!==c&&d.startsWith(c+'/'));
+      if(!hidden) h+=`<div class="dir" data-dir="${esc(d)}" style="padding-left:${10+k*12}px">${closed.has(d)?'▸':'▾'} ${esc(dirs[k])}/</div>`}
+    last=dirs;
+    if([...closed].some(c=>f.startsWith(c+'/'))) continue;
+    h+=`<a class="f ${f===cur?'on':''}" href="#${esc(f)}" style="padding-left:${10+dirs.length*12}px">${esc(parts[parts.length-1])}</a>`;
+  }
+  $('tree').innerHTML=h||'<div class="hint">No file matches.</div>';
+}
+$('tree').addEventListener('click',e=>{const d=e.target.closest('.dir'); if(d){const k=d.dataset.dir; closed.has(k)?closed.delete(k):closed.add(k); tree()}});
+$('filter').oninput=()=>{ if($('filter').value) closed=new Set(); tree() };
+async function show(path,line){
+  const r=await fetch('/api/file?path='+encodeURIComponent(path)); const d=await r.json();
+  if(d.error){$('view').innerHTML=`<div class="hint">${esc(path)}: ${esc(d.error)}</div>`;return}
+  cur=path; tree();
+  const lang=path.endsWith('.py')?'python':path.endsWith('.js')?'javascript':path.endsWith('.html')?'xml':path.match(/\.ya?ml$/)?'yaml':path.endsWith('.md')?'markdown':path.endsWith('.json')?'json':path.endsWith('.sh')?'bash':null;
+  let html=esc(d.text);
+  if(window.hljs&&lang&&d.text.length<400000){try{html=hljs.highlight(d.text,{language:lang,ignoreIllegals:true}).value}catch(e){}}
+  // split highlighted html by line, closing/reopening spans across lines
+  const lines=[];let open=[];
+  for(const raw of html.split('\n')){
+    let l=open.join('')+raw;
+    const tags=raw.match(/<span[^>]*>|<\/span>/g)||[];
+    for(const t of tags){ if(t==='</span>') open.pop(); else open.push(t) }
+    lines.push(l+'</span>'.repeat(open.length));
+  }
+  $('view').innerHTML=`<div class="path mono">${esc(path)} · ${lines.length} lines</div><table>${lines.map((l,i)=>`<tr id="L${i+1}" class="${line===i+1?'hit':''}"><td class="n"><a href="#${esc(path)}:${i+1}" style="color:inherit;text-decoration:none">${i+1}</a></td><td>${l}</td></tr>`).join('')}</table>`;
+  if(line){const el=$('L'+line); if(el) el.scrollIntoView({block:'center'})} else $('view').scrollTop=0;
+}
+function route(){const h=decodeURIComponent(location.hash.slice(1)); if(!h) return; const m=h.match(/^(.*?)(?::(\d+))?$/); show(m[1],m[2]?+m[2]:null)}
+window.addEventListener('hashchange',route);
+$('gform').onsubmit=async e=>{e.preventDefault();const q=$('grep').value.trim(); if(q.length<2) return;
+  const rows=await (await fetch('/api/grep?q='+encodeURIComponent(q))).json(); cur=null; tree();
+  $('view').innerHTML=`<div class="path">${rows.length}${rows.length>=300?'+':''} matches for “${esc(q)}”</div><div class="res mono">`+
+    rows.map(r=>`<a href="#${esc(r.file)}:${r.line}"><b>${esc(r.file)}:${r.line}</b>  ${esc(r.text.trim())}</a>`).join('')+'</div>'};
+(async()=>{FILES=await (await fetch('/api/files')).json();
+  const dirs=new Set();FILES.forEach(f=>{const p=f.split('/');for(let k=1;k<p.length;k++)dirs.add(p.slice(0,k).join('/'))});
+  dirs.forEach(d=>{ if(d.split('/').length>=1 && !START.some(s=>s.startsWith(d)||d.startsWith(s))) closed.add(d) });
+  tree(); route();})();
+</script>
+</body>
+</html>

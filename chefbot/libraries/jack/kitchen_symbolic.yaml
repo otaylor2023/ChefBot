@@ -1,0 +1,43 @@
+# The symbolic kitchen (chefbot/environments/symbolic/world.py). In lists, $name stands for that whole group.
+kinds:
+  cookware: [pan, pot, kettle]
+  food: [egg, cracked egg, bread, bacon, pancake, sausage, tomato, onion, cheese, butter, milk, water, rice, pasta,
+         steak, hot dog, corn, potato, mushroom, carrot, broccoli, fish, chicken breast, pork chop]
+  # handheld tools: the egg cracker holds an egg and cracks it into what it is over when squeezed; the electric whisk
+  # runs while squeezed and beats what it is lowered into
+  cracker: egg cracker
+  whisk: whisk
+  shell: eggshell          # cracking leaves the shell in the cracker; it goes to the trash (or scraps)
+  trash: trash can
+  utensils: [spoon, wooden spoon, spatula]   # stirred by hand: mixes in a bowl, scrambles in a hot pan
+  lower_targets: [bowl, pan, pot, mug, plate] # containers a tool can be lowered into / over
+  containers: [fridge, cabinet, microwave, drawer, toaster, pan, pot, bowl, mug, kettle, sink, $cracker, $trash]
+  openable: [fridge, cabinet, microwave, drawer, oven]
+  powered: [toaster, microwave, kettle, coffee_machine, oven]
+  unpickable: [counter, table, stove, burner, fridge, cabinet, sink, microwave, toaster, oven, drawer, coffee_machine, shelf]
+# What a place accepts, by kind ("any": anything). Places not listed accept anything.
+accepts:
+  burner: [$cookware]
+  toaster: [bread]
+  pot: [$food]
+  plate: [$food, fork, knife, $shell]
+  bowl: [$food]            # world.py listed bowl twice ($food + $shell, then $food); the second is what ran
+  pan: [$food, $shell]
+  $cracker: [egg]
+  $trash: any
+  mug: [water, milk, coffee]
+  sink: any
+spoiled: [overcooked, burnt]   # cook stages that ruin the food
+# How this kitchen shows the states recipe verbs set (the `sets` of recipe.verbs). key: a property, or property=value.
+# A state a verb sets that is not listed here is a gap: the robot can't make it or the check can't see it.
+represents:
+  cooked: {shows: "<food>: cook state = <stage>", how: "seconds of heat on a lit burner, staged by timing.yaml"}
+  form=cracked: {shows: "kind cracked egg", how: "the egg cracker squeezed over a container", kinds: [egg]}
+  form=beaten: {shows: "<food>: beaten", how: "the whisk run (or a spoon stirred) in a bowl"}
+  heat: {shows: "burner_N: on", how: "on or off only; no low / medium / high", approximate: true}
+# Settings web_job.py uses to build a job for this kitchen from a web recipe.
+jobs:
+  serve: [plate, bowl]
+  liquids: [water, milk, coffee]   # held only in a mug: a loose one can't be seen or poured
+  never_served: [$liquids, butter] # melted or mixed in, never a part of the plate the success check can look for
+  cold: [egg, milk, butter, cheese, bacon, sausage, steak, hot dog, fish, chicken breast, pork chop]  # start in the fridge

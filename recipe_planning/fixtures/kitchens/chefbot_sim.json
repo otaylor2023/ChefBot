@@ -1,0 +1,41 @@
+{
+ "id": "kitchen-chefbot-sim",
+ "version": 1,
+ "captured_at": "2026-12-05T17:00:00Z",
+ "capability_profile": "chefbot_sim",
+ "notes": [
+  "FIXTURE: the symbolic simulation kitchen (eggs on the counter, a pan on the stove)."
+ ],
+ "staples": [
+  "salt",
+  "pepper",
+  "water"
+ ],
+ "ingredients": [
+  {
+   "name": "egg",
+   "quantity": 6,
+   "state": "raw"
+  },
+  {
+   "name": "butter",
+   "quantity": "100 g"
+  },
+  {
+   "name": "onion",
+   "quantity": 2,
+   "state": "whole"
+  },
+  {
+   "name": "olive oil",
+   "quantity": "500 ml"
+  }
+ ],
+ "equipment": [
+  "stovetop",
+  "nonstick pan",
+  "bowl",
+  "spatula",
+  "whisk"
+ ]
+}

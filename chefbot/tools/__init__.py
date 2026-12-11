@@ -11,7 +11,7 @@ A tool file:
     description: ...                # what the LLM reads
     parameters: {classes: {...}}    # JSON-schema properties (optional)
     required: [...]                 # (optional)
-    entry: nav.detect               # owner.method; the owners are a harness's (nav, manip, plan, time)
+    entry: nav.detect               # owner.method; the owners are a harness's (nav, manip, plan, time, memory)
     needs: [grasp]                  # robot capabilities it needs (interface/robot_api.py)
     interfaces: [robot-api-v1]      # the robot APIs it works with (interface.INTERFACES)
 """
@@ -29,7 +29,7 @@ from chefbot.interface.robot_api import ALL_CAPABILITIES
 
 ROOT = Path(__file__).resolve().parent
 KEYS = {"name", "description", "parameters", "required", "entry", "needs", "interfaces"}
-OWNERS = ("nav", "manip", "plan", "time")
+OWNERS = ("nav", "manip", "plan", "time", "memory")
 JSON_TYPES = {"string", "boolean", "number", "array"}  # what ToolRegistry's argument check knows
 
 

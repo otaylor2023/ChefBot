@@ -1,0 +1,50 @@
+# Hot dog plate (Tier B): the sausage fried, the bun cold, both on the plate (on the bun counts too).
+name: hot_dog
+library: chefbot   # its foods' models and cook stages (and lids) are in the chefbot library; run_agent switches to it
+goal: "A hot dog: the sausage fried and served on the plate with the hotdog bun"
+prompt: "Make me a hot dog: fry the sausage and put it on the plate with the bun."
+limits: {max_turns: 180, max_llm_cost_usd: 3.5}
+steps:
+  - id: s1
+    goal: "Put the pan on a burner"
+    done_when: "the pan is on a burner"
+  - id: s2
+    goal: "Put the sausage in the pan"
+    done_when: "the sausage is inside the pan"
+    depends_on: [s1]
+  - id: s3
+    goal: "Fry the sausage until it is cooked"
+    done_when: "the sausage is inside the pan, the pan is on a burner that is on, and the sausage is cooked (its cook state is 'cooked', not 'raw', 'cooking' or 'burnt')"
+    depends_on: [s2]
+    hint: "about 4 minutes; it burns after about 8"
+  - id: s4
+    goal: "Put the hotdog bun on the plate"
+    done_when: "the hotdog bun is on the plate"
+  - id: s5
+    goal: "Turn off the burner"
+    done_when: "every burner is off"
+    depends_on: [s3]
+  - id: s6
+    goal: "Serve the sausage on the plate with the bun"
+    done_when: "the sausage is on the plate or on the hotdog bun, and the bun is on the plate"
+    depends_on: [s3, s4]
+symbolic:
+  objects:
+    - {name: sausage, on: counter_2}
+    - {name: hotdog_bun, on: counter_2}
+    - {name: pan, on: counter_1}
+    - {name: plate, on: counter_1}
+  success:
+    require: ["sausage: on (plate|hotdog_bun)", "hotdog_bun: on plate", "sausage: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]
+robocasa:
+  layout: 2
+  style: 2
+  objects:
+    - {category: sausage, model: aigen_objs/sausage/sausage_0, surface: counter}
+    - {category: hotdog_bun, model: lightwheel/hotdog_bun/HotdogBun001, surface: counter}
+    - {category: pan, model: pan/pan_24, surface: counter}
+    - {category: plate, model: plate/plate_0, surface: counter}
+  success:
+    require: ["sausage: on (plate|hotdog_bun)", "hotdog_bun: on plate", "sausage: cook state = cooked"]
+    forbid: ["burner_\\w+: on", "burnt", "fridge: open"]

@@ -1,0 +1,715 @@
+{
+ "instructions": {
+  "title": "Za'atar Olive Oil Fried Eggs",
+  "status": "valid",
+  "final_items": [
+   "egg_fried"
+  ],
+  "inventory": {
+   "ingredients": [
+    {
+     "id": "egg",
+     "name": "large egg",
+     "quantity": "1 large egg",
+     "optional": false,
+     "needs_cooking": true
+    },
+    {
+     "id": "olive_oil",
+     "name": "extra virgin olive oil",
+     "quantity": "1 to 2 tbsp",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "kosher_salt",
+     "name": "Kosher salt",
+     "quantity": "1/4 tsp",
+     "optional": false,
+     "needs_cooking": false
+    },
+    {
+     "id": "za_atar",
+     "name": "za'atar",
+     "quantity": "2 tsp",
+     "optional": false,
+     "needs_cooking": false
+    }
+   ],
+   "containers": [
+    {
+     "id": "ramekin",
+     "type": "ramekin or small dish"
+    },
+    {
+     "id": "skillet",
+     "type": "nonstick skillet"
+    }
+   ],
+   "tools": []
+  },
+  "stages": [
+   [
+    "s1",
+    "s2"
+   ],
+   [
+    "s3",
+    "s4",
+    "s6"
+   ],
+   [
+    "s5",
+    "s7"
+   ],
+   [
+    "s8"
+   ],
+   [
+    "s9"
+   ]
+  ],
+  "steps": [
+   {
+    "id": "s1",
+    "verb": "crack",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Crack your egg in a ramekin or small dish.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg",
+      "kind": "ingredient",
+      "name": "large egg",
+      "made_of": [
+       "egg"
+      ],
+      "amount": "1 large egg"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_cracked",
+     "properties": {
+      "form": "cracked"
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "ramekin",
+     "type": "ramekin or small dish"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s2",
+    "verb": "heat",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Over medium-high heat, warm a nonstick skillet.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "medium-high"
+    },
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [],
+    "stage": 0,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Add the olive oil",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "olive_oil",
+      "kind": "ingredient",
+      "name": "extra virgin olive oil",
+      "made_of": [
+       "olive_oil"
+      ],
+      "amount": "1 to 2 tbsp"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "oil_in_pan",
+     "properties": {},
+     "made_of": [
+      "olive_oil"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s4",
+    "verb": "other",
+    "style": null,
+    "verb_raw": "turn the heat to medium",
+    "instruction": "turn the heat to medium",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {
+     "heat": "medium"
+    },
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "turn the heat to medium"
+    ]
+   },
+   {
+    "id": "s5",
+    "verb": "other",
+    "style": null,
+    "verb_raw": "tilt the pan around to spread the oil, watch for shimmer",
+    "instruction": "Tilt the pan around to spread the oil, and watch for it to shimmer.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "oil_in_pan",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "olive_oil"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "oil_ready",
+     "properties": {},
+     "made_of": [
+      "olive_oil"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "visual",
+     "target": "shimmer",
+     "raw": "watch for it to shimmer",
+     "sensed_by": "camera"
+    },
+    "after": [
+     "s2",
+     "s3"
+    ],
+    "stage": 2,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "tilt the pan around to spread the oil, watch for shimmer"
+    ]
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Carefully slide the eggs in the heated oil.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_cracked",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "egg_in_pan",
+     "properties": {
+      "form": "cracked"
+     },
+     "made_of": [
+      "egg"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s1",
+     "s2"
+    ],
+    "stage": 1,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s7",
+    "verb": "season",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Season with Kosher salt and the za'atar.",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_in_pan",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg"
+      ],
+      "amount": "all"
+     },
+     {
+      "ref": "kosher_salt",
+      "kind": "ingredient",
+      "name": "Kosher salt",
+      "made_of": [
+       "kosher_salt"
+      ],
+      "amount": "1/4 tsp"
+     },
+     {
+      "ref": "za_atar",
+      "kind": "ingredient",
+      "name": "za'atar",
+      "made_of": [
+       "za_atar"
+      ],
+      "amount": "2 tsp"
+     }
+    ],
+    "equipment": [],
+    "settings": {},
+    "result": {
+     "id": "egg_seasoned",
+     "properties": {},
+     "made_of": [
+      "egg",
+      "kosher_salt",
+      "za_atar"
+     ],
+     "cooked": []
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s6"
+    ],
+    "stage": 2,
+    "tools": [],
+    "rules": [],
+    "open_questions": []
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "Cook for about 2 to 3 minutes over medium heat, spooning some of the olive oil on top",
+    "provenance": "stated",
+    "optional": false,
+    "choice": null,
+    "on_main_path": true,
+    "engine_status": "ok",
+    "acts_on": [
+     {
+      "ref": "egg_seasoned",
+      "kind": "intermediate",
+      "name": null,
+      "made_of": [
+       "egg",
+       "kosher_salt",
+       "za_atar"
+      ],
+      "amount": "all"
+     }
+    ],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": {
+     "id": "egg_fried",
+     "properties": {
+      "cooked": true
+     },
+     "made_of": [
+      "egg",
+      "kosher_salt",
+      "za_atar"
+     ],
+     "cooked": [
+      "egg",
+      "kosher_salt",
+      "za_atar"
+     ]
+    },
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "unresolved",
+     "target": null,
+     "raw": "about 2 to 3 minutes; until the whites are cooked the edges crisp up and the yolk is cooked to your liking",
+     "sensed_by": "ask a person or define a check"
+    },
+    "after": [
+     "s2",
+     "s7"
+    ],
+    "stage": 3,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "about 2 to 3 minutes; until the whites are cooked the edges crisp up and the yolk is cooked to your liking",
+     "time given as about 2 to 3 minutes, not converted; spooning oil on top is part of this step"
+    ]
+   },
+   {
+    "id": "s9",
+    "verb": "cover",
+    "style": null,
+    "verb_raw": null,
+    "instruction": "if you like, you can cover the pan for a few seconds to help it",
+    "provenance": "stated",
+    "optional": true,
+    "choice": null,
+    "on_main_path": false,
+    "engine_status": "not run (optional or other branch)",
+    "acts_on": [],
+    "equipment": [
+     {
+      "ref": "skillet",
+      "type": "nonstick skillet",
+      "must_be": {},
+      "state": {
+       "heat": "medium-high"
+      }
+     }
+    ],
+    "settings": {},
+    "result": null,
+    "goes_to": {
+     "ref": "skillet",
+     "type": "nonstick skillet"
+    },
+    "done_when": {
+     "kind": "action_complete",
+     "target": null,
+     "raw": null,
+     "sensed_by": "the action's own result"
+    },
+    "after": [
+     "s2",
+     "s3",
+     "s4",
+     "s5",
+     "s6",
+     "s8"
+    ],
+    "stage": 4,
+    "tools": [],
+    "rules": [],
+    "open_questions": [
+     "duration given as a few seconds, not converted"
+    ]
+   }
+  ],
+  "recipe_rules": [],
+  "open_questions": [
+   "Ramekin or small dish is offered as either/or; the ramekin is used as the first option.",
+   "The olive oil amount is given as 1 to 2 tbsp with 'more if you like'; the full listed amount is used.",
+   "Heat is changed from medium-high to medium partway through; this is recorded as a non-equipment step on the skillet.",
+   "The cook time is a range (about 2 to 3 minutes) and the doneness is judged visually, so no exact duration is set."
+  ],
+  "counts": {
+   "steps": 9,
+   "main_path": 8,
+   "stages": 5,
+   "open_questions": 5,
+   "completion_needs_sensing": 2
+  }
+ },
+ "feasibility": {
+  "profile": "chefbot_sim",
+  "profile_version": 1,
+  "supported": 3,
+  "partial": 2,
+  "unsupported": 3,
+  "steps": 8,
+  "supported_share": 0.375,
+  "fully_supported": false,
+  "first_gap": "s1",
+  "gaps_by_verb": {
+   "crack": [
+    "s1"
+   ],
+   "other": [
+    "s4",
+    "s5"
+   ],
+   "season": [
+    "s7"
+   ],
+   "cook": [
+    "s8"
+   ]
+  },
+  "per_step": [
+   {
+    "id": "s1",
+    "verb": "crack",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "pick",
+     "place",
+     "squeeze",
+     "release"
+    ],
+    "note": "eggs only, with the egg-cracker gadget"
+   },
+   {
+    "id": "s2",
+    "verb": "heat",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "place",
+     "turn_on"
+    ],
+    "note": "pan onto a burner, burner on"
+   },
+   {
+    "id": "s3",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s4",
+    "verb": "other",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "verb outside the vocabulary"
+   },
+   {
+    "id": "s5",
+    "verb": "other",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "verb outside the vocabulary"
+   },
+   {
+    "id": "s6",
+    "verb": "transfer",
+    "style": null,
+    "status": "supported",
+    "primitives": [
+     "pick",
+     "pour",
+     "place"
+    ],
+    "note": "pour from a held container, or move a whole item"
+   },
+   {
+    "id": "s7",
+    "verb": "season",
+    "style": null,
+    "status": "unsupported",
+    "primitives": [],
+    "note": "no shaker/sprinkle skill"
+   },
+   {
+    "id": "s8",
+    "verb": "cook",
+    "style": null,
+    "status": "partial",
+    "primitives": [
+     "stir",
+     "wait",
+     "watch"
+    ],
+    "note": "stovetop pan only; doneness comes from simulator state, not vision"
+   }
+  ]
+ }
+}
