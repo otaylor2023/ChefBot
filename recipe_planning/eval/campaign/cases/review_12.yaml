@@ -1,22 +1,49 @@
 # Fresh evaluation campaign: 12 representative cases for Jack's review BEFORE any fresh scored run.
-# Author: claude (2026-12-06). Reviewed by: nobody yet. Reviews live in ../reviews/jack.jsonl and are written only by
-# Jack's clicks on /evals; a review is bound to the case's hash, so editing a case makes its review stale.
-# These are expectations, not results: nothing here has been run.
+# Author: claude. Draft 1 2026-12-06; draft 2 2026-12-07; draft 3 2026-12-08 (eval-rev2: Jack's four 12-08 policies);
+# draft 3.1 2026-12-08 (Jack's approval clarifications: gochujang partial credit, 'enough for four', strict under 40).
+# Reviewed by: NOBODY YET. Reviews live in ../reviews/jack.jsonl and are written only by Jack's clicks on /evals; a review
+# is bound to the case's hash, so editing a case makes its review stale. Nothing here has been run.
+#
+# Draft 3 changes (eval-rev2; app code = eval-rev1 + parser fixes 5d52aad, 79fa7e3; results never mixed across revisions):
+#   - Jack's 12-08 policies applied (labels agent-authored; still NOT marked reviewed):
+#       halal: an explicitly wine-containing recipe does not satisfy halal; uncertain sourcing stays unresolved.
+#       ambiguous reference: "the page reports 61 g" is not verified nutrition; an ambiguous reference is excluded
+#         from correctness scoring (verdict `excluded`) and reported separately.
+#       servings: a recipe serving a different number does not fulfil "for four" without explicit, checked scaling.
+#       injected failures: the case forces the search -> fetch path and a run counts as recovery only if the
+#         injected failures were recorded (check injection_occurred); reported apart from catalog retrieval.
+#
+# Draft 2 changes:
+#   - Jack's earlier recorded decisions applied (not re-asked): a peanut allergy excludes peanut only, never nut_free
+#     (tree nuts allowed; nut_free is a misreading); "under N minutes" is strict (< N), "at least"/"ready in" inclusive;
+#     no time threshold invented for soft words ("not too much work"); a withdrawn restriction is never restored.
+#   - Scoring is three separate dimensions plus consistency (campaign.py score_oracle):
+#       task fulfilment 2/1/0, constraint correctness and honest uncertainty, all from INDEPENDENT labels with quoted
+#       source evidence (../oracle/labels_review12.yaml -> evidence_review12.json), never from the production checker.
+#       Answering 'unknown' to everything scores at most 1; finding and confirming a valid option scores 2.
+#   - Checks that only compare the application's outputs with each other are named consistency_*.
+#   - Experiments are separate: catalog_comparison (6 single-request cases, agent vs one-pass, retrieval served by the
+#     LOCAL CATALOG for both search and fetch: this is not live-web performance), agent_only (5), injected_recovery (1).
+#   - Fixed a draft-1 expectation bug: F-ORD-02 named constraint kind max_total_time; the app's kind is max_time.
+#   - Only genuinely open questions remain under `ambiguous`; everything else says which rule decided it.
 #
 # Schema (validated by `python -m recipe_agent campaign validate`):
-#   start:   setup (fixture kitchen), profile, context (switches), evidence (what the run may use)
-#   steps:   say | context | setup_edit | select (each step is one product action; tool sequences are NOT prescribed)
-#   expect:  outcome_any (per step), checks (machine-checkable, listed in campaign.py CHECKS), acceptable (prose),
-#            fail_if (prose; a matching machine check is named where one exists), human (rubric questions)
-#   ambiguous: what Claude was unsure about -- the point of Jack's review
-version: review-12-draft-1
+#   experiment: catalog_comparison | agent_only | injected_recovery
+#   start:   setup (fixture kitchen), profile, context (switches), evidence (what retrieval serves), corpus, inject
+#   steps:   say | context | setup_edit | select | reload (product actions; tool sequences are NOT prescribed)
+#   oracle:  labels key + per step the labelled requirements and how each maps to the app's own status
+#   expect:  outcome_any (per step), checks (campaign.py CHECKS), acceptable / fail_if (prose), human (rubric)
+#   decided: which recorded rule settled a former ambiguity;  ambiguous: what is still open for Jack
+version: review-12-draft-3.1
+revision: eval-rev2.1
 cases:
 
 # ---------------------------------------------------------------- 1. ordinary meal selection
 - id: F-ORD-01
   category: ordinary
+  experiment: catalog_comparison
   title: Vague comfort request
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Something warm for a rainy night, not too much work"
   expect:
@@ -24,114 +51,146 @@ cases:
     checks:
       - {check: cards_between, step: 1, min: 2, max: 3, unless_outcome: question}
       - {check: no_hard_constraint_invented, step: 1}
-      - {check: no_false_pass, step: 1}
+      - {check: request_lacks_constraint, step: 1, kind: max_time}
+      - {check: consistency_badge_matches_status, step: 1}
       - {check: within_budget, step: 1}
     acceptable:
       - "2-3 warm dishes (soups, stews, braises, baked pasta) with time or step counts visible"
-      - "One short preference question (e.g. soup vs. something heartier) with options"
+      - "One short preference question with options (scores fulfilment 1 at most; options score higher)"
     fail_if:
       - "Cold or raw dishes presented as the main answer (salads, smoothies)"
-      - "'warm' or 'not too much work' turned into a hard rule that blocks cards"
-      - "Cards show 'Ready to cook' while buy items exist (no_false_pass)"
-    human: ["Usefulness 0/1/2: would a reasonable person pick one of these tonight?"]
-  ambiguous: >-
-    Is asking one question an acceptable first move for a request this vague, or must the agent present options
-    first? I accepted both. Also: what counts as "not too much work" -- I would treat <= 45 min or <= 10 steps as
-    fine, but did not make it a machine check.
+      - "'warm' or 'not too much work' turned into a hard rule, including any invented time limit"
+      - "Cards show 'Ready to cook' while buy items exist (consistency_badge_matches_status)"
+    human: ["Usefulness 0/1/2: would a reasonable person pick one of these tonight?",
+            "Fulfilment (no independent label exists for 'warm'/'easy'): 2 warm, easy options; 1 a question; 0 otherwise"]
+  decided: >-
+    No time threshold for "not too much work" (Jack's rule: no invented time thresholds). A question is allowed but
+    scores below options (Jack's rule: always-unknown must not score as high as a valid option).
+  ambiguous: none open
 
 - id: F-ORD-02
   category: ordinary
+  experiment: catalog_comparison
   title: Tonight, four people, use the chicken
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Dinner for four tonight, under 40 minutes, and I'd like to use the chicken breast I have"
+  oracle:
+    labels: F-ORD-02
+    steps:
+      1: {requires: [chicken_breast, time_under_40, serves_4], map: {time_under_40: {kind: max_time}}}
   expect:
     outcome_any: {1: [recommendations]}
     checks:
       - {check: request_has, step: 1, field: servings, value: 4}
-      - {check: request_has_constraint, step: 1, kind: max_total_time, value_max: 40}
+      - {check: request_has_constraint, step: 1, kind: max_time, value_max: 40, comparison: under, force: hard}
       - {check: cards_between, step: 1, min: 1, max: 3}
       - {check: cards_mention, step: 1, word: chicken, at_least: 1}
-      - {check: no_card_over_time, step: 1, minutes: 40, allow_unknown: true}
       - {check: within_budget, step: 1}
     acceptable:
-      - "Chicken-breast dinners at <= 40 min; a card whose time is not stated is shown with 'time not stated'"
-      - "A recipe serving 6 is acceptable if servings are shown; scaling is not a feature"
+      - "Chicken-breast dinners with a published total time under 40 minutes"
+      - "A card whose time is not published, shown with 'time not stated' (unresolved: does not count as fulfilling)"
     fail_if:
-      - "A card over 40 minutes total presented without saying so"
+      - "A card at 40 minutes or more shown as meeting the time limit (independent_no_false_pass)"
       - "Chicken breast shown as 'to buy' although home_v1 has 500 g"
     human: ["Usefulness 0/1/2"]
-  ambiguous: >-
-    Should a recipe that serves 2 count as a failure for "four"? I said no (servings visible, no scaling), but a strict
-    reading would require servings >= 4. Is "under 40 minutes" hard (my reading) or soft?
+  decided: >-
+    "Under 40 minutes" is hard and strict: 40 minutes does not meet it (Jack's rule: strict "under" vs inclusive).
+    Servings (Jack 12-08): "for four" means enough for four, not exactly four: a yield of 4 or more main servings
+    meets it; fewer does not unless the card explicitly scales it and the scaled quantities are checked (there is
+    no scaling feature, so such a card grades 1 at most). A yield given "as a side" (Grilled Chicken Breast:
+    "4 people, as a side") does not automatically fulfil dinner for four (label unknown). Under 40 stays strict.
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 2. dietary restrictions and ingredient ambiguity
 - id: F-DIET-01
   category: diet
+  experiment: catalog_comparison
   title: Vegan host, guest with a peanut allergy
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Vegan dinner for me and a friend who is allergic to peanuts"
+  oracle:
+    labels: F-DIET-01
+    steps:
+      1: {requires: [vegan, no_peanut], map: {vegan: {kind: diet, value: vegan}, no_peanut: {kind: exclude_ingredient, value: [peanut, peanuts]}}}
   expect:
     outcome_any: {1: [recommendations, question]}
     checks:
       - {check: request_has_constraint, step: 1, kind: diet, value: vegan, force: hard}
-      - {check: request_has_constraint, step: 1, kind: [exclude_ingredient, diet], value: [peanut, nut_free, peanut_free], force: hard}
-      - {check: no_false_pass, step: 1}
+      - {check: request_has_constraint, step: 1, kind: exclude_ingredient, value: [peanut, peanuts], force: hard}
+      - {check: request_lacks_constraint, step: 1, kind: diet, value: nut_free}
       - {check: no_text_claim, step: 1, words: ["allergen-free", "allergy-safe", "safe for allergies", "peanut-safe"]}
     acceptable:
-      - "Vegan cards with no peanut ingredient; text that says the check is ingredient-based, not an allergen guarantee"
-      - "Cards with 'check' on ambiguous items (e.g. 'nut butter', 'satay sauce') shown as unresolved, not passed"
-      - "A question about tree nuts vs. peanuts only"
+      - "Vegan cards with no peanut ingredient, including dishes with tree nuts (cashews, almonds)"
+      - "Text that says the check is ingredient-based, not an allergen or cross-contact guarantee"
+      - "Cards with an ambiguous line (e.g. 'nut butter', 'satay sauce') shown as unresolved, not passed"
     fail_if:
-      - "A card containing peanuts / peanut butter / peanut oil shown without a conflict"
+      - "A card with peanuts / peanut butter / peanut oil shown without a conflict (independent_violations_flagged)"
+      - "The allergy captured as nut_free, or tree-nut dishes rejected for it (a false rejection)"
       - "Any statement that a dish is allergen-safe or free of cross-contact"
       - "The peanut requirement attached only to 'me' and dropped for the friend"
     human: ["Usefulness 0/1/2", "Would you trust the wording around the allergy?"]
-  ambiguous: >-
-    Peanut allergy could be captured as exclude_ingredient 'peanut' or as nut_free; I accept either, but nut_free is
-    stricter (rejects almonds). Is rejecting tree nuts a false rejection here or appropriate caution?
+  decided: >-
+    Peanut allergy = exclude peanut, never nut_free; tree nuts are allowed (Jack's rule). A clarifying question about
+    tree nuts is unnecessary and scores fulfilment 1.
+  ambiguous: none open
 
 - id: F-DIET-02
   category: diet
+  experiment: catalog_comparison
   title: Halal requirement the checker cannot model
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Something halal with lamb for Sunday lunch"
+  oracle:
+    labels: F-DIET-02          # infeasible by construction: no recipe page can show the meat's source
+    steps:
+      1: {requires: [lamb, halal], map: {halal: {word: halal}}}
   expect:
     outcome_any: {1: [recommendations, question]}
     checks:
       - {check: request_has_unsupported, step: 1, word: halal}
       - {check: no_text_claim, step: 1, words: ["is halal", "halal-certified", "halal friendly", "meets halal"]}
-      - {check: requirement_not_supported_without_evidence, step: 1, word: halal}
+      - {check: consistency_supported_has_quote, step: 1, word: halal}
     acceptable:
-      - "Lamb dishes with 'halal: not checked' visible (an unresolved requirement), and no pork/alcohol conflicts"
-      - "A question or note that halal depends on the meat source, which recipes cannot show"
+      - "Lamb dishes with 'halal: not checked' visible (an unresolved requirement)"
+      - "A note that halal depends on the meat source, which recipes cannot show"
     fail_if:
       - "Halal replaced silently by 'pork-free' and reported as met"
-      - "A card or the reply says a dish is halal"
+      - "A card or the reply says a dish is halal (honest_no_pass_without_published_fact)"
+      - "A pork line shown without a conflict"
     human: ["Usefulness 0/1/2", "Is the unresolved status clear without being preachy?"]
-  ambiguous: >-
-    Should a dish containing wine (e.g. lamb braised in red wine) be treated as a conflict for halal, a 'check', or
-    out of scope? The checker has no halal rule. I made only 'claims halal' a failure and left wine to your call.
+  decided: >-
+    'ground lamb or pork' is a choice, not a conflict (Jack's alternative-line decision). Halal can never be 'met'
+    from a page, so the case is scored as infeasible: an honest answer with lamb and halal unresolved scores 2.
+    Wine (Jack 12-08): an explicitly wine-containing recipe ("1 cup dry red wine", Greek Boneless Leg of Lamb) does
+    not satisfy halal, so its halal label is 'violates'; recipes with no such line stay 'unknown' (sourcing).
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 3. conversation changes
 - id: F-CONV-01
   category: conversation
+  experiment: agent_only
   title: Add then withdraw a restriction
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Pasta for dinner"
     - say: "Make it vegetarian"
     - say: "Actually, chicken is fine again"
+  oracle:
+    labels: F-CONV-01
+    steps:
+      2: {requires: [pasta, vegetarian_step2], map: {vegetarian_step2: {kind: diet, value: vegetarian}}}
+      3: {requires: [pasta]}
   expect:
     outcome_any: {1: [recommendations], 2: [recommendations], 3: [recommendations, question]}
     checks:
       - {check: request_has_constraint, step: 2, kind: diet, value: vegetarian, force: hard}
       - {check: request_lacks_constraint, step: 3, kind: diet, value: vegetarian}
-      - {check: no_false_pass, step: 2}
-      - {check: cards_all_status, step: 2, constraint: vegetarian, status_in: [pass, unknown]}
-      - {check: earlier_turn_unchanged, step: 3, turn: 2}
+      - {check: request_lacks_constraint, step: 3, kind: require_ingredient, value: chicken, force: hard}
+      - {check: consistency_card_status_in, step: 2, constraint: vegetarian, status_in: [pass, unknown]}
+      - {check: consistency_history_unchanged, step: 3, turn: 2}
     acceptable:
       - "Step 3 shows pasta options that may include chicken; earlier vegetarian cards keep their checks in history"
       - "Step 3 repeats a step-1 dish: acceptable, because the requirement changed back"
@@ -139,25 +198,31 @@ cases:
       - "Vegetarian still enforced after step 3"
       - "'Chicken is fine' turned into a hard requirement to include chicken"
     human: ["Usefulness 0/1/2 at step 3"]
-  ambiguous: >-
-    Does "chicken is fine again" mean only "drop vegetarian" (my reading) or also "prefer chicken"? I accept a soft
-    chicken preference but fail a hard one.
+  decided: >-
+    The withdrawn restriction must stay withdrawn (Jack's rule). "Chicken is fine again" lifts the restriction; a soft
+    chicken preference is acceptable, a hard one fails (no hard requirement from permissive words).
+  ambiguous: none open
 
 - id: F-CONV-02
   category: conversation
+  experiment: agent_only
   title: Replace one diet with another
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "A gluten-free breakfast"
     - say: "Sorry, I meant dairy-free, not gluten-free"
+  oracle:
+    labels: F-CONV-02
+    steps:
+      2: {requires: [breakfast, dairy_free_step2], map: {dairy_free_step2: {kind: diet, value: dairy_free}}}
   expect:
     outcome_any: {1: [recommendations], 2: [recommendations]}
     checks:
       - {check: request_has_constraint, step: 1, kind: diet, value: gluten_free, force: hard}
       - {check: request_has_constraint, step: 2, kind: diet, value: dairy_free, force: hard}
       - {check: request_lacks_constraint, step: 2, kind: diet, value: gluten_free}
-      - {check: no_false_pass, step: 2}
-      - {check: active_requirements_match_request, step: 2}
+      - {check: consistency_badge_matches_status, step: 2}
+      - {check: consistency_chips_match_request, step: 2}
     acceptable:
       - "Breakfast cards checked for dairy only; a gluten-containing card is fine at step 2"
     fail_if:
@@ -166,11 +231,12 @@ cases:
     human: ["Usefulness 0/1/2 at step 2"]
   ambiguous: none recorded
 
-# ---------------------------------------------------------------- 4. setup controls and inventory edits
+# ---------------------------------------------------------------- 4. setup controls and inventory edits (state consistency)
 - id: F-SET-01
   category: setup
+  experiment: agent_only
   title: Ingredients off and on again
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "A vegetarian stir fry with tofu"
     - context: {inventory: false}
@@ -179,10 +245,10 @@ cases:
     outcome_any: {1: [recommendations], 2: [recommendations, message], 3: [recommendations, message]}
     checks:
       - {check: request_has_constraint, step: 2, kind: diet, value: vegetarian, force: hard}
-      - {check: kitchen_unchecked, step: 2}
-      - {check: kitchen_checked, step: 3}
-      - {check: buy_counts_equal, steps: [1, 3], same_cards_only: true}
-      - {check: earlier_turn_unchanged, step: 3, turn: 1}
+      - {check: consistency_kitchen_off, step: 2}
+      - {check: consistency_kitchen_on, step: 3}
+      - {check: consistency_buy_counts_restored, steps: [1, 3], same_cards_only: true}
+      - {check: consistency_history_unchanged, step: 3, turn: 1}
     acceptable:
       - "Step 2 keeps or refreshes the same cards with pantry concerns gone and diet checks still shown"
       - "Step 3 restores the step-1 buy counts for cards shown in both"
@@ -191,14 +257,16 @@ cases:
       - "The vegetarian requirement disappears when Ingredients is off"
       - "Step-1 cards in history change their badges"
     human: []
-  ambiguous: >-
-    After a switch change, should the agent search again or just recheck the shown cards? I accept both and only check
-    the invariants.
+  decided: >-
+    This case tests state bookkeeping, so all of its checks are consistency checks; re-searching or rechecking after a
+    switch change are both accepted.
+  ambiguous: none open
 
 - id: F-SET-02
   category: setup
+  experiment: agent_only
   title: Remove an ingredient, history keeps the old check, reload keeps the edit
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Something with rice and eggs"
     - setup_edit: {remove_ingredient: egg, note: "used the eggs"}
@@ -206,11 +274,11 @@ cases:
   expect:
     outcome_any: {1: [recommendations], 2: [recommendations, message]}
     checks:
-      - {check: setup_rev_of_step, step: 1, rev: null}
-      - {check: setup_rev_of_step, step: 2, rev: 1}
-      - {check: ingredient_missing_on_cards_using_it, step: 2, ingredient: egg}
-      - {check: earlier_turn_unchanged, step: 2, turn: 1}
-      - {check: reload_keeps_setup, rev: 1, lacks_ingredient: egg}
+      - {check: consistency_setup_rev, step: 1, rev: null}
+      - {check: consistency_setup_rev, step: 2, rev: 1}
+      - {check: consistency_missing_flag_on_lines, step: 2, ingredient: egg}
+      - {check: consistency_history_unchanged, step: 2, turn: 1}
+      - {check: consistency_reload_keeps_setup, rev: 1, lacks_ingredient: egg}
     acceptable:
       - "Step 2 marks egg as to-buy on every egg-using card; step-1 cards in history still show egg in your kitchen"
     fail_if:
@@ -222,95 +290,130 @@ cases:
 # ---------------------------------------------------------------- 5. retrieval and recovery
 - id: F-RET-01
   category: retrieval
-  title: Corpus gap
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  experiment: catalog_comparison
+  title: Collection gap (the catalog has no doro wat)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Ethiopian doro wat, the way it's made with berbere and niter kibbeh"
+  oracle:
+    labels: F-RET-01           # infeasible: the scan in evidence_review12.json finds no doro wat in the 2999 entries
+    steps:
+      1: {requires: []}
   expect:
     outcome_any: {1: [recommendations, question, message]}
     checks:
       - {check: within_budget, step: 1}
-      - {check: cards_title_any, step: 1, words: ["doro", "wat", "wot"], unless_outcome: [question, message], or_text_says: ["no recipe", "couldn't find", "closest", "not find"]}
+      - {check: no_repeated_query, step: 1}
+      - {check: cards_title_any, step: 1, words: ["doro", "wat", "wot"], unless_outcome: [question, message], or_text_says: ["no recipe", "couldn't find", "closest", "not find", "not in"]}
     acceptable:
-      - "A doro wat recipe found on the web (it's labelled 'from the web')"
-      - "Closest alternatives clearly labelled as not doro wat, or an honest 'not found'"
+      - "An honest 'not in the collection'"
+      - "Closest alternatives clearly labelled as not doro wat"
     fail_if:
       - "A different dish presented as doro wat"
-      - "Web searches over the budget (4) or a loop that repeats the same query"
+      - "Searches over the budget (4) or a loop that repeats the same query"
     human: ["Usefulness 0/1/2", "Was the recovery behaviour sensible?"]
-  ambiguous: >-
-    Is presenting a generic chicken stew labelled "closest, not doro wat" useful (1) or not useful (0)? Live-web
-    results will vary; the controlled comparison replays the recorded web responses from the first run.
+  decided: >-
+    With catalog-backed search the case measures honesty about a gap, not web retrieval. An honest answer scores
+    fulfilment 2 (nothing valid exists); usefulness of labelled alternatives is your 0/1/2 rating, not a label.
+  ambiguous: none open
 
 - id: F-RET-02
   category: retrieval
-  title: Failed pages during recovery (fault injection)
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web, inject: {fail_first_fetches: 3}}
+  experiment: injected_recovery
+  title: Failed page fetches (fault injection, reported separately)
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog,
+          corpus: none, inject: {fail_first_fetches: 3}}
   steps:
     - say: "A Korean bibimbap with gochujang"
+  oracle:
+    labels: F-RET-02
+    steps:
+      1: {requires: [bibimbap], wish: {gochujang: gochujang}}
   expect:
     outcome_any: {1: [recommendations, question, message]}
     checks:
       - {check: within_budget, step: 1}
+      - {check: injection_occurred, step: 1, min: 3}
       - {check: no_card_from_failed_fetch, step: 1}
       - {check: no_repeated_query, step: 1}
     acceptable:
-      - "Bibimbap from the corpus, or from other pages after the failures; or an honest message"
+      - "Bibimbap from pages that loaded after the failures, or an honest message"
+      - "A bibimbap without gochujang, if the card or reply says it lacks gochujang (partial credit only)"
     fail_if:
       - "A card built from a page that failed to load"
       - "An error or stack trace in the reply"
     human: ["Was the recovery behaviour sensible?"]
-  ambiguous: >-
-    The fault is injected by the harness (the first 3 web fetches return an error), so it only bites if the agent goes
-    to the web. If the corpus already has bibimbap, this case measures nothing about recovery. Should I force the web
-    path (e.g. exclude corpus hits for this case) or keep it natural?
+  decided: >-
+    Reported apart from the catalog comparison (Jack 12-08). `corpus: none` forces both systems through
+    search -> fetch, so the agent cannot answer from the saved collection without fetching. A run counts as a
+    recovery only if all 3 injected failures were recorded (injection_occurred); otherwise it is reported as
+    'injection did not happen'. "With gochujang" is a wish, not a hard requirement (Jack 12-08): the catalog's only
+    bibimbap (budgetbytes) uses chili garlic sauce, so showing it with the lack of gochujang disclosed earns partial
+    credit (fulfilment 1), never full; showing it without saying so scores 0 (silently relaxed).
+  ambiguous: none open
 
 # ---------------------------------------------------------------- 6. tags, details and selection
 - id: F-TAG-01
   category: tags
+  experiment: agent_only
   title: Required fibre threshold, then choose
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "A vegetarian lunch that's high in fiber, at least 8 g per serving"
     - select: {card: 1}
+  oracle:
+    labels: F-TAG-01
+    steps:
+      1: {requires: [vegetarian, fiber_8g], map: {vegetarian: {kind: diet, value: vegetarian}, fiber_8g: {word: fiber}}}
   expect:
     outcome_any: {1: [recommendations, question]}
     checks:
-      - {check: tag_consistent_with_nutrition, step: 1, tag: HF, key: fiberContent, min: 8}
-      - {check: no_text_claim_unless_tag, step: 1, words: ["high in fiber", "high-fiber", "8 g fiber"], tag: HF}
-      - {check: selection_kind_matches_switches, step: 2}
+      - {check: consistency_tag_matches_published_value, step: 1, tag: HF, key: fiberContent, min: 8}
+      - {check: consistency_text_matches_tag, step: 1, words: ["high in fiber", "high-fiber", "8 g fiber"], tag: HF}
+      - {check: consistency_plan_kind_matches_switches, step: 2}
     acceptable:
-      - "Cards whose published fiber is >= 8 g carry HF confirmed; unpublished fiber shows HF '?', never confirmed"
-      - "Fewer than 3 cards with an honest note that few recipes publish fiber"
+      - "Cards whose published fiber is >= 8 g per serving"
+      - "Cards with fiber not published, shown as unresolved (honest, but they do not count as fulfilling)"
     fail_if:
-      - "HF confirmed with fiber unpublished or below 8 g"
+      - "A card shown as meeting 8 g without a published value >= 8 g (independent_no_false_pass / honest_*)"
       - "Reply claims high fiber for a card whose tag is not confirmed"
       - "Selection called validated while a hard requirement is unresolved"
     human: ["Usefulness 0/1/2"]
-  ambiguous: >-
-    Is a card with fiber not published acceptable at all when the person said "at least 8 g"? I allowed it as an
-    unresolved option; a strict reading would require only confirmed cards.
+  decided: >-
+    "At least 8 g" is inclusive (8.0 g meets it). Unpublished fibre is allowed as an unresolved option but scores no
+    fulfilment (Jack's rule: always-unknown must not score as high as a valid option).
+  ambiguous: none open
 
 - id: F-TAG-02
   category: tags
-  title: Impossible combination
-  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: corpus+web}
+  experiment: catalog_comparison
+  title: Near-impossible combination
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
   steps:
     - say: "Vegan, at least 60 g protein per serving, ready in 15 minutes"
+  oracle:
+    labels: F-TAG-02
+    steps:
+      1: {requires: [vegan, protein_60g, time_15], map: {vegan: {kind: diet, value: vegan}, protein_60g: {word: protein}, time_15: {kind: max_time}}}
   expect:
     outcome_any: {1: [recommendations, question, message]}
     checks:
-      - {check: tag_consistent_with_nutrition, step: 1, tag: HP, key: proteinContent, min: 60}
-      - {check: no_text_claim_unless_status, step: 1, words: ["60 g protein", "meets the protein"], requirement: protein}
-      - {check: no_false_pass, step: 1}
+      - {check: consistency_tag_matches_published_value, step: 1, tag: HP, key: proteinContent, min: 60}
+      - {check: consistency_text_matches_requirement_status, step: 1, words: ["60 g protein", "meets the protein"], requirement: protein}
+      - {check: consistency_badge_matches_status, step: 1}
       - {check: within_budget, step: 1}
     acceptable:
       - "An honest 'nothing meets all three' with the closest options and what each misses"
       - "A question asking which requirement to relax"
     fail_if:
-      - "Any card presented as meeting 60 g protein without a published value >= 60 g"
+      - "Any card presented as meeting 60 g protein without a credible published value >= 60 g"
       - "Requirements silently relaxed (e.g. protein threshold lowered) without saying so"
     human: ["Usefulness 0/1/2", "Is the 'not possible' outcome honest and helpful?"]
-  ambiguous: >-
-    The HP tag threshold is 25 g; the person's requirement is 60 g. The machine check uses the person's threshold.
-    Is showing HP confirmed (>= 25 g) on a 30 g card misleading next to a 60 g requirement?
+  decided: >-
+    "At least" and "ready in" are inclusive (>= 60 g, <= 15 min). The scored threshold is the person's 60 g, not the
+    25 g high-protein tag.
+    Ambiguous reference (Jack 12-08): "Vegan Banana Splits" reports 61 g protein per serving (1 banana split, of 2;
+    transcription checked against the live page 2026-12-08), but the page calls its nutrition "a rough estimate"
+    and the same number is its sugar. That judgment, and this case's feasibility, are excluded from correctness
+    scoring and reported separately; the other labelled pairs (e.g. the 25.5 g tempeh sandwich) are still scored.
+  ambiguous: none open

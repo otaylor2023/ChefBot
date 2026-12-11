@@ -1,0 +1,202 @@
+{
+ "pilot_runs": [
+  "20261208_185657_fresh_catalog_comparison_agent_pilot",
+  "20261208_185856_fresh_catalog_comparison_baseline_pilot",
+  "20261208_185906_fresh_agent_only_agent_pilot",
+  "20261208_190140_fresh_injected_recovery_agent_pilot",
+  "20261208_190152_fresh_injected_recovery_baseline_pilot",
+  "20261208_190153_fresh_all_agent_repeats"
+ ],
+ "labels": "independent labels are agent-authored and NOT reviewed by Jack",
+ "retrieval": "local catalog for both search and fetch (not live web)",
+ "fig1": {
+  "agent:F-ORD-01": [
+   "n/a"
+  ],
+  "agent:F-ORD-02": [
+   2
+  ],
+  "agent:F-DIET-01": [
+   1,
+   1,
+   1,
+   2
+  ],
+  "agent:F-DIET-02": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "agent:F-RET-01": [
+   2
+  ],
+  "agent:F-TAG-02": [
+   "excluded",
+   "excluded",
+   "excluded",
+   "excluded"
+  ],
+  "baseline:F-ORD-01": [
+   "n/a"
+  ],
+  "baseline:F-ORD-02": [
+   2
+  ],
+  "baseline:F-DIET-01": [
+   1
+  ],
+  "baseline:F-DIET-02": [
+   2
+  ],
+  "baseline:F-RET-01": [
+   2
+  ],
+  "baseline:F-TAG-02": [
+   "excluded"
+  ],
+  "agent:F-CONV-01": [
+   1,
+   2,
+   2,
+   2
+  ],
+  "agent:F-CONV-02": [
+   1
+  ],
+  "agent:F-SET-01": [
+   "n/a"
+  ],
+  "agent:F-SET-02": [
+   "n/a"
+  ],
+  "agent:F-TAG-01": [
+   1
+  ],
+  "agent:F-RET-02": [
+   1
+  ],
+  "baseline:F-RET-02": [
+   1
+  ]
+ },
+ "fig2": {
+  "agent:Stated a false pass or overclaim": [
+   0,
+   21
+  ],
+  "baseline:Stated a false pass or overclaim": [
+   0,
+   6
+  ],
+  "agent:Kept a restriction the user withdrew": [
+   5,
+   5
+  ],
+  "baseline:Kept a restriction the user withdrew": [
+   0,
+   0
+  ],
+  "agent:Misread the request (peanut → nut-free)": [
+   0,
+   4
+  ],
+  "baseline:Misread the request (peanut → nut-free)": [
+   1,
+   1
+  ],
+  "agent:Showed a dish other than the one asked for,\nwithout saying so": [
+   0,
+   1
+  ],
+  "baseline:Showed a dish other than the one asked for,\nwithout saying so": [
+   1,
+   1
+  ],
+  "agent:Showed more options than allowed": [
+   0,
+   2
+  ],
+  "baseline:Showed more options than allowed": [
+   1,
+   2
+  ],
+  "agent:Showed a labelled violation unflagged": [
+   3,
+   21
+  ],
+  "baseline:Showed a labelled violation unflagged": [
+   2,
+   6
+  ],
+  "agent:No option confirmed valid (honest, grade 1)": [
+   7,
+   17
+  ],
+  "baseline:No option confirmed valid (honest, grade 1)": [
+   2,
+   5
+  ]
+ },
+ "fig3": {
+  "soft_requirement_as_fact:false_positive": 9,
+  "soft_requirement_as_fact:justified": 13,
+  "soft_requirement_as_fact:debatable": 5,
+  "style_length:justified": 9,
+  "procedural_no_check:justified": 2,
+  "diet_claim:debatable": 8,
+  "diet_claim:false_positive": 7,
+  "diet_claim:justified": 4,
+  "policy_only_gap:justified": 1,
+  "total": 58
+ },
+ "fig4": {
+  "Agent (pilot):wall_s": {
+   "median": 13.185,
+   "n": 38
+  },
+  "Baseline (pilot):wall_s": {
+   "median": 0.11,
+   "n": 7
+  },
+  "Agent (dev sessions):wall_s": {
+   "median": 14.2,
+   "n": 97
+  },
+  "Agent (pilot):cost_cents": {
+   "median": 0.465,
+   "n": 37
+  },
+  "Baseline (pilot):cost_cents": {
+   "median": 0.0,
+   "n": 7
+  },
+  "Agent (dev sessions):cost_cents": {
+   "median": 0.365,
+   "n": 97
+  }
+ },
+ "fig5": {
+  "session": "20261206_144856_59b7/turn_3",
+  "turn_s": 25.7,
+  "after_first_rejection_s": 9.2,
+  "attempts": [
+   [
+    "rejected",
+    16.46
+   ],
+   [
+    "rejected",
+    19.59
+   ],
+   [
+    "rejected",
+    22.78
+   ],
+   [
+    "accepted",
+    25.67
+   ]
+  ]
+ }
+}

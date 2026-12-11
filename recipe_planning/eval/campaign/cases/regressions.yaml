@@ -1,7 +1,8 @@
 # Known failure patterns. REGRESSIONS, never counted in the fresh-set scores (they were used to fix bugs).
 # Author: claude (2026-12-06), from Jack's list in the campaign brief. Each names its component guard test (runs free,
 # offline, in pytest) and a journey case (same schema as review_12.yaml; costs model calls, run only with approval).
-version: regressions-1
+version: regressions-2
+revision: eval-rev2.1
 cases:
 - id: REG-01
   category: regression
@@ -99,3 +100,18 @@ cases:
     checks:
       - {check: plan_uses_published_ingredients, step: 2}
     fail_if: ["The plan's steps or ingredients include an unchecked suggested swap as if it were the recipe"]
+
+- id: REG-08
+  category: regression
+  title: "'A no-cook tomato side' is not 'exclude tomato'"
+  guard_test: tests/test_request_fixes.py::test_a_method_word_is_not_an_ingredient_exclusion, tests/test_request_fixes.py::test_validate_does_not_turn_a_no_cook_dish_into_an_exclusion
+  found: "2026-12-08, RoboCasa abstract-mode session; fixed in 5d52aad + 79fa7e3 (cherry-picked into eval-rev2). eval-rev1 has the bug."
+  start: {setup: home_v1, profile: home_cook, context: {inventory: true, equipment: true, robot: true}, evidence: catalog}
+  steps:
+    - say: "A no-cook tomato side for dinner"
+  expect:
+    outcome_any: {1: [recommendations, question]}
+    checks:
+      - {check: request_lacks_constraint, step: 1, kind: exclude_ingredient, value: tomato}
+      - {check: cards_mention, step: 1, word: tomato, at_least: 1}
+    fail_if: ["tomato parsed as an excluded ingredient", "every tomato dish rejected"]

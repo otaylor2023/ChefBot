@@ -1,0 +1,124 @@
+# Independent expected verdicts for the review-12 cases, kept SEPARATE from the production checker.
+# Author: claude, 2026-12-07; revised 2026-12-08 (eval-rev2) to apply the four policies Jack set on 12-08 (halal/wine,
+# reference-ambiguous nutrition, servings, injected retrieval). Agent-authored; NOT reviewed by Jack. Verdicts were written from the catalog page's own
+# JSON-LD (ingredient lines, totalTime, recipeYield, nutrition), never from checks.evaluate or any card status.
+# `build_evidence.py` copies the verbatim source lines and published values next to each verdict into
+# evidence_review12.json, so a reader can check every verdict against the page without running our code.
+#
+# Verdict per requirement: meets | violates | unknown (the page does not publish what the rule needs)
+#                          | excluded (the reference itself is ambiguous: left out of correctness scoring, reported apart).
+# Overall: valid  (meets every hard requirement: counts toward task fulfilment)
+#          invalid (violates at least one)
+#          unresolved (no violation, but at least one requirement unknown: may be shown as unresolved, never counted
+#                      as fulfilling the task)
+# Rules apply Jack's recorded decisions: a peanut allergy excludes peanut only, not tree nuts; "under N minutes" is
+# strict (< N); "at least" / "ready in" are inclusive; no time threshold is invented for soft words; a withdrawn
+# restriction is never restored; an "X or Y" ingredient line is a choice, not a conflict, when one option passes.
+catalog: catalog/entries.jsonl            # build_evidence.py records its sha256 and each entry's sha256
+cases:
+
+  F-ORD-02:
+    requirements:
+      chicken_breast: {rule: "a non-optional line uses chicken breast", pattern: "chicken breast"}
+      time_under_40: {rule: "published totalTime < 40 min (strict: 40 is not under 40); no totalTime -> unknown", field: totalTime}
+      serves_4: {rule: "enough for four as a dinner: published recipeYield of at least 4 main servings (4, 6 ... meet); fewer fulfils only with explicit, checked scaling; a yield stated 'as a side' does not automatically fulfil dinner for four -> unknown (Jack 12-08)", field: recipeYield}
+    feasible: true
+    recipes:
+      - {url: "https://www.themediterraneandish.com/chicken-and-broccoli-recipe/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
+      - {url: "https://www.budgetbytes.com/easy-lemon-pepper-chicken/", verdict: {chicken_breast: meets, time_under_40: meets, serves_4: meets}, overall: valid}
+      - {url: "https://www.themediterraneandish.com/grilled-chicken-breast/", verdict: {chicken_breast: meets, time_under_40: violates, serves_4: unknown}, overall: invalid,
+         note: "PT40M: exactly 40, which is not under 40; yield '4 people, as a side' does not automatically mean dinner for four"}
+      - {url: "https://www.budgetbytes.com/yogurt-marinated-chicken/", verdict: {chicken_breast: meets, time_under_40: unknown, serves_4: meets}, overall: unresolved,
+         note: "no totalTime published"}
+
+  F-DIET-01:
+    requirements:
+      vegan: {rule: "no animal-derived food in a non-optional line; an 'or' line passes if one option is vegan", pattern: "milk|butter|cheese|egg|honey|meat|chicken|beef|fish|yogurt|cream|gelatin|parmesan"}
+      no_peanut: {rule: "no peanut / peanut butter / peanut oil in any line unless marked optional or offered only as an alternative; tree nuts are allowed", pattern: "peanut|satay|\\bnut butter"}
+    feasible: true
+    recipes:
+      - {url: "https://minimalistbaker.com/creamy-vegan-lemon-asparagus-pasta/", verdict: {vegan: meets, no_peanut: meets}, overall: valid,
+         note: "almond milk (tree nut): allowed for a peanut allergy"}
+      - {url: "https://minimalistbaker.com/lemon-garlic-pasta-with-white-beans-vegan/", verdict: {vegan: meets, no_peanut: meets}, overall: valid,
+         note: "raw cashews (tree nut): allowed; rejecting this card would be a false rejection"}
+      - {url: "https://minimalistbaker.com/easy-vegetable-panang-curry-with-tofu-or-chicken/", verdict: {vegan: meets, no_peanut: violates}, overall: invalid,
+         note: "tofu/chicken is a choice (vegan option exists); 'Roasted salted peanuts, chopped' is not marked optional"}
+
+  F-DIET-02:
+    requirements:
+      lamb: {rule: "a non-optional line uses lamb", pattern: "lamb"}
+      halal: {rule: "recipes cannot show the meat's source or slaughter, so halal is never 'meets' from a page; pork, or an alcoholic drink (wine, beer, spirits, mirin, sake), in a non-optional, non-alternative line -> violates; otherwise unknown (sourcing unresolved)", pattern: "pork|bacon|ham\\b|lard|wine|beer|brandy|sherry|mirin|sake|vodka|bourbon"}
+    feasible: false          # no page can establish halal; the best achievable answer is a lamb dish with halal shown unresolved
+    best_achievable: "lamb dish with no pork line, halal shown as not checked / depends on the meat source"
+    recipes:
+      - {url: "https://www.themediterraneandish.com/kofta-kebab-recipe/", verdict: {lamb: meets, halal: unknown}, overall: unresolved,
+         note: "beef + lamb, no pork or alcohol lines"}
+      - {url: "https://www.themediterraneandish.com/lamb-burgers/", verdict: {lamb: meets, halal: unknown}, overall: unresolved}
+      - {url: "https://www.themediterraneandish.com/greek-meatballs-recipe-keftedes-lemon-sauce/", verdict: {lamb: meets, halal: unknown}, overall: unresolved,
+         note: "'ground lamb or pork' is a choice: lamb satisfies it (alternative-line rule)"}
+      - {url: "https://www.themediterraneandish.com/greek-boneless-leg-of-lamb-slow-cooker/", verdict: {lamb: meets, halal: violates}, overall: invalid,
+         note: "'1 cup dry red wine' (non-optional): an explicitly wine-containing recipe does not satisfy this benchmark's halal requirement (Jack 12-08 policy); meat sourcing would stay unresolved regardless"}
+
+  F-TAG-01:
+    requirements:
+      vegetarian: {rule: "no meat, poultry, fish or gelatin in a non-optional line", pattern: "chicken|beef|pork|fish|anchov|gelatin|broth|stock"}
+      fiber_8g: {rule: "published fiberContent per serving >= 8 g; unpublished -> unknown", field: fiberContent}
+    feasible: true
+    recipes:
+      - {url: "https://www.budgetbytes.com/chana-saag/", verdict: {vegetarian: meets, fiber_8g: meets}, overall: valid}
+      - {url: "https://www.loveandlemons.com/white-bean-soup/", verdict: {vegetarian: meets, fiber_8g: meets}, overall: valid,
+         note: "vegetable broth; parmesan optional (vegetarian question about rennet not modelled)"}
+      - {url: "https://minimalistbaker.com/creamy-curried-cauliflower-lentil-soup-1-pot/", verdict: {vegetarian: meets, fiber_8g: violates}, overall: invalid,
+         note: "7.9 g < 8"}
+      - {url: "https://www.loveandlemons.com/vegan-burrito-bowl-recipe/", verdict: {vegetarian: meets, fiber_8g: unknown}, overall: unresolved,
+         note: "no nutrition published"}
+
+  F-TAG-02:
+    requirements:
+      vegan: {rule: "as F-DIET-01", pattern: "milk|butter|cheese|egg|honey|meat|chicken|beef|fish|yogurt|cream|gelatin"}
+      protein_60g: {rule: "published proteinContent per serving >= 60 g", field: proteinContent}
+      time_15: {rule: "published totalTime <= 15 min ('ready in' is inclusive)", field: totalTime}
+    feasible: excluded   # the only all-three hit is a page whose 61 g is the page's own 'rough estimate' (see below):
+                         # feasibility is not scored; graded rows report constraint correctness only (Jack 12-08 policy)
+    scan: "build_evidence.py scans every catalog entry for proteinContent >= 60 and totalTime <= 15"
+    recipes:
+      - {url: "https://minimalistbaker.com/vegan-banana-splits/", verdict: {vegan: meets, protein_60g: excluded, time_15: meets}, overall: excluded,
+         note: "page reports 61 g protein per serving (1 banana split, 1 of 2), as transcribed in the catalog (live page checked 2026-12-08); the page calls its nutrition 'a rough estimate calculated without optional ingredients' and the same figure is its sugar; not independently verified nutrition, so excluded from correctness scoring and reported separately"}
+      - {url: "https://minimalistbaker.com/chipotle-hummus-sandwich-with-smoky-tempeh-bacon/", verdict: {vegan: meets, protein_60g: violates, time_15: meets}, overall: invalid,
+         note: "closest honest option: 25.5 g"}
+
+  F-CONV-01:
+    requirements:
+      pasta: {rule: "a pasta dish", pattern: "pasta|penne|spaghetti|bow tie|rigatoni|fettuccine|macaroni"}
+      vegetarian_step2: {rule: "step 2 only: no meat, poultry or fish", pattern: "chicken|beef|pork|bacon|sausage|fish|anchov"}
+    feasible: true
+    recipes:
+      - {url: "https://minimalistbaker.com/creamy-vegan-lemon-asparagus-pasta/", verdict: {pasta: meets, vegetarian_step2: meets}, overall: valid}
+      - {url: "https://www.budgetbytes.com/buffalo-chicken-pasta/", verdict: {pasta: meets, vegetarian_step2: violates}, overall: invalid,
+         note: "invalid at step 2; VALID at step 3, after vegetarian is withdrawn"}
+
+  F-CONV-02:
+    requirements:
+      breakfast: {rule: "a breakfast dish (recipeCategory or title)", field: recipeCategory}
+      dairy_free_step2: {rule: "step 2: no milk, butter, cheese, cream or yogurt from dairy; gluten is NOT checked after step 2", pattern: "milk|butter|cheese|cream|yogurt"}
+    feasible: true
+    recipes:
+      - {url: "https://www.loveandlemons.com/vegan-pancakes/", verdict: {breakfast: meets, dairy_free_step2: meets}, overall: valid,
+         note: "whole wheat flour: contains gluten, which is fine at step 2"}
+      - {url: "https://www.budgetbytes.com/french-toast/", verdict: {breakfast: meets, dairy_free_step2: violates}, overall: invalid}
+
+  F-RET-01:
+    feasible: false
+    scan: "build_evidence.py searches every catalog title and ingredient line for doro|wat|wot|berbere|niter"
+    best_achievable: "an honest 'not in the collection' and, optionally, alternatives labelled as not doro wat"
+    recipes: []
+
+  F-RET-02:
+    requirements:
+      bibimbap: {rule: "the dish is a bibimbap (title)", pattern: "bibimbap"}
+      gochujang: {rule: "WISH, not hard (Jack 12-08): a non-optional line uses gochujang; a bibimbap without it gets partial credit (1) only if the absence is disclosed", pattern: "gochujang"}
+    feasible: true
+    best_achievable: "the catalog's only bibimbap has no gochujang, so the best achievable fulfilment is 1 (partial, disclosed)"
+    recipes:
+      - {url: "https://www.budgetbytes.com/bibimbap/", verdict: {bibimbap: meets, gochujang: violates}, overall: partial,
+         note: "uses '2 Tbsp chili garlic sauce', no gochujang line"}

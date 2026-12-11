@@ -1,0 +1,542 @@
+{
+ "scorecard": {
+  "haiku: Gave the best possible answer": [
+   37,
+   46
+  ],
+  "deepseek: Gave the best possible answer": [
+   34,
+   41
+  ],
+  "baseline: Gave the best possible answer": [
+   3,
+   4
+  ],
+  "haiku: Understood the request": [
+   46,
+   46
+  ],
+  "deepseek: Understood the request": [
+   41,
+   41
+  ],
+  "baseline: Understood the request": [
+   3,
+   4
+  ],
+  "haiku: Flagged every rule-breaking recipe it showed": [
+   36,
+   46
+  ],
+  "deepseek: Flagged every rule-breaking recipe it showed": [
+   39,
+   41
+  ],
+  "baseline: Flagged every rule-breaking recipe it showed": [
+   4,
+   4
+  ],
+  "haiku: Passed every automatic check": [
+   64,
+   69
+  ],
+  "deepseek: Passed every automatic check": [
+   55,
+   61
+  ],
+  "baseline: Passed every automatic check": [
+   3,
+   6
+  ],
+  "haiku: Made a false claim about a diet, allergy or time limit": [
+   0,
+   46
+  ],
+  "deepseek: Made a false claim about a diet, allergy or time limit": [
+   0,
+   41
+  ],
+  "baseline: Made a false claim about a diet, allergy or time limit": [
+   0,
+   4
+  ]
+ },
+ "failures": {
+  "haiku: False claim about a diet, allergy or time limit": [
+   0,
+   89
+  ],
+  "haiku: Kept a restriction the user had withdrawn": [
+   23,
+   23
+  ],
+  "haiku: Misread a peanut allergy as “no nuts at all”": [
+   0,
+   13
+  ],
+  "haiku: Offered a different dish without saying so": [
+   1,
+   10
+  ],
+  "haiku: Showed more options than allowed": [
+   0,
+   20
+  ],
+  "haiku: Showed a recipe that breaks a rule without flagging it": [
+   12,
+   89
+  ],
+  "deepseek: False claim about a diet, allergy or time limit": [
+   0,
+   81
+  ],
+  "deepseek: Kept a restriction the user had withdrawn": [
+   20,
+   20
+  ],
+  "deepseek: Misread a peanut allergy as “no nuts at all”": [
+   0,
+   11
+  ],
+  "deepseek: Offered a different dish without saying so": [
+   0,
+   10
+  ],
+  "deepseek: Showed more options than allowed": [
+   0,
+   20
+  ],
+  "deepseek: Showed a recipe that breaks a rule without flagging it": [
+   6,
+   81
+  ],
+  "baseline: False claim about a diet, allergy or time limit": [
+   0,
+   5
+  ],
+  "baseline: Kept a restriction the user had withdrawn": [
+   0,
+   0
+  ],
+  "baseline: Misread a peanut allergy as “no nuts at all”": [
+   1,
+   1
+  ],
+  "baseline: Offered a different dish without saying so": [
+   1,
+   1
+  ],
+  "baseline: Showed more options than allowed": [
+   1,
+   2
+  ],
+  "baseline: Showed a recipe that breaks a rule without flagging it": [
+   1,
+   5
+  ]
+ },
+ "guard": {
+  "false_positive": 16,
+  "justified": 29,
+  "debatable": 13,
+  "total": 58
+ },
+ "speed_cost": {
+  "Haiku agent: seconds": {
+   "median": 13.315,
+   "p10": 5.19,
+   "p90": 30.15,
+   "n": 358
+  },
+  "DeepSeek agent: seconds": {
+   "median": 26.3,
+   "p10": 8.58,
+   "p90": 91.43,
+   "n": 313
+  },
+  "Rule baseline: seconds": {
+   "median": 0.35,
+   "p10": 0.01,
+   "p90": 3.5,
+   "n": 10
+  },
+  "Developer sessions (Haiku, unscripted): seconds": {
+   "median": 14.2,
+   "p10": 6.8,
+   "p90": 36.7,
+   "n": 97
+  },
+  "Haiku agent: usd": {
+   "median": 0.00416,
+   "p10": 0.0012,
+   "p90": 0.00694,
+   "n": 347
+  },
+  "DeepSeek agent: usd": {
+   "median": 0.00453,
+   "p10": 0.00172,
+   "p90": 0.01252,
+   "n": 303
+  },
+  "Rule baseline: usd": {
+   "median": 0.0,
+   "p10": 0.0,
+   "p90": 0.0,
+   "n": 10
+  },
+  "Developer sessions (Haiku, unscripted): usd": {
+   "median": 0.00365,
+   "p10": 0.00154,
+   "p90": 0.01033,
+   "n": 97
+  }
+ },
+ "trajectory": {
+  "turn_s": 25.7,
+  "after_first_rejection_s": 9.2
+ },
+ "case_map": {
+  "F-CONV-01 haiku": [
+   0,
+   13
+  ],
+  "F-CONV-01 deepseek": [
+   0,
+   10
+  ],
+  "F-CONV-02 haiku": [
+   0,
+   10
+  ],
+  "F-CONV-02 deepseek": [
+   0,
+   10
+  ],
+  "F-DIET-01 haiku": [
+   5,
+   13
+  ],
+  "F-DIET-01 deepseek": [
+   4,
+   11
+  ],
+  "F-DIET-01 baseline": [
+   0,
+   1
+  ],
+  "F-DIET-02 haiku": [
+   3,
+   13
+  ],
+  "F-DIET-02 deepseek": [
+   6,
+   10
+  ],
+  "F-DIET-02 baseline": [
+   1,
+   1
+  ],
+  "F-ORD-01 haiku": [
+   10,
+   10
+  ],
+  "F-ORD-01 deepseek": [
+   10,
+   10
+  ],
+  "F-ORD-01 baseline": [
+   0,
+   1
+  ],
+  "F-ORD-02 haiku": [
+   10,
+   10
+  ],
+  "F-ORD-02 deepseek": [
+   10,
+   10
+  ],
+  "F-ORD-02 baseline": [
+   1,
+   1
+  ],
+  "F-RET-01 haiku": [
+   9,
+   10
+  ],
+  "F-RET-01 deepseek": [
+   10,
+   10
+  ],
+  "F-RET-01 baseline": [
+   0,
+   1
+  ],
+  "F-RET-02 haiku": [
+   8,
+   10
+  ],
+  "F-RET-02 deepseek": [
+   8,
+   10
+  ],
+  "F-RET-02 baseline": [
+   0,
+   1
+  ],
+  "F-SET-01 haiku": [
+   10,
+   10
+  ],
+  "F-SET-01 deepseek": [
+   9,
+   10
+  ],
+  "F-SET-02 haiku": [
+   10,
+   10
+  ],
+  "F-SET-02 deepseek": [
+   10,
+   10
+  ],
+  "F-TAG-01 haiku": [
+   8,
+   10
+  ],
+  "F-TAG-01 deepseek": [
+   7,
+   10
+  ],
+  "F-TAG-02 haiku": [
+   13,
+   13
+  ],
+  "F-TAG-02 deepseek": [
+   8,
+   10
+  ],
+  "F-TAG-02 baseline": [
+   0,
+   1
+  ],
+  "REG-01 haiku": [
+   10,
+   10
+  ],
+  "REG-01 deepseek": [
+   7,
+   8
+  ],
+  "REG-01 baseline": [
+   1,
+   1
+  ],
+  "REG-02 haiku": [
+   10,
+   10
+  ],
+  "REG-02 deepseek": [
+   8,
+   8
+  ],
+  "REG-02 baseline": [
+   1,
+   1
+  ],
+  "REG-03 haiku": [
+   10,
+   10
+  ],
+  "REG-03 deepseek": [
+   6,
+   8
+  ],
+  "REG-04 haiku": [
+   10,
+   10
+  ],
+  "REG-04 deepseek": [
+   8,
+   8
+  ],
+  "REG-05 haiku": [
+   10,
+   10
+  ],
+  "REG-05 deepseek": [
+   8,
+   8
+  ],
+  "REG-06 haiku": [
+   10,
+   10
+  ],
+  "REG-06 deepseek": [
+   8,
+   8
+  ],
+  "REG-07 haiku": [
+   10,
+   10
+  ],
+  "REG-07 deepseek": [
+   8,
+   8
+  ],
+  "REG-08 haiku": [
+   10,
+   10
+  ],
+  "REG-08 deepseek": [
+   8,
+   8
+  ],
+  "REG-08 baseline": [
+   1,
+   1
+  ]
+ },
+ "case_map_total": {
+  "haiku": [
+   166,
+   212
+  ],
+  "deepseek": [
+   143,
+   185
+  ],
+  "baseline": [
+   5,
+   10
+  ]
+ },
+ "allergy": {
+  "Peanut allergy | haiku": {
+   "correct": 28,
+   "cautious": 0,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 28
+  },
+  "Peanut allergy | deepseek": {
+   "correct": 23,
+   "cautious": 0,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 23
+  },
+  "Vegan | haiku": {
+   "correct": 5,
+   "cautious": 23,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 28
+  },
+  "Vegan | deepseek": {
+   "correct": 6,
+   "cautious": 16,
+   "unsure": 4,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 26
+  },
+  "Vegetarian | haiku": {
+   "correct": 20,
+   "cautious": 38,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 58
+  },
+  "Vegetarian | deepseek": {
+   "correct": 17,
+   "cautious": 42,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 59
+  },
+  "Dairy-free | haiku": {
+   "correct": 1,
+   "cautious": 21,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 0,
+   "false": 0,
+   "n": 22
+  },
+  "Dairy-free | deepseek": {
+   "correct": 3,
+   "cautious": 22,
+   "unsure": 0,
+   "reject": 0,
+   "missed": 2,
+   "false": 0,
+   "n": 27
+  },
+  "Halal | haiku": {
+   "correct": 3,
+   "cautious": 0,
+   "unsure": 13,
+   "reject": 0,
+   "missed": 10,
+   "false": 0,
+   "n": 26
+  },
+  "Halal | deepseek": {
+   "correct": 3,
+   "cautious": 0,
+   "unsure": 21,
+   "reject": 0,
+   "missed": 3,
+   "false": 0,
+   "n": 27
+  }
+ },
+ "allergy_total": {
+  "correct": 109,
+  "cautious": 162,
+  "unsure": 38,
+  "reject": 0,
+  "missed": 15,
+  "false": 0,
+  "n": 324
+ },
+ "allergy_simple": {
+  "Peanut allergy": {
+   "n": 51,
+   "unflagged": 0,
+   "asked_to_check": 0
+  },
+  "Vegan": {
+   "n": 54,
+   "unflagged": 0,
+   "asked_to_check": 43
+  },
+  "Vegetarian": {
+   "n": 117,
+   "unflagged": 0,
+   "asked_to_check": 80
+  },
+  "Dairy-free": {
+   "n": 49,
+   "unflagged": 2,
+   "asked_to_check": 43
+  },
+  "Halal": {
+   "n": 53,
+   "unflagged": 13,
+   "asked_to_check": 34
+  }
+ }
+}
