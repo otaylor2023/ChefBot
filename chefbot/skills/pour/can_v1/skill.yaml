@@ -1,0 +1,23 @@
+name: pour
+version: can_v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: normal
+real: {speed: normal}
+description: Side-grasp an already-open upright food can, lift it and tip its lip over the saucepan center to 135 degrees. Finish with the can upright and held.
+assumes: Empty hand and clear side access. A lid-free cylindrical can within gripper capacity and a saucepan reachable from the same base pose.
+args:
+  can: {type: string, default: open food can, doc: Description of the source can.}
+  pan: {type: string, default: saucepan, doc: Description of the destination saucepan.}
+  tilt: {type: string, default: left, doc: Left or right around the level grasp axis.}
+  force_n: {type: number, default: 50, doc: Side grasp force in newtons (5–50). The loaded tomato can slipped during a 30 N trial.}
+  fits: {type: boolean, default: false, doc: "The can is known to fit the open hand: the camera's width estimate (unreliable on a shiny can) doesn't reject it; the closed fingers confirm the grasp."}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+privileged: false

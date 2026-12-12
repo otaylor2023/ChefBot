@@ -1,0 +1,33 @@
+name: set_down
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: slow
+description: >-
+  Set down what the hand holds (a cup held from the side by grasp_cup/v1): over the spot, lowers it until it touches,
+  lets go, backs the hand out the way it came and lifts it clear. where: "back" (where grasp_cup picked it up: its
+  spot_forward_m, spot_left_m; the base not moved since), "here" (under the hand, moved by forward_m and right_m if
+  given) or something to set it on ("tray"): its middle. The arm only: park the base with the spot in reach
+  first. For a rim-held bowl, where=image takes a camera pixel and uses radius_m and grasp_above_bottom_m to land it upright. Returns {ok, reason, touched_by, spot, surface_z}.
+args:
+  surface_z_m: {type: number, default: null, doc: "Expected countertop height in episode odometry for a selected pixel with missing depth. Both cameras can supply local support evidence."}
+  where: {type: string, default: back, doc: "'image' selects the bowl center on camera, 'back' uses the pickup spot, 'here' uses the hand, or give a target name."}
+  spot_forward_m: {type: number, default: 0.0, doc: "where=back: grasp_cup's spot_forward_m"}
+  spot_left_m: {type: number, default: 0.0, doc: "where=back: grasp_cup's spot_left_m"}
+  forward_m: {type: number, default: 0.0, doc: "move the spot this far forward (the robot's forward)"}
+  right_m: {type: number, default: 0.0, doc: "and this far to the robot's right (negative: left)"}
+  radius_m: {type: number, default: 0.035, doc: "the cup's radius (grasp_cup's cup.radius)"}
+  grasp_above_bottom_m: {type: number, default: 0.045, doc: "how far over the cup's bottom the hand holds it (grasp_cup's cup.grasp_above_bottom_m)"}
+  tag: {type: string, default: "", doc: "a note for the log"}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+assumes: the hand holding an upright cup from the side; a flat surface at the spot, clear, within the arm's reach and seen by the wrist or pole camera
+privileged: false
+provenance:
+  written: "by hand, 2026-12-07, for the shrimp pasta demo (docs/internal/ChefBot Demo Plan Shrimp Pasta al Pomodoro.md in agentic-skills-exploration); not yet run on the robot"

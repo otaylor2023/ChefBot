@@ -1,0 +1,27 @@
+name: grasp_cup
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: slow
+description: >-
+  Grasp an ingredient cup from the side, level, the fingers closing across it, so it stays upright and can be poured
+  (pour/cup_v1) or set down (set_down/v1): finds it (Grounding DINO + SAM + depth), fits its round wall, approaches from
+  the robot's side, looks again from close, closes with force_n, checks it holds something, lifts 4 cm. Cups up to
+  7 cm across. The arm only: park the base with the cup in reach first. Returns {ok, reason, width_m, spot_forward_m, spot_left_m (where it stood: set_down where=back), cup: {radius,
+  height, grasp_below_top_m, grasp_above_bottom_m}}: pass `cup` on to pour and set_down.
+args:
+  cup: {type: string, default: cup, doc: "the cup, in a few words ('cup of olive oil', 'red cup')"}
+  force_n: {type: number, default: 30.0, doc: "the squeeze (N); a soft plastic cup: 10-15"}
+  grasp_frac: {type: number, default: 0.5, doc: "where up the cup to hold it (0 bottom .. 1 rim)"}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+assumes: the cup upright on a flat surface, round, at most 7 cm across, with room beside it for the hand, within the arm's reach and seen by the wrist or pole camera
+privileged: false
+provenance:
+  written: "by hand, 2026-12-07, for the shrimp pasta demo (docs/internal/ChefBot Demo Plan Shrimp Pasta al Pomodoro.md in agentic-skills-exploration); not yet run on the robot"

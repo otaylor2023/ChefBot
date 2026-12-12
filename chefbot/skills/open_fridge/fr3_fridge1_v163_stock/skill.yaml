@@ -19,7 +19,7 @@ provenance:
   report: REPORT.md
   port: 'by hand from fr3_fridge1_v163_grasp, 2026-11-18: for the stock Franka Hand fingers (pads 0.1216-0.1386 m
     from the flange, tips 0.1395): seats deeper on the bar, settles before closing, and takes the door to open'
-  real_robot: not yet run
+  real_robot: Right handle grasp and coordinated pull exercised on 2026-12-08.
 imported_from:
   repo: agentic-skills-exploration
   commit: 8df2f99
@@ -32,8 +32,10 @@ description: 'fr3_fridge1_v163_grasp for the stock fingers: on the real robot (2
   closing, and door= picks the left or right door''s handle and its hinge side (default auto: v163''s outer bar).
   The wrist camera''s refinement ignores the hand''s own fingertips (nearer than 0.16 m) and moves the bar at most
   6 cm (2026-11-18: a bar merged with the fingertips moved it 15 cm toward the robot). The wrist roll is the nearer of
-  the two that close across the bar (it no longer swings half a turn). Everything else unchanged.'
+  the two that close across the bar (it no longer swings half a turn). For the upper right door, a supervising agent reviews the approach, grasp and final opening.'
 args:
+  stage: {type: string, default: open, doc: "Survey captures the parked camera views. Open operates the requested door. guided_right starts at the current pregrasp and accepts supervised XY adjustments."}
+  review_handle: {type: boolean, default: false, doc: "Review the caged handle before pulling."}
   force_n:
     type: number
     default: 40.0
@@ -54,4 +56,11 @@ args:
       from the robot, its hinge on that side)'
 real:  # on the real robot (run_real's defaults; --no-start-at to start where the robot is)
   map: maps/src_kitchen_work      # the base kept off its counters and fixtures
+  current_pose_stages: [guided_right, survey]
+  stage_start_places:
+    open:
+      arg: door
+      places: {right: fridge_right, left: fridge_left, auto: fridge_left}
+  ready_for: {open: {arg: door, values: [right]}}
+  empty_hand_start_stages: {open: 0.004}
   start_at: fridge_left           # the base driven here first, by mocap (marked facing the left door)

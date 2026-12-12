@@ -1,0 +1,37 @@
+name: pour
+version: cup_v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: medium
+description: >-
+  Pour the cup the hand holds (from the side: grasp_cup/v1) into a container (the pan, the sieve in the pot): finds the
+  container's rim, carries the cup over it, brings the cup's lip over the centre and tips the cup about the lip by
+  turning the wrist, holds, shakes or taps, and tips it back upright, still held (set_down/v1 puts it down). One skill
+  for every ingredient: variant liquid (olive oil: slow, 100 deg), thick (crushed tomatoes: 135 deg, shakes), sticky
+  (minced garlic: 135 deg, taps), small_dry (chili flakes, parmesan: 115 deg, small shakes), chunky (shrimp, dry pasta,
+  basil: fast tip, 140 deg). The arm only: park the base with the container in reach first. Returns {ok, reason,
+  variant, settings, target}.
+args:
+  target: {type: string, default: pan, doc: "the container, in a few words ('pan', 'sieve in the pot')"}
+  variant: {type: string, default: liquid, doc: "liquid | thick | sticky | small_dry | chunky"}
+  cup_radius_m: {type: number, default: 0.035, doc: "the cup's radius (grasp_cup's cup.radius)"}
+  cup_height_m: {type: number, default: 0.09, doc: "the cup's height (grasp_cup's cup.height)"}
+  grasp_below_top_m: {type: number, default: -1.0, doc: "how far under the rim the hand holds it (grasp_cup's cup.grasp_below_top_m); negative: half the height"}
+  tilt: {type: string, default: left, doc: "which way to tip it: left or right (the robot's); try the other if the wrist can't turn that way"}
+  angle_deg: {type: number, default: -1.0, doc: "how far to tip it (deg; negative: the variant's)"}
+  tilt_s: {type: number, default: -1.0, doc: "how long the tipping takes (s; negative: the variant's)"}
+  hold_s: {type: number, default: -1.0, doc: "how long to hold it tipped (s; negative: the variant's)"}
+  shakes: {type: integer, default: -1, doc: "shakes across the pour (negative: the variant's)"}
+  taps: {type: integer, default: -1, doc: "taps down (negative: the variant's)"}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+assumes: the hand holding an open cup from the side, level (grasp_cup/v1); the container round and open, in the wrist or pole camera's view, within the arm's reach with the cup over it
+privileged: false
+provenance:
+  written: "by hand, 2026-12-07, for the shrimp pasta demo (docs/internal/ChefBot Demo Plan Shrimp Pasta al Pomodoro.md in agentic-skills-exploration); not yet run on the robot"

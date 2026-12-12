@@ -1,0 +1,20 @@
+name: pick_up
+version: fridge_bowl_v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: normal
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+privileged: false
+real: {map: maps/src_kitchen_work, arm_barriers_at: fridge_shelf, speed: normal, current_pose_stages: [align_carry, verify_rim, finish_withdrawal, retract_empty, survey, look]}
+description: Retrieve an upright bowl by its exposed front rim from an open refrigerator and hold it outside the shelf.
+args:
+  query: {type: string, default: black bowl}
+  stage: {type: string, default: retrieve, doc: "tuck_for_shelf folds the empty arm from ready for mapped navigation. retrieve_for_counter includes carry alignment in the final withdrawal review. retrieve runs the shelf look, grasp and withdrawal. survey observes in place. look aims the wrist. finish_withdrawal resumes a confirmed hold. retract_empty withdraws an open empty hand."}
+  view_yaw_deg: {type: number, default: 0.0, doc: "Wrist survey direction relative to the base for retrieve and look."}

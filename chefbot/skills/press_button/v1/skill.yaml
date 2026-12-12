@@ -1,0 +1,31 @@
+name: press_button
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: slow
+description: >-
+  Press a button on a flat panel (the cooktop's touch buttons): finds it (Grounding DINO; on black glass with no depth,
+  the box's centre met with the panel's plane), closes the fingers into one fingertip, hovers 6 cm over it, looks again
+  from close above, presses straight down until the panel pushes back (force_n, or the arm held back), holds hold_s,
+  lifts off. Saves the button before and after (button_before, button_after) for the agent to check the display; it
+  does not judge whether the press registered. The arm only: park the base with the panel in reach first. Returns
+  {ok, reason, point, presses, seen_by, located_by}.
+args:
+  button: {type: string, default: power button, doc: "the button, in a few words ('power button', 'plus button of the right burner')"}
+  pick: {type: string, default: best, doc: "which of several matches: best (score), left, right (the robot's), near, far"}
+  force_n: {type: number, default: 8.0, doc: "the push (N) that counts as pressed"}
+  hold_s: {type: number, default: 0.4, doc: "how long to hold the press (s); a long press: 2-3 s"}
+  presses: {type: integer, default: 1, doc: "how many presses in a row (e.g. a power level up by 3)"}
+models:
+  grounding-dino: {runs: vision_models}
+assumes: >-
+  the panel flat and level, in the wrist or pole camera's view from where the arm is and within its reach; a touch
+  button that a fingertip's press registers (a capacitive one may not take the robot's fingers: untested)
+privileged: false
+provenance:
+  written: "by hand, 2026-12-07, for the shrimp pasta demo (docs/internal/ChefBot Demo Plan Shrimp Pasta al Pomodoro.md in agentic-skills-exploration); not yet run on the robot"

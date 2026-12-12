@@ -1,0 +1,54 @@
+name: sieve_dump
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: false
+cameras: [wrist, pole]
+speed: normal
+real:
+  speed: normal
+  map: maps/src_kitchen_work
+  control_steps: null  # No separate world-time cutoff for the live sieve sequence.
+description: >-
+  Capture wrist and pole images at two stove viewing poses to locate the pan and sieve. Find the wooden or blue-wrapped grip using color, depth,
+  and its alignment with the basket. Park sideways, descend with open fingers until the pads clear the handle underside, close,
+  lift vertically in one continuous move. Check the measured lift height and drain above the pot.
+  Live all and dump stages currently stop before motion pending whole-arm clearance verification.
+  The supervised pasta_trial checks the whole-arm carry and pour against pole depth captured before the scan,
+  then verifies the basket emptied into the pan. In the supervised empty trial, use pole-camera depth and log the first clearance warning along the sideways carry.
+  The candidate transfer carries sideways with the basket beyond the chassis. Preplan the pan approach, level-wrist pour, and reverse
+  path from measured joints and the measured pan rim. Confirm basket alignment over the pan before tipping.
+args:
+  pole_min_depth_m: {type: number, default: 0.30, doc: "empty_trial clearance map: nearest included pole-camera depth in metres along the optical axis"}
+  operator_confirmed_empty: {type: boolean, default: false, doc: "empty_trial only: operator has verified this basket is empty for this run"}
+  stage: {type: string, default: all, doc: "locate | pasta_trial (loaded, start at stove_front with arm ready) | empty_trial (verified empty basket and scanned cooktop) | all | lift | dump | finish_lift (resume above pot using recorded geometry) | lift_more (raise 4 cm) | lower_to_pot (requires set_back_z) | release_seated (supervised)"}
+  pot: {type: string, default: pot, doc: "the pasta pot"}
+  pan: {type: string, default: frying pan, doc: "the pan to dump into"}
+  sieve: {type: string, default: mesh sieve, doc: "the sieve, in a few words"}
+  set_back_z: {type: number, default: -1.0, doc: "lower_to_pot: recorded seated flange height directly below the hand"}
+  drip_s: {type: number, default: 2.0, doc: "how long it drips over the pot"}
+  dump_deg: {type: number, default: 120.0, doc: "maximum tip angle in degrees, capped at 120"}
+  lift_m: {type: number, default: 0.16, doc: "vertical lift in metres (at most 0.16)"}
+  clear_m: {type: number, default: 0.08, doc: "carried with this much room over the pan's rim"}
+  basket_from_grasp_m: {type: number, default: -1.0, doc: "stage dump: lift's basket_from_grasp_m (required)"}
+  force_n: {type: number, default: 70.0, doc: "the grasp's squeeze (N, at most 70)"}
+  pan_forward_m: {type: number, default: -1.0, doc: "stage dump: lift's pan_forward_m (the pan from the base; negative: look for it)"}
+  pan_left_m: {type: number, default: 0.0, doc: "stage dump: lift's pan_left_m"}
+  handle_yaw_deg: {type: number, doc: "stage dump: handle direction from lift, relative to base heading"}
+  pot_top_m: {type: number, default: -1.0, doc: "stage dump: pot rim height reported by lift"}
+  pan_top_m: {type: number, default: -1.0, doc: "stage dump: lift's pan_top_m (the pan's rim height)"}
+  grip_frac: {type: number, default: 0.5, doc: "grasp the handle this far out along it, from the rim to its free end"}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+  gemini-robotics-er-2-preview: {runs: api, provider: google, key: GEMINI_API_KEY}
+assumes: >-
+  a wooden insert approximately 16 mm thick with clear space below both fingers; the sieve sitting in the pot with its handle over the rim, pointing toward the robot, at the fixed angle (the demo
+  plan); pot and pan within the arm's reach from where the base stands and seen by the wrist or pole camera; the basket
+  turning over in place about its handle's line
+privileged: false
+provenance:
+  written: "by hand, 2026-12-07, for the shrimp pasta demo (docs/internal/ChefBot Demo Plan Shrimp Pasta al Pomodoro.md in agentic-skills-exploration); foam grasp, lift, stove-side carry, pour and return demonstrated on hardware in separate stages"

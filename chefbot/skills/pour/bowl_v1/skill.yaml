@@ -1,0 +1,41 @@
+name: pour
+version: bowl_v1
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- real
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras:
+- wrist
+- pole
+speed: normal
+models:
+  grounding-dino:
+    runs: vision_models
+  sam2:
+    runs: vision_models
+privileged: false
+real:
+  speed: normal
+description: Grasp the bowl below the rim, sweep the pouring lip across the center of the detected pan,
+  and replace the upright bowl.
+args:
+  bowl:
+    type: string
+    default: ingredient bowl
+  pan:
+    type: string
+    default: frying pan
+  angle_deg:
+    type: number
+    default: 120.0
+  hold_s:
+    type: number
+    default: 1.5
+  force_n:
+    type: number
+    default: 25.0
+  bowl_index: {type: integer, default: 0, doc: "Distinct bowls ordered by distance from the base, nearest first."}
+  motion: {type: string, default: joints, doc: "Joint trajectory or Cartesian trajectory."}

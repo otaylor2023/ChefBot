@@ -1,0 +1,75 @@
+name: stir
+version: spoon_v1
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- real
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras:
+- wrist
+- pole
+speed: normal
+description: 'Stir the pan with the spoon from its rest and put the spoon back: finds
+  the spoon (Grounding DINO + SAM + depth: its line, the bowl at the wider end) and
+  the pan, grasps the handle from above, lifts it, turns it bowl-down leaning back
+  toward the robot, touches the pan''s bottom at the centre, stirs `revolutions` circles
+  with a 4 N downward load target (shrinking them if it pushes hard sideways), lifts it out, lets it
+  drip, and lays it back in the rest where it was. The arm only: park the base with
+  the rest and the pan both in reach first. Returns {ok, reason, radius_m, floor_z,
+  floor_found_by, vertical_load_mean_n, side_push_n, spoon_length_m}.'
+args:
+  spoon:
+    type: string
+    default: slotted spoon
+    doc: the spoon, in a few words
+  pan:
+    type: string
+    default: pan
+    doc: the pan to stir
+  revolutions:
+    type: integer
+    default: 3
+    doc: how many circles
+  radius_frac:
+    type: number
+    default: 0.6
+    doc: the circles' size, as a fraction of the pan's radius
+  lean_deg:
+    type: number
+    default: 20.0
+    doc: the spoon leans back from vertical by this much
+  drip_s:
+    type: number
+    default: 2.0
+    doc: how long it drips over the pan after
+  grasp_from_end_m:
+    type: number
+    default: 0.06
+    doc: grasp the handle this far in from its end
+  force_n:
+    type: number
+    default: 50.0
+    doc: the grasp's squeeze (N)
+  max_push_n:
+    type: number
+    default: 30.0
+    doc: a sideways push past this shrinks the circles
+  grasp:
+    type: string
+    default: ''
+    doc: Optional saved rack pickup geometry as JSON. Keep the base at its acquisition
+      station.
+models:
+  grounding-dino:
+    runs: vision_models
+  sam2:
+    runs: vision_models
+assumes: the spoon lying in its rest, the handle clear for a grasp from above, its
+  bowl toward the robot or to the side (bowl away from the robot the wrist may not
+  turn it down); the pan held by a non-slip mat or a stop; rest and pan in the arm's
+  reach from where the base stands and seen by the wrist or pole camera
+privileged: false
+real:
+  speed: normal

@@ -1,0 +1,15 @@
+name: close
+version: fridge_right_v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [pole, wrist]
+real: {speed: normal}
+description: Close the upper right fridge door using camera-selected hinge, seam, and exterior contact landmarks. Withdraw and verify the door stays closed.
+assumes: Empty gripper, stationary left door closed, base parked clear of the swing with the full arc reachable and an unobstructed exterior approach.
+models: {}
+args: {}
+privileged: false

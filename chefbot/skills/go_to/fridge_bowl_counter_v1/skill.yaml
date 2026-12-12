@@ -1,0 +1,13 @@
+name: go_to
+version: fridge_bowl_counter_v1
+entry: main.py:run
+interface: host-v1
+envs: [real]
+sandboxed: false
+robot: tidybot_fr3
+description: Carry the rim-held black bowl from fridge_shelf to counter_north, to the right of the stove, at normal speed.
+assumes: The right door is fully open and stationary. Pickup has verified and aligned the bowl for retreat.
+cameras: false
+args: {}
+models: {}
+privileged: false

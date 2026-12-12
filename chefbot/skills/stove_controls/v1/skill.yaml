@@ -1,0 +1,37 @@
+name: stove_controls
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: false
+cameras: [pole, wrist]
+speed: normal
+real:
+  speed: normal
+  map: maps/src_kitchen_work
+  start_at: stove_front
+  stage_start_places:
+    set_level:
+      arg: burner
+      places: {front_left: left_knob_aligned, front_right: right_knob_aligned}
+  empty_hand_start_stages: {set_level: 0.004}  # maximum empty closed width, metres
+  current_pose_stages: [release_knob, press_held, press_held_50n, deepen_grip, deepen_from_open, reviewed_flipped_grasp, flipped_grasp, ready_grasp, base_press_held, base_press_increment, press_turn_return, press_switch_test]
+description: >-
+  Run set_level with an empty hand, the selected burner, its remembered setting and its destination.
+  The runner parks at left_knob_aligned or right_knob_aligned automatically. The skill checks the
+  handle with its cameras. Use manual alignment only for recovery if parking or handle localization fails.
+args:
+  burner: {type: string, default: front_right, doc: "front_left or front_right at its respective knob station"}
+  current_setting: {type: string, default: null, doc: "Remembered OFF, W1, W2, W3, or 1–9 for set_level"}
+  target_setting: {type: string, default: null, doc: "Destination including OFF. Level 9 is 270 degrees clockwise."}
+  stage: {type: string, default: survey, doc: "set_level (one-way relative adjustment), reviewed_flipped_grasp (open hand at standoff with reviewed wrist pixels), flipped_grasp (clockwise travel grasp from ready), ready_grasp (from ready at the front-right knob station; holds the grasp), survey, back_up, inspect (pole pixel), approach, pregrasp, align_grip, test_grasp, grasp_and_hold, press_only or turn_trial (wrist pixel), press_held (already grasped), base_press_increment (single fixed approach), base_press_held (from current grip with --no-start-at), press_turn_return (held knob, turn_angle_deg clockwise and back), or release_knob"}
+  increment_mm: {type: number, default: 20, doc: "base increment in mm, or nominal combined wrist travel for reporting during coordinated turns (15 mm commanded per actuator)"}
+  turn_angle_deg: {type: number, default: 30, doc: "clockwise wrist target in degrees for press_turn_return, greater than 0 and at most 180"}
+  hold_force_n: {type: number, default: null, doc: "set_level soft inward-force target during rotation, normally 50 N, capped 5 N below the force limit and disabled by default below a 45 N limit. Set 0 to disable trim. Turn trials default to 50 N; switch tests to 0."}
+  force_limit_n: {type: number, default: null, doc: "Press force stop threshold in newtons. Defaults to 70 for set_level and 50 for other press stages. Allowed range (0, 80]."}
+  knob_u: {type: number, default: -1, doc: "horizontal knob center in the selected camera frame"}
+  knob_v: {type: number, default: -1, doc: "vertical knob center in the selected camera frame"}
+models: {}
+privileged: false

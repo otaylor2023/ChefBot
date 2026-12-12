@@ -1,0 +1,38 @@
+name: rack_spoon
+version: v1
+entry: main.py:run
+interface: chefbot-v1
+envs:
+- real
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras:
+- wrist
+- pole
+speed: normal
+models:
+  grounding-dino:
+    runs: vision_models
+  sam2:
+    runs: vision_models
+privileged: false
+real:
+  speed: normal
+description: Pick up a spoon from its rest, hold it, or return it to its recorded
+  pose.
+args:
+  stage:
+    type: string
+    default: roundtrip
+    enum: [roundtrip, pickup, return, recover]
+  spoon:
+    type: string
+    default: spoon
+  grasp:
+    type: string
+    default: ''
+    doc: Saved geometry returned by pickup, as JSON. Return and recover use the same base station.
+  force_n:
+    type: number
+    default: 50.0

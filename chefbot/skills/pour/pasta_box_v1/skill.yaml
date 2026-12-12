@@ -1,0 +1,21 @@
+name: pour
+version: pasta_box_v1
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+real: {speed: normal}
+description: Locate an upright open pasta carton and a supported mesh sieve, grasp across the thickness, check the swept carton against the pot, sieve, observed obstacles and arm links along the loaded joint path, select the landing point inside the mesh in a camera frame, track the dispensing lip against that point throughout the tilt, and finish holding the carton upright.
+assumes: Empty hand. One rectangular carton with its broad side visible and open top clear of flaps. Carton and sieve stationary and reachable from the same parked base pose.
+args:
+  box_thickness_m: {type: number, default: 0.045, doc: Outside thickness across the two broad faces in metres.}
+  grasp_force_n: {type: number, default: 12, doc: Grasp force for the cardboard sides in newtons.}
+  tilt_deg: {type: number, default: 120, doc: Final carton tilt in degrees from upright.}
+  hold_s: {type: number, default: 2, doc: Seconds held at full tilt.}
+models:
+  grounding-dino: {runs: vision_models}
+  sam2: {runs: vision_models}
+privileged: false

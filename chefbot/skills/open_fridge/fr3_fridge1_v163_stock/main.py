@@ -1,7 +1,7 @@
 """Open an unseen refrigerator using RGB edge pairs, RGB-D geometry, and measured-motion arc following.
 
 Runtime inputs are exclusively the public robot API. No scene IDs, simulator state,
-run artifacts, or stored fridge geometry are used. Opening is estimated from wrist depth planes when available, with a hand-motion fallback;
+run artifacts are loaded. The lab right-door recovery uses a demonstrated wrist viewing posture. Opening is estimated from wrist depth planes when available, with a hand-motion fallback;
 no simulator angle is read. This no-LLM variant uses the
 stated initial approach distance and away-from-hinge side as geometric priors.
 """
@@ -223,7 +223,7 @@ def dino_handle(robot, cam):
         if all(abs(f['h'][1] - g['h'][1]) > .015 for g in merged): merged.append(f)
     pick = max(merged, key=lambda f: f['h'][1]) if DOOR == 'left' else min(merged, key=lambda f: f['h'][1])
     robot.log('dino_handle', DOOR, 'handles_y', sorted(round(f['h'][1], 3) for f in merged), 'chosen', [round(v, 3) for v in pick['h']])
-    return pick
+    return dict(pick, n_handles=len(merged))
 
 
 def locate(robot, cam):
@@ -263,7 +263,11 @@ def locate(robot, cam):
                 record={'view':vi,'model':model,'box':[int(x0),int(y0),int(x1),int(y1)],'h':h.tolist(),'score':float(score),'width_m':float(width_m),'protrusion':protrusion,'zrange':[float(lo),float(hi)],'has_single_edge_support':bool(det.get('has_single_edge_support',False))}
                 robot.log('bar_candidate',record)
                 candidates.append(record)
-    if not candidates:raise ValueError('No reachable vertical bar from detectors')
+    dino=dino_handle(robot,views[0]) if DOOR in ('left','right') else None
+    if not candidates:
+        if dino is None or dino['n_handles'] < 2:
+            raise ValueError('No geometric bars or distinct depth-localized handle pair')
+        candidates.append(dict(dino, view=0))
     # Merge repeated detections of the same physical bar across models and views.
     groups=[]
     for c in sorted(candidates,key=lambda c:-c['score']):
@@ -288,7 +292,16 @@ def locate(robot, cam):
     paired=[c for c in groups if abs(c['h'][0]-h[0])<.08 and .025<abs(c['h'][1]-h[1])<.25
             and abs(c['h'][2]-h[2])<.25 and c['score']>.45*selected['score']]
     central=[c for c in candidates if abs(c['h'][1])<CENTRAL_Y_M]
-    dino=dino_handle(robot,views[0]) if DOOR in ('left','right') else None
+    # (a lone box: one handle found, whether or not its box is wide enough to count as both: 2026-12-07 134037 and
+    # 134206, a 3.3 cm box on the right door's handle passed as "both handles" and the aim went to it)
+    if dino is not None and dino.get('n_handles',1)<2 and central:
+        # one handle found (not both): "the leftmost" of one is whichever it found, and 3 of 5 runs 2026-12-07 it was the
+        # other door's (the aim 1.5 cm toward the seam, 2.5 cm short: the fingers closed in front of the bar). Off the
+        # pole bars' median by more than DINO_LONE_MAX_M: not trusted, the median aims (as in the 2 runs that caged)
+        med=float(np.median([c['h'][1] for c in central]))
+        if abs(dino['h'][1]-med)>DINO_LONE_MAX_M:
+            robot.log('dino_handle','lone handle off the bars median: not used','dino_y',round(dino['h'][1],3),'median_y',round(med,3))
+            dino=None
     if dino is not None:
         selected=dict(selected,view=0,box=dino['box'],h=dino['h'],source='grounding-dino')
         h=np.array(selected['h'])
@@ -307,6 +320,8 @@ def locate(robot, cam):
         selected=max([selected]+paired,key=lambda c:abs(c['h'][1]))
         h=np.array(selected['h'])
         robot.log('paired_bar_approach_prior',selected)
+    if DOOR == "right":
+        h[2] = GRASP_Z_M  # The upper part of the bar stands clear of the door.
     cam=views[selected['view']];xyz=cloud(cam)
     x0,y0,x1,y1=selected['box']
     mask=(cam['depth']>0)&(abs(xyz[:,:,2]-h[2])<.22)&(abs(xyz[:,:,1]-h[1])<.35)&(abs(xyz[:,:,0]-h[0])<.16)
@@ -488,7 +503,9 @@ def bar_in_hand(robot):
             if bins[j+1]-bins[i]>=.010:bars.append([round(float(bins[i]),3),round(float(bins[j+1]),3)])
             i=j+1
         else:i+=1
-    return n_in>=CAGE_MIN_POINTS,{'points_in_hand':n_in,'points_beyond':n_out,'bar_along_m':None if deep is None else round(deep,3),'bars_left_m':bars,
+    # a bar in the hand: points enough AND a bar-wide run of them across it (2026-12-07: 500-3000 stray points, no
+    # bar, passed the old 60-point rule twice and the fingers closed on nothing; a handle in the hand gave 27-59 k)
+    return n_in>=CAGE_MIN_POINTS and len(bars)>=1,{'points_in_hand':n_in,'points_beyond':n_out,'bar_along_m':None if deep is None else round(deep,3),'bars_left_m':bars,
                                   'nearest_along_m':round(float(np.min(along[zone|beyond])),3) if np.any(zone|beyond) else None}
 
 
@@ -625,14 +642,19 @@ def cage_outcome(robot,p,n,R,base,tries=2):
             # the fingers never closed (still open wide): a bar deep in an open hand isn't caged (2026-11-18 17:37: caged
             # at 7.85 cm, the gripper hadn't moved, and the pull started on nothing)
             robot.log('not_caged','the fingers did not close','width',round(float(p['gripper_width_m']),4));return p
-        if detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M:
+        # caged: the bar nearer than the pads AND the fingers closed past it (2026-12-07: stopped on the bar they read
+        # 3.73 cm every time, closed behind it 1.4-1.5 cm; in run 134511 the camera put a pinched bar at 0.111 m, under
+        # CAGED_ALONG_M, and a 3.73 cm pinch passed as caged: the pull would have pulled on the pads)
+        past=float(p['gripper_width_m'])<CAGED_WIDTH_MAX_M
+        if past and (detail.get('bar_along_m') is None or detail['bar_along_m']<CAGED_ALONG_M):
             CAGED=True
             global GRIP_ALONG_M
             if detail.get('bar_along_m') is not None:GRIP_ALONG_M=float(detail['bar_along_m'])+BAR_HALF_M  # its centre
             robot.log('caged','the bar is behind the pads','bar_along_m',detail.get('bar_along_m'),'width',float(p['gripper_width_m']),'grip_along_m',GRIP_ALONG_M)
             return p
         if k==tries:break
-        robot.log('on_the_pads','the bar is at the pads: open, push deeper, close again','bar_along_m',detail['bar_along_m'],'try',k+1)
+        robot.log('on_the_pads','the bar is at the pads: open, push deeper, close again','bar_along_m',detail['bar_along_m'],
+                  'width',round(float(p['gripper_width_m']),4),'try',k+1)
         F=np.array(p['flange_pose_odom'])
         robot.gripper_move(.08,.1)
         p=move(robot,F[:3,3],R,base,.6,0)
@@ -678,13 +700,50 @@ def wrench(robot):
     return p,(None if w is None else np.asarray(w[:3],dtype=float))
 
 
+def door_seen(cam,A,n0,side):
+    """The door's opening angle as the camera sees it: the door's face within DOOR_SEEN_R_M of the grip point A (not
+    the bar: nearer than 6 cm), its line fitted from the depth, its normal against n0 (the closed door's, into the
+    fridge). Independent of where the hand holds the handle; it relies on the camera's pose (the arm's joints, the base's
+    odometry). None if too few points or no clear line."""
+    xyz=cloud(cam);d=xyz-np.asarray(A,float);hd=np.linalg.norm(d[:,:,:2],axis=2)
+    mask=(cam['depth']>.05)&(cam['depth']<2.0)&(hd>.06)&(hd<DOOR_SEEN_R_M)&(abs(d[:,:,2])<.15)
+    pts=xyz[mask][:,:2]
+    if len(pts)<300:return None
+    pts=pts[::max(1,len(pts)//3000)];best=None
+    for a in np.linspace(0,np.pi,181,endpoint=False):
+        nv=np.array([np.cos(a),np.sin(a)]);dd=pts@nv;c=np.median(dd);err=float(np.median(abs(dd-c)))
+        if best is None or err<best[0]:best=(err,nv,c)
+    err,nv,c=best;inl=float(np.mean(abs(pts@nv-c)<.01))
+    n0=np.asarray(n0,float)[:2];n0=n0/np.linalg.norm(n0)
+    ang=float(np.rad2deg(-side*np.arctan2(n0[0]*nv[1]-n0[1]*nv[0],float(n0@nv))))
+    ang=(ang+30.)%180.-30.  # the normal's sign is unknown: the angle in [-30, 150)
+    return {'angle_deg':round(ang,1),'err_mm':round(1000*err,1),'inliers':round(inl,2),'points':int(len(pts))}
+
+
+def pull_snapshot(robot,step,angle,A=None,n0=None,side=1):
+    """The wrist and pole cameras' pictures during the pull, named by the step and the angle the pull reads, and the
+    door's angle each camera sees (door_seen), to check the pull's angle against the door (2026-12-07: the pull read
+    85 deg, the door was at 45-50, the handle still caged). Never stops the pull."""
+    for cam_name in ('wrist','pole'):
+        try:
+            ob=robot.observe([cam_name]);cam=ob['cameras'].get(cam_name)
+            if cam is None:continue
+            robot.save_image(f'pull_{step:03d}_{int(round(angle))}deg_{cam_name}',cam['rgb'])
+            if A is not None and n0 is not None and cam.get('depth') is not None:
+                robot.log('door_seen',cam_name,'step',step,'pull_angle',round(angle,1),door_seen(cam,A,n0,side))
+        except Exception as exc:  # noqa: BLE001
+            robot.log('pull_snapshot',cam_name,'failed',str(exc)[:120])
+
+
 def force_pull(robot,p,n,R,side=1):
     """Open the door: the arm pulls the caged handle in along the door's arc while the base backs away and turns with
     the door (2026-11-18). The handle can only move on a circle about the hinge, so the pull is along that circle's
     tangent at the handle's current position, not along the handle's past path (that lagged: at 30 deg the door pushed
     the hand 68 N sideways while the pull along the door fell to ~0, run 1118-153450). The hinge: HINGE_R_M to the
-    hinge side (side +1: left) and HINGE_DEPTH_M behind the handle, refit to the handle's real path once it has
-    travelled; the door's push along the radius moves the hand with it (a wrong radius).
+    hinge side (side +1: left) and HINGE_DEPTH_M behind the handle, from the door's measurements and fixed for the
+    pull (2026-12-07: refit to the hand's path, it followed the hand slipping round the bar); the door's push along the
+    radius moves the target by at most RADIAL_MAX_M. The angle is the handle's about that hinge while the hand is on the
+    door's circle; off it by OFF_ARC_M for OFF_ARC_STEPS steps, the pull stops.
     How hard: the target leads the handle along the tangent, the lead growing while the door holds (Franka's force
     estimate says how hard the door holds back) and shrinking once it moves.
     Who moves: the arm pulls the hand in toward the base, up to ARM_STROKE_M; the base does the rest, backing up and
@@ -716,7 +775,7 @@ def force_pull(robot,p,n,R,side=1):
     def angle_of(A):  # the door's angle (deg, opening positive) from where the handle is
         u0=P0-H;u=A-H;u[2]=0.
         return float(np.rad2deg(-side*np.arctan2(u0[0]*u[1]-u0[1]*u[0],np.dot(u0,u))))
-    t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time'
+    t0=p['sim_time_s'];stuck=0;travel=0.;angle=0.;why='time';off_steps=0;off_arc=0.
     peak_resist=0.;steps=0;last_look=0;trail=[P0.copy()];prev=P0.copy()
     cmd=0.;recent=[];last_cmd=None;s_arm_prev=0.;t_prev=p['sim_time_s']  # the commanded door angle (rad): advanced at PULL_SPEED_MPS, slowed by the door's push
     while True:
@@ -757,14 +816,15 @@ def force_pull(robot,p,n,R,side=1):
                 new=min(lead_now+min(v*dt,LEAD_GROW_M),PULL_LEAD_MAX_M)
         cmd=ang_A+max(0.,new)/rm
         step=(cmd-ang_A)*rr  # the lead (m)
-        # the hinge from the handle's real path, once it has curved enough to say (a circle through the trail)
+        # The hinge stays where the door's measurements put it (HINGE_R_M, HINGE_DEPTH_M). It is no longer refit to the
+        # hand's path: the hand can move without the door (run 1207-130908: the door stopped at ~30 deg, the hand
+        # went on round the bar, and the fit followed it from 0.4 to 0.20 m, an impossible hinge for an 18 in door,
+        # and read 80 deg). The fit is still logged, for comparison.
         if travel>=FIT_AFTER_M and len(trail)>=6 and steps%4==0:
             Q=np.array(trail)[:,:2];M=np.c_[2*Q,np.ones(len(Q))];b=(Q**2).sum(1)
             try:
                 c=np.linalg.lstsq(M,b,rcond=None)[0];cr=float(np.sqrt(c[2]+c[0]**2+c[1]**2))
-                ok=.2<=cr<=.7 and np.linalg.norm(c[:2]-H0[:2])<=.30
-                if ok:H[:2]=.5*H[:2]+.5*c[:2];r_model=.5*r_model+.5*cr
-                robot.log('hinge_fit','radius',round(cr,3),'centre',np.round(c[:2],3).tolist(),'used',ok,'hinge',np.round(H[:2],3).tolist())
+                robot.log('hinge_fit','radius',round(cr,3),'centre',np.round(c[:2],3).tolist(),'used',False,'hinge',np.round(H[:2],3).tolist())
             except (np.linalg.LinAlgError,ValueError):pass
         # the target: ahead along the arc by the lead, kept on the circle, moved along the radius with the door's push
         a_step=cmd-ang_A
@@ -773,9 +833,17 @@ def force_pull(robot,p,n,R,side=1):
         f_eff=float(np.sign(f_r)*max(0.,abs(f_r)-RADIAL_DEADBAND_N))
         comply=float(np.clip(RADIAL_M_PER_N*f_eff,-RADIAL_MAX_M,RADIAL_MAX_M))
         T=H+rot(A-H,-side*a_step)/rr*(r_model+comply);T[2]=start[2]
-        r_model=float(np.clip(r_model+.15*comply,.2,.7))  # a push that persists past the deadband: the radius is wrong (run
-        # 1118-155151: the door pushed the hand out 58 N past 57 deg, the target held 2 cm inside the handle's arc)
-        angle=max(angle,min(angle_of(A),float(np.rad2deg(travel/MIN_HINGE_M))))
+        # (the radius is fixed by the door's measurements: no longer walked by the radial push, which read the hand
+        # slipping round the bar as a wrong radius)
+        # The door's angle: the handle's angle about the measured hinge, counted only while the hand is on the door's
+        # circle (no longer path length / radius: the hand's path isn't the door's once it slips). Off the circle by
+        # OFF_ARC_M for OFF_ARC_STEPS steps: the hand is no longer moving the door: stop.
+        off_arc=abs(rr-r_model)
+        # (1207-132652: off by 4.4 cm the hand was still pulling the door, 22 N of it toward the hinge: the hand
+        # follows the door along the radius, see RADIAL_MAX_M, and only far off with nothing holding it is it lost)
+        angle=max(angle,angle_of(A))  # about the hinge: barely changed by where along the radius the hand sits
+        if off_arc>OFF_ARC_M and resist<TUG_MIN_N and travel>=OFF_ARC_AFTER_M:off_steps+=1
+        else:off_steps=0
         # who moves: the base turned with the door and placed so the arm, pulled in by its share, puts the grip on T
         # (the door's face turns -side*angle: a left-hinged door's face turns clockwise, toward the hinge side, and the
         # base goes round the arc with it, facing the handle; 2026-11-18 it turned the other way, +41 deg at 53, and backed off)
@@ -808,7 +876,7 @@ def force_pull(robot,p,n,R,side=1):
         if behind>HAND_BEHIND_M:Fpos=Fpos+(behind-HAND_BEHIND_M)*t
         robot.log('force_pull_step','angle',round(angle,1),'resist_N',round(resist,1),'radial_N',round(f_r,1),
                   'lead_m',round(step,3),'arm_in_m',round(float(np.dot(g-g0,d_b)),3),'travel_m',round(travel,3),
-                  'r_m',round(rr,3),'base_yaw_deg',round(float(np.rad2deg(b_now[2]-base0[2])),1),'base_xy',np.round(b_now[:2],3).tolist())
+                  'r_m',round(rr,3),'off_arc_m',round(off_arc,3),'base_yaw_deg',round(float(np.rad2deg(b_now[2]-base0[2])),1),'base_xy',np.round(b_now[:2],3).tolist())
         steps+=1;peak_resist=max(peak_resist,resist)
         if travel>=TUG_TRAVEL_M and peak_resist<TUG_MIN_N and not last_look:
             last_look=steps
@@ -816,7 +884,9 @@ def force_pull(robot,p,n,R,side=1):
             robot.log('held_check','travel_m',round(travel,3),'peak_resist_N',round(peak_resist,1),held,detail)
             if not held or (detail.get('bar_along_m') is not None and detail['bar_along_m']>=CAGED_ALONG_M):
                 why='lost the handle: it is no longer in the hand';break
+        if steps%PULL_LOOK_STEPS==1:pull_snapshot(robot,steps,angle,A,nn,side)
         if angle>=OPEN_DEG:why='open';break
+        if off_steps>=OFF_ARC_STEPS:why='off the arc: the hand is moving without the door';break
         if travel>=PULL_MAX_M:why='travel';break
         if p['sim_time_s']-t0>=PULL_MAX_S:why='time';break
         if stuck>=8 and (resist>=.85*PULL_MAX_N or step>=.95*PULL_LEAD_MAX_M):why='stuck: pulled hard and the door did not move';break
@@ -824,6 +894,7 @@ def force_pull(robot,p,n,R,side=1):
         # each step from the last command, not from where the hand is (that dropped the pull to 0 and built it up
         # again four times a second: choppy)
         p=move(robot,Fpos,Rb,bp,.25,0,frm=last_cmd);last_cmd=(Fpos.copy(),Rb.copy(),bp.copy())
+    pull_snapshot(robot,steps,angle,A,nn,side)  # the door and the hand as the pull ends, before the release
     robot.log('force_pull_end',why,'angle',round(angle,1),'travel_m',round(travel,3))
     return {'ok':why=='open','reason':why,'estimated_angle_deg':round(angle,1),'travel_m':round(travel,3),
             'method':'arm pulls the caged handle along the door arc, the base backs up and turns with it'}
@@ -946,17 +1017,34 @@ DOOR = 'auto'         # set by run(door=): 'left' / 'right' door, or 'auto' (v16
 CENTRAL_Y_M = 0.12   # with door= given: the pole camera's bars this near the robot's centreline are the handles' area
 GRASP_Z_M = 0.80     # with door= given: the grasp height (the arm's frame), where the lab fridge's handles stand out 4-5 cm
 CAGE_NEAR_M = 0.06    # bar_in_hand: the hand's inside starts this far out from the flange along the approach
-CAGE_MIN_POINTS = 60  # bar_in_hand: this many wrist-camera points inside the hand is a bar
+CAGE_MIN_POINTS = 8000  # bar_in_hand: at least this many wrist-camera points inside the hand (a caged handle: 27-59 k,
+                        # 2026-12-07; empty hands 0.5-3 k) and a bar-wide run of them across it
+DINO_LONE_MAX_M = 0.01  # locate: a lone Grounding DINO handle farther than this sideways from the pole bars' median is not used
 GRIP_ALONG_M = 0.10    # set when caged: the caged bar's centre out from the flange (the pull's grip point)
 BAR_HALF_M = 0.0075    # half the lab fridge handle's thickness (1.5 cm), from its near face to its centre
 MIN_HINGE_M = 0.35     # the pull's hinge radius never below this (each of the lab fridge's French doors is ~0.45 m wide)
 TUG_TRAVEL_M = 0.03    # force_pull: after this much travel with the resistance never past TUG_MIN_N, check the handle is held
 TUG_MIN_N = 6.0        # force_pull: below this the door isn't holding the hand back
-HINGE_R_M = 0.33       # force_pull: the hinge's prior distance to the hinge side of the handle (run 1118-154537's hand path: 0.33)
-HINGE_DEPTH_M = 0.12   # force_pull: and behind the handle (the handle's standoff + the door's thickness; that run: 0.12)
-FIT_AFTER_M = 0.08     # force_pull: the hinge refit from the handle's path after this much travel
-RADIAL_M_PER_N = 0.0006 # force_pull: the hand moves along the radius with the door's push there, per N
-RADIAL_MAX_M = 0.02    # force_pull: at most this much
+# The lab fridge's left door: 18 in (0.457 m) wide, measured 2026-12-07. Where its hinge is, from the handle's path in
+# run 1207-133330 (caged throughout, its first 0-42 deg): a circle of 0.438 m (the door's width, less the handle's
+# ~2 cm in from its edge), 2.7 mm rms, its centre 0.385 m to the hinge side of the handle and 0.20 m behind it.
+# (From the hinge "3 in behind the face" the first guess was 0.427 / 0.121: the hand ran up to 9 cm inside that circle,
+# with 20-45 N sideways.)
+# The right door (door=right): taken as the left's mirror image (its hinge 0.385 m to the robot's right of its handle,
+# 0.20 m behind it) until a right-door pull says otherwise (its hinge_fit lines). Start it from maps/src_kitchen_work's
+# fridge_right: the base then passes the island's north-east corner with ~12 cm to spare (planned 2026-12-07).
+HINGE_R_M = 0.385      # force_pull: the hinge's distance to the hinge side of the handle, along the door's face
+HINGE_DEPTH_M = 0.20   # force_pull: and behind the handle
+FIT_AFTER_M = 0.08     # force_pull: the hand path's circle logged (not used) after this much travel
+OFF_ARC_M = 0.10       # force_pull: the hand this far off the door's circle with the door not holding it (resistance under
+                       # TUG_MIN_N) has lost the door (0.04 alone let go of a door still held, 1207-132652)
+OFF_ARC_STEPS = 3      # force_pull: for this many steps in a row: stop
+OFF_ARC_AFTER_M = 0.05 # force_pull: counted only after this much travel
+DOOR_SEEN_R_M = 0.35   # door_seen: the door's face this near the grip point
+PULL_LOOK_STEPS = 12   # force_pull: the wrist and pole pictures every this many steps (~3 s), and at the end
+RADIAL_M_PER_N = 0.002 # force_pull: the hand moves along the radius with the door's push there, per N (0.0006: 17 N past
+                       # the deadband moved it 1 cm, and the door dragged the hand 4 cm off the target, 1207-132652)
+RADIAL_MAX_M = 0.08    # force_pull: at most this much (was 0.02)
 ARM_STROKE_M = 0.22    # force_pull: how far the arm pulls the hand in toward the base (0.16 ran out at ~45 deg; the flange
                        # starts ~0.36 m ahead of the base: it ends no nearer than FLANGE_MIN_M)
 FLANGE_MIN_M = 0.13    # force_pull: the flange kept at least this far ahead of the base's centre
@@ -990,6 +1078,7 @@ PULL_MAX_M = 1.00      # force_pull: at most this much handle travel
 PULL_MAX_S = 60.0      # force_pull: at most this long
 CAGED_ALONG_M = 0.118 # with door= given: a bar nearer than this along the approach is behind the pads (they span 0.1216-0.1386)
 CLOSED_BELOW_M = 0.07    # cage: the fingers must have closed narrower than this (open is ~0.078)
+CAGED_WIDTH_MAX_M = 0.025  # cage: and narrower than this to be past the bar (on it: 0.0373; behind it: 0.014-0.015, 2026-12-07)
 SHIFT_BACK_M = 0.10     # seat: with both handles in the hand, how far out (past the fingertips) before moving across
 AIM_CORRECTION = np.zeros(3)  # the sideways correction a try's wrist view found, kept for the next try
 GRASP_TRIES = 3       # with door= given: grasps tried (each from the pre-grasp, re-aimed) before giving up
@@ -1016,12 +1105,106 @@ def nearer_roll(robot, R, label):
     return pick
 
 
-def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float = 4.0, door: str = 'auto'):
+def upper_right_view(robot):
+    """From tucked ready at the right-door station, move to a wrist view short of the bar."""
+    p = robot.proprio()
+    if np.max(np.abs(np.asarray(p["arm_q"]) - READY_Q)) > .08 or p["gripper_width_m"] < .07:
+        return {"ok": False, "reason": "upper handle view requires tucked ready and open fingers"}
+    # Measured joints at the first wrist review in the successful Dec 8 opening.
+    target = np.array([.0012, -1.0704, .0051, -2.4405, .0224, 2.9347, .7687])
+    start = np.asarray(p["arm_q"])
+    ticks = int(np.ceil(np.max(np.abs(target - start)) / min(READY_SPEED/15, p["joint_step_limit_rad"])))
+    rows = [[*q, 0.] for q in np.linspace(start, target, ticks+1)[1:]]
+    state = robot.act_joints(rows + [[*target, 0.]] * 15)["proprio"]
+    if np.max(np.abs(np.asarray(state["arm_q"]) - target)) > .04:
+        return {"ok": False, "reason": "upper handle viewing posture not reached"}
+    return guided_right(robot)
+
+
+def guided_right(robot):
+    """Supervise the final grasp from the current hand pose, then use the standard right-hinge pull."""
+    global GRIP_ALONG_M
+    p = robot.proprio()
+    if p["gripper_width_m"] < .07:
+        return {"ok": False, "reason": "guided approach requires open fingers"}
+    F = np.array(p["flange_pose_odom"])
+    R = F[:3, :3]
+    if abs(F[2, 3] - GRASP_Z_M) > .05:
+        return {"ok": False, "reason": "guided grasp is outside the upper handle height",
+                "height_m": float(F[2, 3]), "recovery": "Run stage=open, door=right from a clear empty-hand standoff."}
+    n = R[:, 2].copy()
+    heading = p["base_pose_odom"][2]
+    if np.dot(n[:2], [np.cos(heading), np.sin(heading)]) < .85 or abs(n[2]) > .2:
+        return {"ok": False, "reason": "hand must face the closed door"}
+    n[2] = 0.
+    n /= np.linalg.norm(n)
+    base = np.array(p["base_pose_odom"])
+    for i in range(10):
+        inside, detail = bar_in_hand(robot)
+        robot.log("guided_look", inside, detail)
+        choice = robot.request_review("Inspect the upper right bar. Approve closes the hand. "
+                                     "Reposition in odom XY (forward and left), or return to stop.",
+                                     ["approve", "reposition", "return"], cameras=("wrist", "pole"))
+        if choice["action"] == "return":
+            return {"ok": False, "reason": "approach ended at review"}
+        if choice["action"] == "approve":
+            break
+        target = np.array(robot.proprio()["flange_pose_odom"])[:3, 3].copy()
+        target[:2] += choice["offset_xy_m"]
+        move(robot, target, R, base, 1.2)
+    else:
+        return {"ok": False, "reason": "alignment review limit"}
+    robot.gripper_grasp(GRASP_FORCE_N, .1)
+    F = np.array(robot.proprio()["flange_pose_odom"])
+    p = wait_closed(robot, F[:3, 3], R, base)
+    inside, detail = bar_in_hand(robot)
+    choice = robot.request_review("Verify the upper right handle is captured and the swing is clear. "
+                                  "Approve starts the coordinated pull. Return opens the fingers in place.",
+                                  ["approve", "return"], cameras=("wrist", "pole"))
+    p = robot.proprio()
+    status = p.get("gripper_status") or {}
+    if (choice["action"] != "approve" or status.get("result") != "held" or status.get("busy")
+            or not .003 < p["gripper_width_m"] < CLOSED_BELOW_M or not inside or not isinstance(detail, dict)
+            or len(detail["bars_left_m"]) != 1 or detail["bar_along_m"] is None
+            or detail["bar_along_m"] >= CAGED_ALONG_M):
+        robot.gripper_move(.08, .1)
+        return {"ok": False, "reason": "grasp unconfirmed; requested opening in place", "grip": status, "depth": detail}
+    GRIP_ALONG_M = detail["bar_along_m"] + BAR_HALF_M
+    out = force_pull(robot, p, n, R, side=-1)
+    out["released"] = release_and_ready(robot)
+    out["hand_arc_deg"] = out.get("estimated_angle_deg")
+    if out["released"]["ready"]:
+        review = robot.request_review("After release, is the right door resting open far enough to reach the shelf? "
+                                     "The angle estimate tracks the hand, and the door may swing after release.",
+                                     ["approve", "return"], cameras=("pole", "wrist"))
+        out["visual_open"] = review["action"] == "approve"
+        out["ok"] = out["visual_open"]
+        if not out["visual_open"]:
+            out["reason"] = "right door opening not visually confirmed"
+        elif out["reason"] != "open":
+            out["pull_stop_reason"] = out["reason"]
+            out["reason"] = "right door visually confirmed open"
+    else:
+        out["ok"] = False
+        out["reason"] = "release or retraction incomplete"
+    return out
+
+
+def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float = 4.0, door: str = 'auto', stage: str = 'open', review_handle: bool = False):
     global GRASP_FORCE_N, INSERT_M, ARRIVE_M, DOOR
     GRASP_FORCE_N = float(force_n)
     INSERT_M = float(np.clip(insert_m, 0.0, 0.06))
     ARRIVE_M = float(np.clip(arrive_mm, 1.0, 15.0)) / 1000
     DOOR = str(door).lower()
+    if stage == 'survey':
+        view = robot.observe(['pole', 'wrist'])
+        for name, cam in view['cameras'].items():
+            robot.save_image('fridge_' + name, cam['rgb'])
+        return {'ok': True, 'stage': 'survey'}
+    if stage == 'guided_right' and DOOR == 'right':
+        return guided_right(robot)
+    if stage != 'open':
+        return {'ok': False, 'reason': 'unknown fridge stage'}
     global CAGED
     CAGED = False
     if DOOR not in ('auto', 'left', 'right'):
@@ -1043,9 +1226,10 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
         pw=move(robot,F0[:3,3],F0[:3,:3],B0,.25)['gripper_width_m']
         if pw>=.07:break
     robot.log('fingers_open','width',round(float(pw),4))
-    if pw<.07:
-        return {'ok':False,'reason':f'the fingers open only to {pw*100:.1f} cm (they need ~7.8): re-home the gripper with the '
-                'hand empty (launch.sh --home-gripper) and run again'}
+    if pw < .07:
+        return {"ok": False, "reason": "open width below 70 mm", "width_m": float(pw),
+                "gripper_status": robot.proprio().get("gripper_status"),
+                "recovery": "Use onboard.gripper_recovery --release, inspect the hand, then --rehome-empty if unhomed."}
     obs=observe(robot,['pole'])
     views=[]
     # On the real robot the second pole view is blocked by the arm in its preparation pose (2026-11-18: its "bars"
@@ -1056,7 +1240,26 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
     robot.log('pole_views','first only' if len(views)==1 and first['cameras'].get('pole') is not None else 'after preparation')
     if not views:return {'ok':False,'reason':'pole camera unavailable before and after preparation'}
     for i,cam in enumerate(views):robot.save_image('initial_pole_'+str(i),cam['rgb'])
-    h,n,lateral,side,radius=locate(robot,views)
+    for detection_attempt in range(3):
+        try:
+            h,n,lateral,side,radius=locate(robot,views)
+            break
+        except ValueError as exc:
+            if DOOR != "right":
+                return {"ok": False, "reason": str(exc)}
+            actions = ["approve", "retry", "return"] if detection_attempt < 2 else ["approve", "return"]
+            decision = robot.request_review(
+                "Right handle uncertain. Confirm the base faces the closed right door and the approach is clear. "
+                "Approve moves to the demonstrated upper wrist viewing pose for another review before gripping.",
+                actions, cameras=("pole", "wrist"))
+            if decision["action"] == "approve":
+                return upper_right_view(robot)
+            if decision["action"] != "retry":
+                return {"ok": False, "reason": "handle localization ended at review"}
+            fresh = observe(robot, ["pole"])["cameras"].get("pole")
+            if fresh is None:
+                return {"ok": False, "reason": "pole camera unavailable"}
+            views = [fresh]
     # Closing direction is horizontal, across a vertical bar.
     R=Rotation.from_euler('z',np.arctan2(n[1],n[0])).as_matrix() @ Rotation.from_euler('y',90,degrees=True).as_matrix() @ Rotation.from_euler('z',45,degrees=True).as_matrix()
     R=nearer_roll(robot,R,'grasp')  # (every later pose is R turned about the vertical: this choice carries through)
@@ -1088,6 +1291,8 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
                 robot.log('closed_wrist_plane',closed_plane.tolist(),plane[1])
         if 'wrist' in obs['cameras'] and obs['cameras']['wrist']['_step']>=p['step']:
             h=refine(robot,obs['cameras']['wrist'],h,n)
+        if DOOR == "right":
+            return guided_right(robot)
         p=seat(robot,h,n,lateral,R,base)
         robot.log('grasp',p)
         initial_recoveries=0
@@ -1106,6 +1311,14 @@ def run(robot, force_n: float = 40.0, insert_m: float = 0.03, arrive_mm: float =
             if attempt+1<GRASP_TRIES:continue
             return {'ok':False,'reason':'the handle was not caged (held on the pads or missed) in '+str(GRASP_TRIES)+' tries: released and backed off',
                     'width_m':float(p['gripper_width_m']),'attempts':attempt+1}
+        if review_handle and CAGED:
+            reply = robot.request_review(f"Confirm that the fingers surround the {DOOR} door handle and "
+                                         "the door swing is clear before pulling. Return releases and backs off.",
+                                         ["approve", "return"], cameras=("pole", "wrist"))
+            p = robot.proprio()
+            if reply["action"] != "approve" or not p["gripper_closed_cmd"] or p["gripper_width_m"] >= CLOSED_BELOW_M:
+                let_go(robot,p,n,R)
+                return {"ok": False, "reason": "handle unconfirmed; released before pull"}
         if CAGED and p.get('ee_wrench_odom') is not None:
             out=force_pull(robot,p,n,R,side);out['attempts']=attempt+1
             if out['reason'].startswith('lost the handle') and attempt+1<GRASP_TRIES:
