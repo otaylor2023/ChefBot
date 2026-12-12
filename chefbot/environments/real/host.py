@@ -45,6 +45,10 @@ STATE_LATE_S, STATE_LOST_S = 0.4, 3.0
 GuardedEnv = CommandGuard  # its old name (chefbot/host/guard.py)
 
 
+NAV_RADIUS_M = 0.37  # go_to_place's routes: the base's corner radius (its 0.56 x 0.48 m footprint round its centre)
+WAYPOINT_TOL_M, WAYPOINT_TOL_DEG = 0.06, 12.0  # a route's waypoints are passed through loosely; the place exactly
+
+
 class RealHost:
     realtime = True
 
@@ -77,6 +81,7 @@ class RealHost:
         keep = getattr(env, "keep_cameras_open", None)
         if keep is not None:
             keep(list(env.camera_mounts) if cameras is None else list(cameras))
+        self.base_map = base_map  # go_to_place routes on its grid
         self.layer = RobotLayer(self.raw_env, robot, speed, base=base, base_map=base_map, flange_z_min=flange_z_min,
                                 dry_run=dry_run, log=lambda m: log(m.replace("[robot]", "[real]")))  # fmt: skip
         self.env, self.ctl, self.hz = self.layer.env, self.layer.ctl, self.layer.hz
@@ -95,6 +100,23 @@ class RealHost:
             log(f"[real] the base drives on wheel odometry alone (no mocap, no map), at most {speed.base_max_vel}")
 
     # -- episode -------------------------------------------------------------------
+
+    def add_station_barriers(self, barriers):
+        """Fixed-world vertical obstacles for a stationary base, transformed once at the live parking pose."""
+        from chefbot.embodiments.constraints import VerticalBarrier
+
+        loc = self.raw_env.localization()
+        if self.layer.base_mode != "hold" or not loc.live:
+            raise SafetyStop("station arm barriers require a held base and live mocap")
+        pose = loc.mocap_pose
+        c, s = np.cos(pose.yaw), np.sin(pose.yaw)
+        body = self.env.body
+        for spec in barriers:
+            xy = np.array([spec["a"], spec["b"]]) - [pose.x, pose.y]
+            a, b = xy @ np.array([[c, -s], [s, c]]) + body.base_xy
+            self.robot.kin.constraints.append(VerticalBarrier(a, b, spec["radius"] + body.link_radius,
+                                                              spec["name"]))
+        self.env.constraints = self.robot.kin.constraints
 
     def go_ready(self, q_ready=READY, confirm: bool | None = None) -> None:
         """Before the episode: the arm to `q_home` along a straight line in joint space (its path clear of the
@@ -159,25 +181,78 @@ class RealHost:
     def go_to_place(self, x: float, y: float, yaw_deg: float, speed_mps: float = 0.08, turn_rps: float = 0.25,
                     tol_m: float = 0.01, tol_deg: float = 1.0, passes: int = 6) -> Pose2D:
         """Before a skill: the base to a pose in the world (mocap's frame, a map's places), so a skill starts from the
-        same place every time. Each pass reads mocap and the base's odometry, turns the goal into odometry, and drives
-        straight there, slowly, base only: the arm's joints held where they are (run_real puts them at ready first). The map's base guard
-        holds throughout (a footprint into a fixture stops the robot). Passes until within tol_m / tol_deg of the goal
-        by mocap, each pass measured only once the base has stopped (mocap still). Not there after `passes`: SafetyStop,
-        so the skill never starts from somewhere else. Returns the base's final pose in the world. No path planning: for
-        short moves to a nearby place."""
-        from chefbot.robot.localization import compose, inverse
-
+        same place every time. With a map, routed around its fixtures: A* on its grid inflated by the base's corner
+        radius (NAV_RADIUS_M, so any heading clears them; robot/nav/astar.py), each waypoint reached loosely and the
+        place itself exactly (from beside a fixture, out to the nearest routable point first; to a place beside one,
+        the last short leg straight in). No map or no route: SafetyStop, never a straight drive across. Each leg reads mocap and the base's odometry, turns its goal into odometry, and drives
+        straight there, slowly, base only: the arm's joints held where they are (run_real puts them at ready first,
+        unless --keep-arm). The map's base guard holds throughout (a footprint into a fixture stops the robot). The
+        place: passes until within tol_m / tol_deg by mocap, each measured once the base has stopped (mocap still).
+        Not there after `passes`: SafetyStop, so the skill never starts from somewhere else. Returns the base's final
+        pose in the world."""
         if self.layer.base_mode != "mocap":
             raise SafetyStop("go_to_place needs the base in mocap mode (live mocap; a map for its guard)")
         goal = Pose2D(float(x), float(y), math.radians(float(yaw_deg)))
         self.start_here()
         hold = None
+        for k, wp in enumerate(self._route(goal)):
+            self.log(f"[real] go_to_place: waypoint {k + 1} ({wp.x:.2f}, {wp.y:.2f})")
+            _, hold = self._go_straight(wp, hold, speed_mps, turn_rps, WAYPOINT_TOL_M, WAYPOINT_TOL_DEG, 3, "waypoint")
+        m, hold = self._go_straight(goal, hold, speed_mps, turn_rps, tol_m, tol_deg, passes, "go_to_place")
+        return m
+
+    def _route(self, goal: Pose2D) -> list[Pose2D]:
+        """The waypoints before `goal` (none: A*'s path is the straight line): A* on the base map's grid, inflated by
+        NAV_RADIUS_M. Always routed (2026-12-09): no map, or no route, is a SafetyStop, never a straight drive."""
+        if not self.base_map:
+            raise SafetyStop("go_to_place: no map to route on (run_real --map)")
+        from chefbot.robot.nav.astar import AStarPlanner, NoPath, with_yaw
+        from chefbot.scripts.real_map import load
+
+        try:
+            grid, _ = load(Path(self.base_map))
+            g = grid.inflate(NAV_RADIUS_M)
+            m = self._still_pose(None)
+        except SafetyStop:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise SafetyStop(f"go_to_place: can't route ({type(e).__name__}: {e})") from e
+        start, end = (m.x, m.y), (goal.x, goal.y)
+        pre = []
+        if not g.is_free(*start):  # parked by a fixture: out to the nearest free cell first
+            c = g.nearest_free_cell(*start, 0.3)
+            if c is None:
+                raise SafetyStop("go_to_place: the base is too near a fixture to route from: step it clear first")
+            start = g.cell_to_world(c)
+            pre = [start]
+        last = end
+        if not g.is_free(*end):  # the place is by a fixture: route to the nearest free cell, then straight in
+            c = g.nearest_free_cell(*end, 0.4)
+            if c is None:
+                raise SafetyStop("go_to_place: the place is too near a fixture to route to")
+            last = g.cell_to_world(c)
+        try:
+            pts = AStarPlanner(g).plan_xy(start, last)
+        except NoPath:
+            raise SafetyStop("go_to_place: no route on the map from here to the place (step the base clear, or another "
+                             "place first)") from None
+        pts = pre + pts[1:] if pre else pts[1:]
+        if last == end:
+            pts = pts[:-1]
+        poses = with_yaw([(m.x, m.y), *pts, end], m.yaw, goal.yaw)[1:-1]
+        self.log(f"[real] go_to_place: route via {[(round(q.x, 2), round(q.y, 2)) for q in poses]}")
+        return poses
+
+    def _go_straight(self, goal: Pose2D, hold, speed_mps, turn_rps, tol_m, tol_deg, passes, label):
+        """Straight to `goal` (the world's) in passes, each measured once the base is still. Returns (pose, hold)."""
+        from chefbot.robot.localization import compose, inverse
+
         for k in range(passes):
             m = self._still_pose(hold)
             err = (math.hypot(goal.x - m.x, goal.y - m.y), math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
-            self.log(f"[real] go_to_place pass {k + 1}: {err[0] * 100:.1f} cm, {err[1]:.1f} deg from the goal")
+            self.log(f"[real] {label} pass {k + 1}: {err[0] * 100:.1f} cm, {err[1]:.1f} deg from the goal")
             if err[0] <= tol_m and err[1] <= tol_deg:
-                return m
+                return m, hold
             p = self.proprio()
             b = Pose2D(*p["base_pose_odom"])
             target = compose(compose(b, inverse(m)), goal)  # the goal, in the frame of base_pose_odom
@@ -187,23 +262,25 @@ class RealHost:
             for i in range(1, n + 1):
                 t = i / n
                 bt = Pose2D(b.x + t * (target.x - b.x), b.y + t * (target.y - b.y), b.yaw + t * dyaw)
-                self.step([bt.x, bt.y, bt.yaw], mode="base")  # the arm's joints held (at ready): no IK, nothing to chase
+                self.step([bt.x, bt.y, bt.yaw], mode="base")  # the arm's joints held: no IK, nothing to chase
             hold = [bt.x, bt.y, bt.yaw]
         m = self._still_pose(hold)
         err = (math.hypot(goal.x - m.x, goal.y - m.y),
                math.degrees(abs((goal.yaw - m.yaw + math.pi) % (2 * math.pi) - math.pi)))
         if err[0] <= tol_m and err[1] <= tol_deg:
-            self.log(f"[real] go_to_place: there, {err[0] * 100:.1f} cm, {err[1]:.1f} deg")
-            return m
-        raise SafetyStop(f"go_to_place: not at the place after {passes} passes ({err[0] * 100:.1f} cm, {err[1]:.1f} deg off): "
+            self.log(f"[real] {label}: there, {err[0] * 100:.1f} cm, {err[1]:.1f} deg")
+            return m, hold
+        raise SafetyStop(f"{label}: not there after {passes} passes ({err[0] * 100:.1f} cm, {err[1]:.1f} deg off): "
                          "the skill doesn't start (move the base nearer, or --no-start-at)")
 
-    def _still_pose(self, hold, still_m: float = 0.002, still_deg: float = 0.3, window_s: float = 0.6, timeout_s: float = 10.0,
-                    fresh_s: float = 0.5, still_mps: float = 0.005, still_radps: float = 0.01):
+    def _still_pose(self, hold, still_m: float = 0.002, still_deg: float = 0.3, window_s: float = 0.6, timeout_s: float = 30.0,
+                    fresh_s: float = 0.5, still_mps: float = 0.01, still_radps: float = 0.01):
         """The base's mocap pose once it has stopped, holding `hold` (the last target row; None: nothing commanded yet):
         for window_s (and at least 1 s after a motion) mocap fresh (newer than fresh_s), moving less than still_m /
         still_deg, and the wheels' odometry speed under still_mps / still_radps. (A stale mocap pose looks still: the
-        skill started while the base was still driving, 2026-11-18.) SafetyStop if that isn't seen in timeout_s."""
+        skill started while the base was still driving, 2026-11-18.) SafetyStop if that isn't seen in timeout_s.
+        (2026-12-09: 10 s and 0.5 cm/s stopped the agent's go twice, the wheels reading 0.5-2.4 cm/s while holding the
+        target: now 30 s, and 1 cm/s as real_nav's arrival uses; mocap's 2 mm stillness is unchanged.)"""
         t0 = time.monotonic()
         ref, t_ref, why = None, t0, "no reading yet"
         while True:
@@ -421,7 +498,10 @@ class RealHost:
         return self._proprio()
 
     def _proprio(self) -> dict:
-        return self.layer.proprio(self.step_count)
+        state = self.layer.proprio(self.step_count)
+        if hasattr(self.raw_env, "state_age"):
+            state["state_age_s"] = self.raw_env.state_age()
+        return state
 
     def hold_row(self) -> list[float]:
         return self.layer.hold_row()

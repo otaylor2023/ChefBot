@@ -15,6 +15,7 @@ obstacles:
     box: {center: [1.305, -2.087], size: [2.224, 0.961], yaw_deg: -2.96}
     height_m: 0.895  # its flat corner stickers, 2026-11-06 (0.89-0.90; Jack's body 0.91; the ball markers read 1-2 cm high)
     fixture: island
+    pad_m: 0.05      # the grid marks it 5 cm (2 in) bigger on every side: the back of the base met it (2026-12-09)
   # The L counter (Jack, 2026-11-05): leg 1 along the south with the stove (Motive body 27), leg 2 along the east joined
   # to it at the corner (body 28, "2-corner-connected-1-and-fridge"), ending in the fridge. Leg 2's depth is assumed
   # equal to leg 1's (0.632 m; its back edge has no markers).
@@ -26,10 +27,12 @@ obstacles:
     box: {center: [1.767, -4.629], size: [4.165, 0.632], yaw_deg: -2.96}  # was (1.936, -4.638), 3.826 long
     height_m: 0.81   # its flat stickers on the front edge, 2026-11-06 (0.80-0.82), the stove the same; was 0.83
     fixture: stove_counter
+    pad_m: 0.05      # the grid marks it 5 cm (2 in) bigger on every side: the back of the base met it (2026-12-09)
   - name: 2-corner-connected-1-and-fridge   # leg 2, body 28: front edge at kitchen-x 3.68, from the corner to the fridge
     box: {center: [3.816, -3.556], size: [0.632, 2.987], yaw_deg: -2.96}
     height_m: 0.84
     fixture: side_counter
+    pad_m: 0.05      # the grid marks it 5 cm (2 in) bigger on every side: the back of the base met it (2026-12-09)
   - name: fridge                        # leg 2's north end, body 28's markers at 1.78-1.79 m high
     box: {center: [3.919, -1.570], size: [0.632, 0.990], yaw_deg: -2.96}
     height_m: 1.80
@@ -38,6 +41,7 @@ obstacles:
     box: {center: [4.198, 0.560], size: [0.566, 3.296], yaw_deg: -2.96}
     height_m: 0.88
     fixture: far_counter
+    pad_m: 0.05      # the grid marks it 5 cm (2 in) bigger on every side: the back of the base met it (2026-12-09)
   # NO-GO (Jack, 2026-11-05): the floor west of the island, "underneath" the U of aisles when drawn with +x up. From
   # the map's west edge to the island's west end, across the U's width (leg 1's front to the fridge's north end). Tall:
   # (now floor level: the plate stays out, the arm may cross in). The U itself (the island's north, east and south aisles) is
@@ -50,6 +54,7 @@ obstacles:
     box: {center: [1.495, 2.06], size: [2.213, 0.831], yaw_deg: -2.85}
     height_m: 0.93   # its flat corner stickers, 2026-11-06 (0.93)
     fixture: counter
+    pad_m: 0.05      # the grid marks it 5 cm (2 in) bigger on every side: the back of the base met it (2026-12-09)
 stations:
   - {obstacle: kitchen_island_countertop, prefix: island, standoff: 0.45, approach: 0.25, sides: [north, south]}
   - {obstacle: 1-corner-countertop, prefix: stove_counter, standoff: 0.45, approach: 0.25, sides: [north]}

@@ -240,6 +240,7 @@ class HostSkills:
 
     def __init__(self, kitchen: RealKitchen):
         self.kitchen = kitchen
+        self.handoffs = 0
 
     def move_to(self, out: Path) -> None:
         self.kitchen.move_to(out)
@@ -257,10 +258,19 @@ class HostSkills:
             try:
                 r = run(self.kitchen, **args)
             except Exception as e:  # noqa: BLE001  (the robot's stops come back as a failed call)
-                return ToolResult(False, "skill_error", f"{said}: {type(e).__name__}: {e}", {"skill": skill.path})
-            ok = bool(r.get("ok", r.get("found", True)))
-            return ToolResult(ok, None if ok else "skill_failed", f"{said}: {json.dumps(r, default=str)}",
-                              {"skill": skill.path, "returned": r})  # fmt: skip
+                reason = f"{type(e).__name__}: {e}"
+                r = {"ok": False, "reason": reason}
+                error = "skill_error"
+            else:
+                error = "skill_failed"
+            ok = bool(r.get("ok", r.get("found", True))) and not r.get("needs_review")
+            data = {"skill": skill.path, "returned": r}
+            if not ok:
+                from chefbot.runtime.episode import terminal_handoff
+                self.handoffs += 1
+                folder = self.kitchen.out / f"handoff_{self.handoffs:02d}_{skill.name}"
+                data["handoff"] = terminal_handoff(self.kitchen.host, folder, r.get("reason", "skill failed"), skill.cameras)
+            return ToolResult(ok, None if ok else error, f"{said}: {json.dumps(r, default=str)}", data)
 
         handler.__name__ = skill.name
         handler.__signature__ = _signature(skill)

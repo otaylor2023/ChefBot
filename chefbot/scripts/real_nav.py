@@ -441,6 +441,93 @@ def go_planned(env: RealEnv, goal: Pose2D, grid, *, robot=None, margin: float = 
     return drive(robot, env, goal, approach_m=approach_m, confirm=confirm, log_dir=log_dir, quiet=True)
 
 
+def set_shelf_door_layer(robot, grid, place, raw, carried_disc=None):
+    from chefbot.environments.real.build_map import inside
+    from chefbot.interface.workspace import BODY, Footprint
+    from chefbot.robot.nav.grid import OccupancyGrid
+
+    door = place["open_door"]
+    rows, cols = np.indices(grid.shape)
+    xy = np.column_stack((cols.ravel(), rows.ravel()))
+    xy = grid.origin + (xy + .5) * grid.resolution
+    cells = inside(xy, door["polygon"]).reshape(grid.shape)
+    for barrier in place.get("arm_barriers", []):
+        start, end = np.asarray(barrier["a"]), np.asarray(barrier["b"])
+        delta = end - start
+        t = np.clip((xy - start) @ delta / (delta @ delta), 0., 1.)
+        distance = np.linalg.norm(xy - (start + t[:, None] * delta), axis=1)
+        cells |= (distance <= barrier["radius"] + grid.resolution / 2).reshape(grid.shape)
+    obstacle = OccupancyGrid(cells, grid.resolution, grid.origin)
+    # Mast and camera bracket relative to plate center, plus all raised arm links.
+    discs = BODY.footprint(raw["arm_q"]).discs
+    if carried_disc is not None:
+        discs = np.vstack([discs, carried_disc])
+    raised = Footprint((-.33, .055, .165, .355), discs)
+    robot.set_navigation_layers([(obstacle, raised)])
+
+
+def shelf_docking_grid(map_dir, place, resolution=.01, drawer_top=math.inf):
+    """Centimetre grid near the shelf, with the measured drawer face and the stationary door layers added separately."""
+    import yaml
+    from chefbot.environments.real.build_map import build_grid
+    from chefbot.robot.nav.grid import OccupancyGrid
+
+    x, y = place["x"], place["y"]
+    spec = yaml.safe_load((map_dir / "spec.yaml").read_text())
+    spec.update(bounds=[[x-.8, y-.75], [x+.8, y+.75]], resolution=resolution)
+    spec["obstacles"] = [o for o in spec["obstacles"] if o.get("fixture") != "fridge"]
+    cells, heights, meta = build_grid(spec)
+    rows, cols = np.indices(cells.shape)
+    yaw = math.radians(place["drawer_face"]["normal_deg"])
+    wx = meta["origin"][0] + (cols + .5) * meta["resolution"]
+    wy = meta["origin"][1] + (rows + .5) * meta["resolution"]
+    drawer = wx * math.cos(yaw) + wy * math.sin(yaw) >= place["drawer_face"]["offset"]
+    grid = OccupancyGrid(cells | drawer, meta["resolution"], meta["origin"], np.where(drawer, np.maximum(heights, drawer_top), heights))
+    zones = map_dir / "heading_zones.yaml"
+    if zones.exists():
+        grid.heading_zones = grid.zones_from(yaml.safe_load(zones.read_text()))
+    return grid
+
+
+def go_open_door_shelf(env, robot, grid, place, log_dir, map_dir, confirm=input):
+    """Drive around a confirmed fully open door with the arm stationary and the plate below the door."""
+    raw = env.raw_state()
+    if not raw.get("arm_live") or np.shape(raw.get("arm_q")) != (7,):
+        return {"ok": False, "moved": False, "reason": "shelf navigation requires live arm joints"}
+    set_shelf_door_layer(robot, grid, place, raw)
+    door = place["open_door"]
+    loc = env.localization()
+    if not loc.live:
+        return {"ok": False, "moved": False, "reason": "no live mocap pose"}
+    confirm("Right door fully open and stationary, floor clear and e-stop in hand? Enter to drive: ")
+    goal = Pose2D(place["x"], place["y"], math.radians(place["yaw_deg"]))
+    start = loc.mocap_pose
+    if math.hypot(start.x-goal.x, start.y-goal.y) <= .006 and abs(wrap(start.yaw-goal.yaw)) <= math.radians(1):
+        return {"ok": True, "moved": False, "reason": "at the saved shelf pose"}
+    stage = Pose2D(*place["staging_xy"], goal.yaw)
+    near_stage = math.hypot(start.x-stage.x, start.y-stage.y) < .025 and abs(wrap(start.yaw-stage.yaw)) < math.radians(3)
+    legs = []
+    if not near_stage and math.dist((loc.mocap_pose.x, loc.mocap_pose.y), door["aisle_xy"]) > .25:
+        legs.append(("aisle", Pose2D(*door["aisle_xy"], loc.mocap_pose.yaw), 0.))
+    if not near_stage:
+        legs.append(("staging", stage, place["approach_m"]))
+    results = []
+    for name, target, approach in legs:
+        result = go_planned(env, target, grid, robot=robot, approach_m=approach,
+                            log_dir=log_dir / name, confirm=lambda _: None)
+        results.append(result)
+        if not result["ok"]:
+            return dict(result, segments=results, moved=any(r["moved"] for r in results))
+    fine = shelf_docking_grid(map_dir, place)
+    docking = make_robot(env, fine, speed=min(robot._cfg.max_lin_vel, .035),
+                         yaw_speed=min(robot._cfg.max_ang_vel, .075), tol=.003, yaw_tol_deg=.8,
+                         corridor=.012, margin=.008, arrive_hold=True)
+    set_shelf_door_layer(docking, fine, place, env.raw_state())
+    result = go_planned(env, goal, fine, robot=docking, log_dir=log_dir / "shelf", confirm=lambda _: None)
+    results.append(result)
+    return dict(result, segments=results, moved=any(r["moved"] for r in results))
+
+
 def map_robot(env: RealEnv, args, grid, **kw):
     """make_robot for --map, with the run's speeds and tolerances, its footprint and the map's heading zones said."""
     _, info = robot_footprints(env.raw_state(), args.arm)
@@ -549,13 +636,18 @@ def main() -> None:
         if args.name not in points:
             raise SystemExit(f"no place {args.name!r} in {args.map}: mark it first ({', '.join(points) or 'none yet'})")
         p = points[args.name]
+        if p.get("open_door") and (args.straight or args.arm == "off"):
+            raise SystemExit("the open-door shelf route requires mapped navigation and arm tracking")
         stamp = f"{datetime.now():%Y%m%d_%H%M%S}_{args.name}"
         if not args.straight:
             log_dir = REPO / "runs" / "real_nav" / stamp
             log_dir.mkdir(parents=True, exist_ok=True)
             robot = map_robot(env, args, grid, turn_in_room=not args.no_turn_in_room, arrive_hold=not args.no_hold)
-            result = go_planned(env, Pose2D(p["x"], p["y"], math.radians(p["yaw_deg"])), grid, robot=robot, log_dir=log_dir,
-                                approach_m=float(p.get("approach_m", 0.0)))  # fmt: skip
+            if p.get("open_door"):
+                result = go_open_door_shelf(env, robot, grid, p, log_dir, args.map)
+            else:
+                result = go_planned(env, Pose2D(p["x"], p["y"], math.radians(p["yaw_deg"])), grid, robot=robot, log_dir=log_dir,
+                                    approach_m=float(p.get("approach_m", 0.0)))  # fmt: skip
             (log_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))
             print(json.dumps({k: v for k, v in result.items() if k != "legs"}, indent=2, default=str))
             print(f"logs: {log_dir}")

@@ -152,7 +152,9 @@ def test_every_place_of_the_work_map_reaches_every_other(tmp_path):
             goal_ok = (m > 0 and body.is_free(g.x, g.y, g.yaw)) or plan.is_free(g.x, g.y, g.yaw)  # as _run_go_to_pose
             if not goal_ok or plan_at_headings(plan, body, pose[a], begin, pre, g.yaw, style=robot._style())[0] is None:
                 failed.append((a, b))
-    assert len(names) == 6 and failed == []  # (+ fridge_left, the open_fridge start, 2026-11-18)
+    # (+ fridge_left, the open_fridge start, 2026-11-18; fridge_right, its right door's, 2026-12-07; the stove's places:
+    # stove_front, stove_right, stove_left, and stove_controls' knob places, 2026-12-07/08)
+    assert len(names) == 14 and failed == []
 
 
 def test_what_is_held_follows_the_real_gripper_after_each_skill():

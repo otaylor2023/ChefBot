@@ -98,3 +98,24 @@ are off by that angle (and maybe height).
   zig-zags.
 - Arm model is ≥5 cm cautious at the fridge (gripper ~5 cm from the door where the model says contact).
 - Map walls west (x −2.0) and north (y 4.32) are placeholders; L leg 2's depth is assumed (0.63 m).
+
+### Reviewing an inconclusive sieve observation
+
+Keep the current real runner open. At a review point it prints a path ending in
+`reviews/<id>/request.json`. A local supervising agent or operator can read
+the question, robot state, allowed actions, and camera PNGs in that directory.
+The skill waits at its current target within the episode time limit. Reply to
+that particular request using the same Python environment as the runner.
+
+```sh
+python -m chefbot.runtime.review "$review_directory" retry
+```
+
+Use one action from the request. For pan alignment, `approve` continues from
+the held pose, `retry` acquires new evidence, and `return` puts the sieve back.
+For a planar adjustment, use e.g. `reposition --offset 0.01 0` for 1 cm in
+episode odometry +X. Offsets use metres, with +X forward and +Y left at episode
+start. The skill checks the adjustment and revised pour path and checks
+alignment again after moving. A measured rim-clearance failure excludes
+approval. After a review expires or the runner exits, a new run needs its own
+state and plan.

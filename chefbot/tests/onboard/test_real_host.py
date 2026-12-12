@@ -102,6 +102,16 @@ def test_a_move_toward_the_floor_never_gets_near_it(robot, tmp_path):
         h.close()
 
 
+def test_pole_guard_rejects_recorded_sieve_tip_posture(robot):
+    from chefbot.environments.real.host import GuardedEnv
+
+    guard = GuardedEnv(FakeRobot(), robot)
+    guard.check(READY)
+    near_tip = [-.273152, -.761626, .0976791, -2.32406, -1.17223, 2.96079, .451319]
+    with pytest.raises(SafetyStop, match="pole quadrant"):
+        guard.check(near_tip)
+
+
 def test_a_table_at_the_plates_height_beyond_the_base_is_allowed(robot, tmp_path):
     from chefbot.environments.real.host import GuardedEnv
 
@@ -133,7 +143,8 @@ def test_a_dry_run_sends_nothing_but_shows_the_move(robot, tmp_path):
         h.close()
 
 
-def test_the_bringup_skill_runs_through_the_episode_on_it(robot, tmp_path):
+@pytest.mark.parametrize("limits", [{}, {"control_steps": None}])
+def test_the_bringup_skill_runs_through_the_episode_on_it(robot, tmp_path, limits):
     from chefbot import skills
     from chefbot.runtime import models as M
     from chefbot.runtime.episode import run_episode
@@ -143,7 +154,7 @@ def test_the_bringup_skill_runs_through_the_episode_on_it(robot, tmp_path):
     skill = skills.load("bringup/v1")
     try:
         result = run_episode(host, None, 0, skill.dir, tmp_path / "ep", M.Ledger(tmp_path / "ledger.jsonl", 0.0), None,
-                             {**skill.access(), "confirm_moves": False}, record=False)  # fmt: skip
+                             {**skill.access(), "confirm_moves": False}, limits=limits, record=False)  # fmt: skip
     finally:
         host.close()
     assert result["returned"]["ok"], (result, (tmp_path / "ep" / "skill_log.txt").read_text())
@@ -315,3 +326,33 @@ def test_an_arm_only_host_has_no_base_guard(robot, tmp_path):
         assert h.ctl.guard is None
     finally:
         h.close()
+
+
+def test_go_to_place_routes_around_the_kitchen_on_its_map():
+    # 2026-12-09: go stove -> fridge drove straight into the island's guard and sat there; now it routes round it
+    import math
+    import types
+
+    from chefbot.environments.real.build_map import load_places
+    from chefbot.environments.real.host import RealHost
+    from chefbot.interface.types import Pose2D
+
+    places = load_places("maps/src_kitchen_work")
+    fr, sl = places["fridge_right"], places["stove_left"]
+    host = types.SimpleNamespace(base_map="maps/src_kitchen_work", log=lambda *_: None,
+                                 _still_pose=lambda hold: Pose2D(sl["x"], sl["y"], math.radians(sl["yaw_deg"])))
+    route = RealHost._route(host, Pose2D(fr["x"], fr["y"], math.radians(fr["yaw_deg"])))
+    assert len(route) >= 1  # round the island, not straight through it
+    from chefbot.scripts.real_map import load
+
+    grid, _ = load("maps/src_kitchen_work")
+    g = grid.inflate(0.37)
+    assert all(g.is_free(q.x, q.y) for q in route)
+    near = Pose2D(sl["x"] + 0.05, sl["y"], math.radians(sl["yaw_deg"]))
+    assert RealHost._route(host, near) == []  # a short clear move: A*'s path is the straight line
+    import pytest
+
+    from chefbot.environments.real.host import SafetyStop
+
+    with pytest.raises(SafetyStop):  # no map: no straight drive across the kitchen
+        RealHost._route(types.SimpleNamespace(base_map=None), near)

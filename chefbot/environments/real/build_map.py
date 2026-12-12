@@ -102,6 +102,17 @@ def obstacle_polygon(o: dict) -> list:
     return [tuple(p) for p in o["polygon"]]
 
 
+def padded(o: dict) -> dict:
+    """The obstacle as the grid marks it: a box grown by its pad_m on every side (the base kept that much further off
+    it: the map's and mocap's few cm, 2026-12-09); places and stations use the box as measured."""
+    pad = float(o.get("pad_m") or 0.0)
+    if not pad or "box" not in o:
+        return o
+    b = dict(o["box"])
+    b["size"] = [float(v) + 2 * pad for v in b["size"]]
+    return {**o, "box": b}
+
+
 def build_grid(spec: dict) -> tuple[np.ndarray, np.ndarray, dict]:
     """(occupied[row=y, col=x], heights, metadata): outside the bounds a wall (inf), each obstacle at its height_m
     (none given: inf). Where obstacles overlap, the taller top."""
@@ -116,7 +127,7 @@ def build_grid(spec: dict) -> tuple[np.ndarray, np.ndarray, dict]:
     outside = ~((centres[:, 0] >= xmin) & (centres[:, 0] <= xmax) & (centres[:, 1] >= ymin) & (centres[:, 1] <= ymax))
     heights = np.where(outside, np.inf, 0.0)
     for o in spec.get("obstacles") or []:
-        poly = np.asarray(obstacle_polygon(o))
+        poly = np.asarray(obstacle_polygon(padded(o)))
         top = math.inf if o.get("height_m") is None else float(o["height_m"])
         hit = inside(centres, poly)
         # Thin obstacles (a wall drawn as a line-thin box) still block: mark the cells their corners fall in.
