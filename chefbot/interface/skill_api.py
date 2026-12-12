@@ -85,6 +85,15 @@ class Robot:
 
     # -- sensing ---------------------------------------------------------------------
 
+    def save_checkpoint(self, name, **arrays):
+        """Save numeric skill state in this episode's output directory."""
+        files = {key: self._put(np.asarray(value, dtype=float)) for key, value in arrays.items()}
+        self._call("save_checkpoint", name=name, arrays=files)
+
+    def request_review(self, question, actions, cameras=("pole",)):
+        """Wait for a local supervisor's decision with this skill's stack intact."""
+        return self._call("request_review", question=question, actions=list(actions), cameras=list(cameras))
+
     def proprio(self) -> dict:
         """Cheap state: step, sim_time_s, flange_pose_odom (4x4), flange_pose_root (4x4, in the root
         frame: what act_arm rows give), base_pose_odom [x, y, yaw], gripper_command (the last gripper command sent:
@@ -133,6 +142,10 @@ class Robot:
         a step's pos_error_m is the largest joint's error (rad) after it."""
         rows = np.asarray(rows, dtype=float).reshape(-1, 8)
         return _with_root_steps(self._call("act_joints", rows=rows.tolist()))
+
+    def halt_motion(self):
+        """End real motion for this episode, holding the arm and braking the base."""
+        return self._call("halt_motion")
 
     def act_base(self, rows) -> dict:
         """Base only: each 3-D row [base_x, base_y, base_yaw] (the root in odom) for one 15 Hz step, the arm
@@ -218,7 +231,7 @@ class Robot:
     # -- bookkeeping -----------------------------------------------------------------------
 
     def budget(self) -> dict:
-        """Remaining: control_steps, think_s, model_usd (this episode)."""
+        """Remaining control_steps (None for unlimited), think_s and model_usd for this episode."""
         return self._call("budget")["budget"]
 
     def log(self, *msg) -> None:

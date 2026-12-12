@@ -103,6 +103,10 @@ def run(
     except BaseException:
         world.close()  # the real robot: let go of it
         raise
+    if world.skills is not None:
+        from functools import partial
+        from chefbot.runtime.agent_skills import planner_review
+        world.skills.reviewer = partial(planner_review, llm, session)
     held["nav"] = session.registry.tools
     session.bus.add_safety(world.safety)
     session.log.start(

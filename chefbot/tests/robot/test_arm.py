@@ -420,3 +420,20 @@ def test_an_open_door_is_an_obstacle_until_it_is_closed():
     assert robot.wait().status == MotionStatus.SUCCESS
     robot.go_to_pose(through_the_door)
     assert robot.wait().final_pose.distance_to(through_the_door) <= 0.03
+
+
+def test_feedback_and_control_can_read_different_joint_poses_concurrently():
+    from concurrent.futures import ThreadPoolExecutor
+
+    expected = [IK.fk(q) for q in (STOW, READY)]
+    together = threading.Barrier(2)
+
+    def read_pose(index, joints):
+        together.wait(timeout=5)
+        for _ in range(500):
+            np.testing.assert_allclose(IK.fk(joints), expected[index], atol=1e-10)
+
+    with ThreadPoolExecutor(2) as pool:
+        jobs = [pool.submit(read_pose, i, q) for i, q in enumerate((STOW, READY))]
+        for job in jobs:
+            job.result()

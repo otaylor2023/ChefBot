@@ -52,6 +52,25 @@ class PlateClearance:
         return d, np.tile([0.0, 0.0, 1.0], (len(P), 1))
 
 
+@dataclass(frozen=True)
+class VerticalBarrier:
+    """A vertical segment-shaped obstacle projected into arm-root XY (all heights)."""
+
+    start: np.ndarray
+    end: np.ndarray
+    radius: float
+    name: str
+
+    def clearance(self, P, margin: float = 0.0):
+        xy = np.atleast_2d(P)[:, :2]
+        delta = self.end - self.start
+        along = np.clip((xy - self.start) @ delta / (delta @ delta), 0., 1.)
+        offset = xy - (self.start + along[:, None] * delta)
+        distance = np.linalg.norm(offset, axis=1)
+        normal = offset / np.maximum(distance[:, None], 1e-9)
+        return distance - self.radius - margin, np.column_stack((normal, np.zeros(len(xy))))
+
+
 def for_robot(body: Body | None) -> list:
     """The robot's constraints (none without a body)."""
     return [] if body is None else [KeepOut(body), PlateClearance(body)]

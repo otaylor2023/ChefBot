@@ -28,3 +28,14 @@ it is, holding what it holds, and launch_gripper.sh starts the driver again.
 Build on the robot computer (once, and after a change): `chefbot/onboard/drivers/gripper/build.sh`
 (`OPENSAI_DRIVER_DIR`: OpenSai's FrankaPanda redis_driver folder, for its headers, config and libfranka build).
 launch.sh uses this driver when it's built, else OpenSai's.
+
+On the onboard computer, run `python -m chefbot.onboard.gripper_recovery` for a JSON snapshot.
+On a restarted stock hand, `homed: false` means the driver assumed a 78 mm opening limit.
+The actual finger gap is `width_m`. Once the fingers are empty and have room for their
+full stroke, an agent can run `python -m chefbot.onboard.gripper_recovery --rehome-empty`.
+It waits for the homing cycle and verifies the final opening against the measured maximum.
+A driver that predates calibration reporting returns `homed: null`.
+
+Use `--release` to make one opening attempt without homing. It compares the
+reported gap with the measured maximum (78 mm fallback on an unhomed restart)
+and verifies the resulting width. A later explicit retry issues a fresh move.

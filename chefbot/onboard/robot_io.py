@@ -18,7 +18,7 @@ from chefbot.onboard.mocap import Freshness, MocapFreshness
 
 _STATE_KEYS = (
     K.JOINT_POSITIONS, K.JOINT_VELOCITIES, K.GRIPPER_CURRENT_WIDTH, K.GRIPPER_GRASP_SUCCESS, K.GRIPPER_READY, K.GRIPPER_ERROR,
-    K.GRIPPER_BUSY, K.GRIPPER_RESULT,
+    K.GRIPPER_BUSY, K.GRIPPER_RESULT, K.GRIPPER_HOMED,
     K.GRIPPER_MAX_WIDTH, K.BASE_POSE, K.BASE_VELOCITY, K.MOCAP_POSITION, K.MOCAP_ORIENTATION, K.MOCAP_VALID,
     K.ACTIVE_CONTROLLER, K.CARTESIAN_CURRENT_POSITION, K.CARTESIAN_CURRENT_ORIENTATION, K.BASE_HEARTBEAT,
     K.GRIPPER_MODE, K.GRIPPER_DESIRED_WIDTH, K.GRIPPER_DESIRED_SPEED, K.GRIPPER_DESIRED_FORCE,
@@ -61,12 +61,13 @@ def _list(values) -> str:
     return json.dumps([float(v) for v in values])
 
 
-def gripper_status(busy, result, error) -> dict | None:
+def gripper_status(busy, result, error, homed=None) -> dict | None:
     """{busy, result, error} from ChefBot's gripper driver's keys (franka_hand_behavior.yaml), None when it doesn't say."""
     b, r = _text(busy), _text(result)
     if b is None and r is None:
         return None
-    return {"busy": b == "1", "result": (r or None), "error": _text(error) if r == "refused" else None}
+    calibration = {} if homed is None else {"homed": _flag(homed)}
+    return {**calibration, "busy": b == "1", "result": (r or None), "error": _text(error) if r == "refused" else None}
 
 
 def gripper_command(mode, width, speed, force) -> dict | None:
@@ -77,7 +78,7 @@ def gripper_command(mode, width, speed, force) -> dict | None:
     speed = _number(speed)
     if mode == K.GRIPPER_GRASP:
         return {"kind": "grasp", "speed_mps": speed if speed is not None else 0.05, "force_n": _number(force) or 20.0}
-    if mode == K.GRIPPER_MOVE and _number(width) is not None:
+    if mode in (K.GRIPPER_MOVE, "o") and _number(width) is not None:
         return {"kind": "move", "width_m": _number(width), "speed_mps": speed if speed is not None else 0.05}
     return None
 
@@ -163,7 +164,7 @@ class RedisRobot:
             "gripper_error": _text(v[K.GRIPPER_ERROR]),  # the hand's last refused command (ChefBot's driver), or None
             # The command's state and result (embodiments/grippers/franka_hand_behavior.yaml; the sims' hands give the
             # same): None from a driver that doesn't say (OpenSai's).
-            "gripper_status": gripper_status(v[K.GRIPPER_BUSY], v[K.GRIPPER_RESULT], v[K.GRIPPER_ERROR]),
+            "gripper_status": gripper_status(v[K.GRIPPER_BUSY], v[K.GRIPPER_RESULT], v[K.GRIPPER_ERROR], v[K.GRIPPER_HOMED]),
             "controller": _text(v[K.ACTIVE_CONTROLLER]),
             # The arm controller's own pose of the point it moves (arm base frame), for checking frames.
             "driver_position": cart_position,
@@ -193,7 +194,7 @@ class RedisRobot:
         """Closed: a grasp; open: a move to full width; at the configured speed and force, when it changes from the
         driver's last command (its mode key: a grasp is closed, a move open), or this server's when the keys don't say."""
         mode = (_text(self.r.get(K.GRIPPER_MODE)) or "").strip()
-        current = {K.GRIPPER_GRASP: True, K.GRIPPER_MOVE: False}.get(mode, self.gripper_closed)
+        current = {K.GRIPPER_GRASP: True, K.GRIPPER_MOVE: False, "o": False, "idle": None}.get(mode, self.gripper_closed)
         if closed == current:
             self.gripper_closed = current
             return

@@ -96,6 +96,7 @@ class Robot(RobotAPI):
         self._cfg = config or RobotConfig.load()
         self._grid = grid
         # Things that are in the way now but not on the map (open doors), by fixture name.
+        self._navigation_layers: list[tuple[OccupancyGrid, Footprint]] = []
         self._extra_obstacles: dict[str, np.ndarray] = {}
         self._door_labels: dict[str, str] = {}  # fixture name -> what to call its door in messages
         self._planner = AStarPlanner(grid.inflate(self._cfg.inflation_radius))
@@ -201,6 +202,7 @@ class Robot(RobotAPI):
         self.stop()
         self._arm.arm.hold()
         self._held = None
+        self._navigation_layers.clear()
         self._extra_obstacles.clear()
         self._rebuild_planner()
 
@@ -497,6 +499,7 @@ class Robot(RobotAPI):
     def _build_space(self) -> FootprintSpace:
         grid = self._grid_with(list(self._extra_obstacles.values()))
         space = FootprintSpace.by_height(grid, self._footprint_below)
+        space.layers.extend(self._navigation_layers)
         space.heading_zones = list(getattr(self._grid, "heading_zones", [])) + list(getattr(self, "heading_zones", []))  # the map's, then any set
         return space
 
@@ -505,6 +508,11 @@ class Robot(RobotAPI):
         if c.path_clearance_m <= 0 and not c.turn_in_room:
             return None
         return PathStyle(clearance_m=c.path_clearance_m, turn_in_room=c.turn_in_room, need_m=0.369 + c.safety_margin)
+
+    def set_navigation_layers(self, layers: list[tuple[OccupancyGrid, Footprint]]) -> None:
+        """Temporary obstacle layers with their own robot footprint, used by planning and driving."""
+        self._navigation_layers = list(layers)
+        self._space = self._build_space()
 
     def set_heading_zones(self, zones) -> None:
         """More places where the base may only face some ways than the map's own (OccupancyGrid.heading_zones):

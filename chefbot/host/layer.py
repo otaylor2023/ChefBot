@@ -138,6 +138,8 @@ class RobotLayer:
         cmd = self.env.gripper_command
         status = getattr(self.env, "gripper_status", None)
         return {"gripper_status": status() if callable(status) else None,"step": step, "sim_time_s": step / self.hz, "flange_pose_odom": F.tolist(),
+                "linear_step_limit_m": self.speed.arm_lin / self.hz,
+                "joint_step_limit_rad": self.speed.joint / self.hz, "angular_step_limit_rad": self.speed.arm_ang / self.hz,
                 "base_pose_odom": list(self.ctl.base_in_odom()), "gripper_command": None if cmd is None else dict(cmd),
                 "gripper_closed_cmd": bool(cmd is not None and cmd["kind"] == "grasp"),
                 "gripper_closure": float(np.clip(1.0 - s.gripper_width / OPEN_WIDTH, 0.0, 1.0)), "gripper_width_m": float(s.gripper_width),

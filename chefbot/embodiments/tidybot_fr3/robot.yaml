@@ -77,9 +77,10 @@ body:
   obstacles:
     # the corner of the base behind and left of the pole, at every height: the pole, the camera on its arm, and the
     # pole camera's view of the hand are all in it (2026-11-13; was a cylinder round the pole and a capsule round the
-    # camera). Its corner is the pole's front-right edges.
+    # camera). The keep-out extends 2 cm forward and right of the measured front-right pole edge
+    # (-0.144, 0.181) after observed joint-4 contact during a sieve tip.
     - name: pole quadrant
-      quadrant: {corner: [-0.144, 0.181], x: below, y: above}
+      quadrant: {corner: [-0.124, 0.161], x: below, y: above}
   parts:
     # the fixed parts' own shapes, for the twin (agentic-skills-exploration robots/fr3): not keep-outs (the quadrant is)
     - name: pole

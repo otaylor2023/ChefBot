@@ -9,6 +9,7 @@ the direction the fingers close.
 from __future__ import annotations
 
 from pathlib import Path
+from threading import local
 
 import mink
 import mujoco
@@ -46,7 +47,7 @@ def _pick_solver() -> str:
 
 
 class ArmIK:
-    """Owns its MjData; never touches sim state. Not thread-safe: one per thread."""
+    """Forward kinematics supports concurrent readers. IK solves use one solver per thread."""
 
     def __init__(
         self,
@@ -77,6 +78,7 @@ class ArmIK:
         self._damping = damping
         self._solver = _pick_solver()
         self._configuration = mink.Configuration(self.model)
+        self._fk_thread = local()
         self._position_task = mink.FrameTask(
             frame_name=TCP_SITE, frame_type="site", position_cost=1.0, orientation_cost=0.0
         )
@@ -94,8 +96,13 @@ class ArmIK:
 
     def fk(self, q: np.ndarray) -> np.ndarray:
         """TCP pose (4x4) for joint angles `q`."""
-        self._configuration.update(np.asarray(q, dtype=float))
-        return self._tcp_pose()
+        # Telemetry and control can request different poses simultaneously.
+        data = getattr(self._fk_thread, "data", None)
+        if data is None:
+            data = self._fk_thread.data = mujoco.MjData(self.model)
+        data.qpos[:] = q
+        mujoco.mj_kinematics(self.model, data)
+        return self._tcp_pose(data)
 
     def tcp_position(self, q: np.ndarray) -> np.ndarray:
         return self.fk(q)[:3, 3]
@@ -155,8 +162,9 @@ class ArmIK:
     def _too_far(self, position: np.ndarray) -> bool:
         return float(np.linalg.norm(position - self._shoulder)) > self.arm.max_shoulder_to_flange + self._tcp_reach
 
-    def _tcp_pose(self) -> np.ndarray:
-        data = self._configuration.data
+    def _tcp_pose(self, data=None) -> np.ndarray:
+        if data is None:
+            data = self._configuration.data
         pose = np.eye(4)
         pose[:3, :3] = data.site_xmat[self._site_id].reshape(3, 3)
         pose[:3, 3] = data.site_xpos[self._site_id]

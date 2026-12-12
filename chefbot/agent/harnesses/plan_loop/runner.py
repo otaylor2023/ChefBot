@@ -160,6 +160,7 @@ class AgentRunner:
         self._last_error: str | None = None
         self._same_error = 0
         self._reprompts = 0
+        self._handoff_images = []
 
     def run(self) -> tuple[str, str]:
         """Turns until finish, abort or a limit. Returns (outcome, summary)."""
@@ -201,6 +202,14 @@ class AgentRunner:
         for event in events:
             s.log.event(s.turn, event)
         messages = s.context.build(s.task_state.render(events))
+        if self._handoff_images:
+            import base64
+            content = [{"type": "text", "text": "Camera evidence from the last skill handoff. Choose the next action."}]
+            for path in self._handoff_images:
+                encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+                content.extend([{"type": "text", "text": path.stem},
+                                {"type": "image_url", "image_url": {"url": "data:image/png;base64," + encoded}}])
+            messages = [*messages, {"role": "user", "content": content}]
         tools = s.registry.schemas
         try:
             reply = self._llm.chat(messages, tools=tools, parallel_tool_calls=False)
@@ -241,6 +250,13 @@ class AgentRunner:
                 result = s.registry.dispatch(call.name, args)
             finally:
                 s._in_wait = False
+        self._handoff_images = []
+        if not result.success:
+            for name in (result.data.get("handoff") or {}).get("images", []):
+                path = Path(name).resolve()
+                if (path.is_relative_to((s.log.dir / "skills").resolve()) and path.is_file()
+                        and path.name in ("handoff_wrist.png", "handoff_pole.png")):
+                    self._handoff_images.append(path)
         s.totals.tool_calls += 1
         took = s.clock.now() - started
         if took >= 1.0 and isinstance(result.data, dict):

@@ -246,3 +246,20 @@ def test_motion_error_is_reported_not_raised():
     result = robot.wait()
     assert result.status == MotionStatus.ERROR
     assert "ik exploded" in result.message
+
+
+def test_temporary_door_layer_survives_replanning_and_clears_on_reset():
+    from chefbot.interface.workspace import Footprint
+
+    grid = room()
+    robot, _ = make(grid)
+    cells = np.zeros(grid.shape, dtype=bool)
+    cells[grid.world_to_cell(2.0, 2.0)] = True
+    door = OccupancyGrid(cells, RES, grid.origin)
+    mast = Footprint((-.05, .05, -.05, .05), np.empty((0, 3)))
+    robot.set_navigation_layers([(door, mast)])
+    robot.set_heading_zones([])
+    assert not robot._space.is_free(2.0, 2.0, 0.0)
+    assert not grid.occupied[grid.world_to_cell(2.0, 2.0)]
+    robot.reset()
+    assert robot._space.is_free(2.0, 2.0, 0.0)
