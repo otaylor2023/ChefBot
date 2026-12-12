@@ -27,6 +27,7 @@ PROFILES = EMBODIMENTS / "speed_profiles.yaml"
 BASE_KEYS = ("base_max_vel",)
 ARM_KEYS = ("arm_lin", "arm_ang", "joint")
 DRIVER_CEILING = (0.5, 0.5, 1.0)  # the base driver refuses to run faster (onboard/drivers/base/driver.py)
+GAMEPAD_CEILING = (1.0, 1.0, 3.14)  # gamepad_teleop.py's own Vehicle (it runs the base itself, the driver stopped)
 BOOST = "teleop_boost"  # the gamepad's boost, over the cap: gamepad_boost only
 MAX, ARM_MAX = "max", "fast"  # `max`: the base at its cap, the arm's flange at ARM_MAX's rates, its joints at the OTG's
 OPENSAI_CONFIG = Path(__file__).resolve().parent.parent / "onboard" / "bringup" / "chefbot_fr3.xml"
@@ -91,15 +92,23 @@ def base_profile(name: str, embodiment: str = "tidybot_fr3") -> tuple[tuple, tup
     return vel, accel
 
 
-def gamepad_boost() -> tuple[tuple, tuple | None]:
-    """The gamepad's boost (velocity, acceleration): over the robot's cap, for driving by hand only, and held to the
-    base driver's own ceiling (DRIVER_CEILING) instead. base_profile refuses it, so nothing else can ask for it."""
-    p = profile(BOOST)
+def gamepad_profile(name: str) -> tuple[tuple, tuple | None]:
+    """A gamepad speed profile (teleop_*: velocity, acceleration): may be over the robot's cap, for driving by hand only,
+    and held to the gamepad script's own Vehicle limits (GAMEPAD_CEILING) instead. base_profile refuses those over the cap, so
+    nothing else can ask for them."""
+    if not name.startswith("teleop"):
+        raise ValueError(f"speed profile {name!r} is not a gamepad one (teleop_*): use base_profile")
+    p = profile(name)
     vel = tuple(float(v) for v in p["base_max_vel"])
     accel = tuple(float(v) for v in p["base_max_accel"]) if "base_max_accel" in p else None
-    if any(v > c + 1e-9 for v, c in zip(vel, DRIVER_CEILING)):
-        raise ValueError(f"speed profile {BOOST!r} {vel} is over the base driver's ceiling {DRIVER_CEILING}")
+    if any(v > c + 1e-9 for v, c in zip(vel, GAMEPAD_CEILING)):
+        raise ValueError(f"speed profile {name!r} {vel} is over the gamepad's ceiling {GAMEPAD_CEILING}")
     return vel, accel
+
+
+def gamepad_boost() -> tuple[tuple, tuple | None]:
+    """The gamepad's boost (velocity, acceleration): gamepad_profile(BOOST)."""
+    return gamepad_profile(BOOST)
 
 
 # The base on wheel odometry alone (no mocap: run_real --base-mode odometry, the houses' sims): no faster than this profile's

@@ -1,6 +1,6 @@
-"""Drive the base by gamepad: gamepad_teleop.py (copied unchanged), full stick at a speed profile (default `teleop_fine`,
-never over the robot's base cap, interface/limits.py), and faster while either trigger is held (`teleop_boost`, over
-the cap, held to the base driver's own ceiling: interface/limits.py gamepad_boost; --no-boost: none).
+"""Drive the base by gamepad: gamepad_teleop.py (copied unchanged), full stick at a speed profile (default `teleop_fine`;
+the gamepad's teleop_* may be over the robot's base cap, held to the gamepad's ceiling, interface/limits.py), and faster while either trigger is held (`teleop_boost`, over
+the cap, held to the gamepad script's own Vehicle limits: interface/limits.py gamepad_boost; --no-boost: none).
 
     cd chefbot/onboard/drivers/base && ~/miniforge3/envs/zitibot/bin/python teleop.py [--profile teleop_fine] [--no-boost] [--one-axis] [--echo]
 
@@ -118,7 +118,8 @@ def main() -> None:
     ap.add_argument("--echo", action="store_true", help="print the stick and the command only; no base")
     a = ap.parse_args()
     try:
-        vel, accel = limits.base_profile(a.profile, a.embodiment)
+        # a gamepad profile (teleop_*) may be over the cap, held to the gamepad's ceiling; any other, under the cap
+        vel, accel = limits.gamepad_profile(a.profile) if a.profile.startswith("teleop") else limits.base_profile(a.profile, a.embodiment)
         boost, boost_accel = (None, None) if a.no_boost else limits.gamepad_boost()
     except ValueError as e:
         sys.exit(f"[gamepad] {e}")

@@ -16,8 +16,9 @@ normal: {base_max_vel: [0.2, 0.2, 0.375],  arm_lin: 0.1,  arm_ang: 0.625, joint:
 fast:   {base_max_vel: [0.5, 0.5, 1.0],    arm_lin: 0.4,  arm_ang: 2.0,  joint: 1.0}   # its base: over tidybot_fr3's cap
 # The gamepad's (onboard/bringup: launch.sh's g, gamepad.sh): the base's only, at the cap.
 teleop: {base_max_vel: [0.25, 0.25, 0.8], base_max_accel: [0.25, 0.25, 0.8]}
-# The gamepad's two speeds (drivers/base/teleop.py): fine by default, boost while a trigger is held. The boost is over the
-# robot's cap, for driving by hand only: interface/limits.py gamepad_boost loads it, held to the base driver's own
-# ceiling (0.5 m/s, 1.0 rad/s); anything else asking for it is refused (over the cap). Its stop is not measured.
+# The gamepad's two speeds (drivers/base/teleop.py): fine with a bumper held, boost while a trigger is held too. The boost
+# is over the robot's cap, for driving by hand only (2026-12-09: 2.5x its old 0.4 m/s, 3x its 1.0 rad/s, to drive far):
+# interface/limits.py gamepad_profile loads it, held to the gamepad script's own Vehicle limits (GAMEPAD_CEILING: 1.0
+# m/s, 3.14 rad/s); anything else asking for it is refused (over the cap). Its stop is not measured.
 teleop_fine: {base_max_vel: [0.12, 0.12, 0.4], base_max_accel: [0.25, 0.25, 0.8]}
-teleop_boost: {base_max_vel: [0.4, 0.4, 1.0], base_max_accel: [0.5, 0.5, 1.6]}
+teleop_boost: {base_max_vel: [1.0, 1.0, 3.0], base_max_accel: [0.8, 0.8, 2.4]}

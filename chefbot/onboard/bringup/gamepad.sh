@@ -20,7 +20,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="$(cd "$HERE/../drivers/base" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
 BASE_PYTHON="${BASE_PYTHON:-$HOME/miniforge3/envs/zitibot/bin/python}"  # phoenix6, ruckig, pygame
-PROFILE=teleop_fine
+PROFILE=teleop_fine  # bumper speed (0.12 m/s, 0.4 rad/s); a trigger too: teleop_boost (1.0 m/s, 3.0 rad/s)
 EXTRA=()
 ECHO=false
 while [[ $# -gt 0 ]]; do

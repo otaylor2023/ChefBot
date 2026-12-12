@@ -216,9 +216,9 @@ def test_the_gamepad_goes_faster_while_a_trigger_is_held():
         def get_numaxes(self):
             return 6
 
-    fine, _ = limits.base_profile("teleop_fine")
+    fine, _ = limits.gamepad_profile("teleop_fine")
     boost, _ = limits.gamepad_boost()
-    assert all(b <= c for b, c in zip(boost, limits.DRIVER_CEILING))
+    assert all(b <= c for b, c in zip(boost, limits.GAMEPAD_CEILING))
     with pytest.raises(ValueError, match="over tidybot_fr3's base cap"):
         limits.base_profile("teleop_boost")
     for trigger, want in ((-1.0, fine), (0.0, fine), (1.0, boost)):
