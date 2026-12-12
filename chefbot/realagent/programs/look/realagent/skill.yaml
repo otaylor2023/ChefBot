@@ -1,0 +1,16 @@
+name: look
+version: realagent
+entry: main.py:run
+interface: chefbot-v1
+envs: [real]
+sandboxed: true
+robot: tidybot_fr3
+arm_only: true
+cameras: [wrist, pole]
+speed: slow
+description: The real agent's ./robot look. The wrist and pole cameras' frames saved as images (rgb, and the depth as a picture); nothing moves.
+args: {}
+models: {}
+privileged: false
+provenance:
+  written: "by hand, 2026-12-08, for the real agent (chefbot/realagent)"

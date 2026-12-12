@@ -26,6 +26,7 @@ class EpisodeSkills:
         self.limits = {**LIMITS, **(limits or {})}
         self.confirm, self.arm_only = confirm, arm_only
         self.calls = 0
+        self.reviewer = None
 
     def move_to(self, out: Path) -> None:
         """Put the episodes' files (and the model ledger) under `out`: the agent's run folder."""
@@ -47,18 +48,20 @@ class EpisodeSkills:
     def run(self, skill, args: dict) -> ToolResult:
         self.calls += 1
         out = self.out / f"{self.calls:02d}_{skill.name}"
-        access = {**skill.access(), "confirm_moves": self.confirm}
+        access = {**skill.access(), "confirm_moves": self.confirm, "local_review": self.reviewer is not None}
         if self.arm_only:
             access["arm_only"] = True  # the base holds: no skill here drives it
         result = run_episode(self.host, None, 0, skill.dir, out, self.ledger, self.vision, access, interface=skill.interface,
-                             limits=self.limits, record=False, tag="agent", restart=False, args=args or None)  # fmt: skip
+                             limits=self.limits, record=False, tag="agent", restart=False, args=args or None, reviewer=self.reviewer)  # fmt: skip
         returned, end = result.get("returned"), result.get("end")
         said = f"{skill.name}({', '.join(f'{k}={json.dumps(v)}' for k, v in args.items())})"
         data = {"skill": skill.path, "end": end, "returned": returned, "robot_s": result.get("robot_time_s"),
                 "model_usd": result.get("model_usd"), "files": str(out)}  # fmt: skip
+        if result.get("handoff"):
+            data["handoff"] = result["handoff"]
         if end != "skill returned":
             return ToolResult(False, "skill_error", f"{said}: the skill did not finish ({end}); see {out / 'skill_log.txt'}", data)
-        if isinstance(returned, dict) and returned.get("ok") is False:
+        if isinstance(returned, dict) and (returned.get("ok") is False or returned.get("needs_review")):
             return ToolResult(False, "skill_failed", f"{said}: {returned.get('reason', 'failed')}", data)
         return ToolResult(True, None, f"{said}: {json.dumps(returned, default=str)}", data)
 
@@ -69,3 +72,27 @@ def _signature(skill):
     params = [inspect.Parameter(a, inspect.Parameter.KEYWORD_ONLY, **({"default": spec["default"]} if "default" in spec else {}))
               for a, spec in skill.args.items()]  # fmt: skip
     return inspect.Signature(params)
+
+
+def planner_review(llm, session, folder, request):
+    """Give this agent the existing skill question, current task and the exact review frames."""
+    import base64
+
+    if session.totals.cost_usd >= session.config.max_llm_cost_usd:
+        raise RuntimeError("agent budget exhausted during skill review")
+    context = session.task_state.render([])
+    text = (f"{context}\nA running skill requests a decision: {request['question']}\n"
+            f"Available actions: {request['actions']}. State: {json.dumps(request['state'])}. "
+            "Reply with a JSON object with action. For point include camera and integer pixel [u,v]. "
+            "For reposition include offset_xy_m. Choose return if evidence is insufficient or you need another tool.")
+    content = [{"type": "text", "text": text}]
+    for name in request["images"]:
+        image = base64.b64encode((folder / name).read_bytes()).decode("ascii")
+        content.extend([{"type": "text", "text": name}, {"type": "image_url",
+                        "image_url": {"url": "data:image/png;base64," + image}}])
+    reply = llm.chat([{"role": "user", "content": content}])
+    session.totals.prompt_tokens += reply.prompt_tokens
+    session.totals.completion_tokens += reply.completion_tokens
+    session.totals.cost_usd += reply.cost_usd
+    session.log.record("skill_review", session.turn, request=str(folder), response=reply.text, cost_usd=reply.cost_usd)
+    return json.loads(reply.text or "{}")

@@ -127,7 +127,7 @@ def sandbox_kind() -> str:
 
 def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Ledger, vision: M.Vision, access: dict,
                 interface: str = "chefbot-v1", limits: dict | None = None, record: bool = True, tag: str = "", item: str = "",
-                restart: bool = True, args: dict | None = None) -> dict:  # fmt: skip
+                restart: bool = True, args: dict | None = None, reviewer=None) -> dict:  # fmt: skip
     """Start `task` on the host at `seed`, run the skill to the end, score it.
     access: which models the skill may call ({"llm", "vision"}), its cameras, whether it is arm only.
     restart: False continues the world as the last skill left it (an agent's session): odom is fixed where the robot
@@ -167,14 +167,20 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
     sessions: dict[str, str] = {}  # Astra conversations: session name -> Codex thread
     transcript = open(out / "astra.jsonl", "w") if access.get("astra") else None
     t_start = time.time()
+    motion_halted = False
     reason, images_saved, returned = "skill returned", 0, None
     history: list[dict] = []  # the task's measurements, every control step
 
     def over(why: str) -> dict:
         return {"episode_over": True, "reason": why}
 
+    step_limit = limits["control_steps"]
+
+    def steps_exhausted() -> bool:
+        return step_limit is not None and host.step_count >= step_limit
+
     def budget() -> dict:
-        return {"control_steps": limits["control_steps"] - host.step_count, "think_s": round(limits["think_s"] - clock["think_s"], 2),
+        return {"control_steps": None if step_limit is None else step_limit - host.step_count, "think_s": round(limits["think_s"] - clock["think_s"], 2),
                 "model_usd": round(limits["model_usd"] - clock["model_usd"], 4),
                 **({"astra_calls": limits["astra_calls"] - clock["n_astra"]} if access.get("astra") else {})}  # fmt: skip
 
@@ -201,7 +207,7 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
         hold["carry"] -= n
         row, mode = hold_row(), hold["mode"] if hold["row"] is not None else "whole"
         for _ in range(n):
-            if host.step_count >= limits["control_steps"]:
+            if steps_exhausted():
                 break
             try:
                 rec = host.step(row, mode)
@@ -244,10 +250,54 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
                     if req.get("error"):
                         reason = f"skill raised {req['error']}"[:200]
                     resp = {}
+                elif op == "halt_motion" and getattr(host, "realtime", False):
+                    host.halt()
+                    motion_halted = True
+                    resp = {}
+                elif motion_halted and op not in ("log", "budget"):
+                    resp = {"error": "motion halted for this episode"}
                 elif clock["think_s"] >= limits["think_s"]:
                     resp = over("think budget exhausted")
-                elif host.step_count >= limits["control_steps"] and op not in ("log", "budget"):
-                    resp = over("time budget exhausted (90 s of world time)")
+                elif steps_exhausted() and op not in ("log", "budget"):
+                    resp = over(f"time budget exhausted ({step_limit / CONTROL_HZ:g} s of world time)")
+                elif op == "save_checkpoint":
+                    if not access.get("local_review"):
+                        raise ValueError("checkpoints require a local real episode")
+                    name = req["name"]
+                    files = req["arrays"]
+                    if not name.isidentifier() or len(name) > 48 or not 0 < len(files) <= 24:
+                        raise ValueError("invalid checkpoint")
+                    data = {}
+                    for key, filename in files.items():
+                        if not key.isidentifier() or len(key) > 48:
+                            raise ValueError("invalid checkpoint field")
+                        src = xchg / Path(filename).name
+                        if src.is_symlink() or src.stat().st_size > 32 * 1024**2:
+                            raise ValueError("invalid checkpoint array")
+                        array = np.load(src, allow_pickle=False)
+                        if array.dtype != np.float64 or not np.isfinite(array).all():
+                            raise ValueError("invalid numeric checkpoint")
+                        data[key] = array
+                        src.unlink()
+                    folder = out / "checkpoints"
+                    folder.mkdir(exist_ok=True)
+                    temp = folder / (name + ".tmp.npz")
+                    np.savez_compressed(temp, **data)
+                    temp.replace(folder / (name + ".npz"))
+                    resp = {}
+                elif op == "request_review":
+                    from chefbot.runtime.review import wait_for_review
+                    cameras = req.get("cameras", [])
+                    allowed = access.get("cameras", True)
+                    actions = req.get("actions", [])
+                    if not access.get("local_review") or not cameras or not allowed:
+                        raise ValueError("local camera review unavailable")
+                    if isinstance(allowed, list) and not set(cameras) <= set(allowed):
+                        raise ValueError("review camera outside skill access")
+                    if not actions or not set(actions) <= {"approve", "retry", "reposition", "return", "retract_empty", "point"}:
+                        raise ValueError("invalid review actions")
+                    resp = wait_for_review(host, out, str(req["question"])[:1000], actions, cameras,
+                                           t_start + limits["wall_s"], step_limit, **({"reviewer": reviewer} if reviewer else {}))
                 elif op == "proprio":
                     resp = {"proprio": host.proprio()}
                 elif op == "observe" and not access.get("cameras", True):
@@ -293,14 +343,14 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
                             mode, width, rows = "base", 3, rows[:, 8:11].copy()
                     if rows.ndim != 2 or rows.shape[1] != width or not len(rows) or len(rows) > MAX_ROWS or not np.isfinite(rows).all():
                         resp = {"error": f"rows must be 1..{MAX_ROWS} finite {width}-D rows"}
-                    elif host.step_count >= limits["control_steps"]:
+                    elif steps_exhausted():
                         resp = over("control-step budget exhausted")
                     else:
                         if access.get("confirm_moves") and hasattr(host, "confirm_move"):
                             host.confirm_move(rows, mode)  # a real robot: Enter at the laptop first (skill.yaml confirm_moves)
                         steps = []
                         for r in rows:
-                            if host.step_count >= limits["control_steps"]:
+                            if steps_exhausted():
                                 break
                             try:
                                 rec = host.step(r.tolist(), mode)
@@ -425,6 +475,8 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
             if time.time() - t_start > limits["wall_s"]:
                 reason = "wall-clock cap"
                 break
+    except KeyboardInterrupt:  # stopped by hand (Ctrl-C): the episode still ends and its result.json is still written
+        reason = "stopped by Ctrl-C"
     finally:
         try:
             proc.stdin.close()
@@ -441,8 +493,13 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
         log.close()
         shutil.rmtree(xchg, ignore_errors=True)
         shutil.rmtree(api_dir, ignore_errors=True)
-    history.append(host.measure())  # the world as the skill left it
-    score = task.type.score(history, task) if task is not None else {}
+    try:
+        history.append(host.measure())  # the world as the skill left it
+    except Exception as exc:  # (after a Ctrl-C or a fault the robot may not answer: the result is still written)
+        if reason != "stopped by Ctrl-C":
+            raise
+        print(f"[episode] no final measurement after Ctrl-C: {type(exc).__name__}: {exc}")
+    score = task.type.score(history, task) if task is not None and history else {}
     sim_s = host.step_count / CONTROL_HZ
     blocked = (out / "skill_log.txt").read_text(errors="replace").count("[skill sandbox] blocked")
     result = {"item": item, "setup": getattr(host, "setup", None) and host.setup.name, "task": task.name if task else None, "seed": seed,
@@ -454,11 +511,34 @@ def run_episode(host, task, seed: int, skill_dir: Path, out: Path, ledger: M.Led
               "astra_out_tokens": clock["astra_out_tokens"],
               "wall_s": round(time.time() - t_start, 2), "sandbox": sandbox_kind(), "sandbox_blocked": blocked,
               "start_pose": None if pose is None else [pose.x, pose.y, pose.yaw], "returned": returned}  # fmt: skip
+    if getattr(host, "realtime", False) and (reason != "skill returned" or
+            isinstance(returned, dict) and (returned.get("ok") is False or returned.get("needs_review"))):
+        detail = returned.get("reason", reason) if isinstance(returned, dict) else reason
+        result["handoff"] = terminal_handoff(host, out, detail, access.get("cameras", True))
     if record:
         host.save_video("video.mp4")
         _keyframes(host, out)
     (out / "result.json").write_text(json.dumps(result, indent=1))
     return result
+
+
+def terminal_handoff(host, out, reason, cameras):
+    """Collect available evidence without changing commands or hiding the original failure."""
+    handoff = {"reason": reason, "images": [], "episode_finished": True}
+    try:
+        handoff["state"] = host.proprio()
+    except Exception as exc:
+        handoff["state_error"] = str(exc)
+    if cameras:
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+            for name, frame in host.rgbd(None if cameras is True else cameras).items():
+                image = out / f"handoff_{name}.png"
+                iio.imwrite(image, frame["rgb"])
+                handoff["images"].append(str(image.resolve()))
+        except Exception as exc:
+            handoff["observation_error"] = str(exc)
+    return handoff
 
 
 def _rounded(meas: dict) -> dict:
